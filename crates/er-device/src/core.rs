@@ -66,6 +66,47 @@ pub struct DeviceCore {
     checkpoints: HashMap<Uuid, sync_core::Checkpoint>,
 }
 
+/// The OS-held lock that keeps a second core off this database. It is taken on
+/// `<database file>.lock`, never on the database file itself: on Apple platforms
+/// a whole-file lock and SQLite's own byte-range locks share one lock table, so
+/// locking the database would make every SQLite write fail as busy. (Linux keeps
+/// the two apart, which is why only a Mac shows it.) The lock survives SQLite
+/// connection turnover and is released when the core drops.
+fn take_ownership(database: &Path) -> Result<File> {
+    let name = database.file_name().ok_or(Error::InvalidInput)?;
+    let mut lock_name = name.to_os_string();
+    lock_name.push(".lock");
+    let lock_path = database.with_file_name(lock_name);
+    // A symlink here could point the lock at a file another core never checks.
+    match std::fs::symlink_metadata(&lock_path) {
+        Ok(m) if !m.is_file() => return Err(Error::Storage),
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return Err(Error::Storage),
+    }
+    let ownership = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)
+        .map_err(|_| Error::Storage)?;
+    ownership.try_lock().map_err(|_| Error::Busy)?;
+    // The old lock sat on the database's own inode, so a hard link to it could not
+    // slip past. A hard link would name a different lock file, so refuse one.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let links = std::fs::metadata(database)
+            .map_err(|_| Error::Storage)?
+            .nlink();
+        if links != 1 {
+            return Err(Error::Storage);
+        }
+    }
+    Ok(ownership)
+}
+
 pub fn text(value: &str, max: usize, empty: bool) -> Result<()> {
     if value.len() > max || (!empty && value.trim().is_empty()) || value.contains('\0') {
         Err(Error::InvalidInput)
@@ -108,17 +149,17 @@ impl DeviceCore {
         if !path.is_absolute() || path.file_name().is_none() {
             return Err(Error::InvalidInput);
         }
-        // Canonicalizing the created DB prevents symlink/hardlink aliases from
-        // bypassing the OS-held lock. The lock survives SQLite connection turnover.
-        let ownership = OpenOptions::new()
+        // Create the DB so it can be canonicalized: every symlink alias of it
+        // then names the same `<db>.lock` below.
+        OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
             .open(path)
             .map_err(|_| Error::Storage)?;
-        ownership.try_lock().map_err(|_| Error::Busy)?;
         let canonical = path.canonicalize().map_err(|_| Error::Storage)?;
+        let ownership = take_ownership(&canonical)?;
         let audio_dir = audio_core::audio_directory_for(&canonical)?;
         let repo = Arc::new(SqliteRepository::new(er_store::db::open_db(
             canonical.to_str().ok_or(Error::InvalidInput)?,

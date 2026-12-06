@@ -141,7 +141,7 @@ impl Phone {
 impl Drop for Phone {
     fn drop(&mut self) {
         let _ = self.handle.close();
-        for suffix in ["", "-wal", "-shm"] {
+        for suffix in ["", "-wal", "-shm", ".lock"] {
             let _ = std::fs::remove_file(format!("{}{}", self.path.display(), suffix));
         }
         let _ = std::fs::remove_dir_all(format!("{}.audio", self.path.display()));

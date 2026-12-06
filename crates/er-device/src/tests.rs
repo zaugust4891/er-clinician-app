@@ -31,7 +31,7 @@ impl TestDb {
 }
 impl Drop for TestDb {
     fn drop(&mut self) {
-        for suffix in ["", "-wal", "-shm"] {
+        for suffix in ["", "-wal", "-shm", ".lock"] {
             let _ = std::fs::remove_file(format!("{}{}", self.0.display(), suffix));
         }
         let _ = std::fs::remove_dir_all(format!("{}.audio", self.0.display()));
@@ -1014,4 +1014,48 @@ fn a_lower_server_position_arriving_after_a_receipt_replays_first() {
     );
     assert_eq!(c.checkpoint_cursor_for_test(p), Some(204));
     assert_eq!(c.sync_view().unwrap().queued_events, 0);
+}
+
+#[test]
+fn a_second_core_on_the_same_database_is_busy_and_sqlite_still_writes() {
+    let db = TestDb::new();
+    let mut core = DeviceCore::open(db.config()).unwrap();
+    // The ownership lock must not block SQLite's own locks (it did on Apple).
+    core.start_shift(now()).unwrap();
+    assert!(matches!(
+        DeviceCore::open(db.config()),
+        Err(DeviceError::Busy)
+    ));
+    // A symlink alias resolves to the same database, so to the same lock.
+    let alias = std::env::temp_dir().join(format!("er-device-alias-{}.sqlite", Uuid::now_v7()));
+    std::os::unix::fs::symlink(&db.0, &alias).unwrap();
+    let aliased = DeviceConfig {
+        database_path: alias.to_str().unwrap().into(),
+        account_scope: "synthetic-account".into(),
+    };
+    assert!(matches!(
+        DeviceCore::open(aliased.clone()),
+        Err(DeviceError::Busy)
+    ));
+    drop(core);
+    let core = DeviceCore::open(db.config()).unwrap();
+    assert!(core.view().shift.is_some());
+    drop(core);
+    std::fs::remove_file(&alias).unwrap();
+}
+
+#[test]
+fn a_hard_linked_database_is_refused() {
+    let db = TestDb::new();
+    drop(DeviceCore::open(db.config()).unwrap());
+    let link = TestDb::new();
+    std::fs::hard_link(&db.0, &link.0).unwrap();
+    assert!(matches!(
+        DeviceCore::open(link.config()),
+        Err(DeviceError::Storage)
+    ));
+    assert!(matches!(
+        DeviceCore::open(db.config()),
+        Err(DeviceError::Storage)
+    ));
 }
