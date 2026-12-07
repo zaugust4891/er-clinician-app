@@ -60,6 +60,11 @@ scripts/build-xcframework.sh --check
 
 project="$repo_root/ios/ErNote.xcodeproj"
 derived_data="$repo_root/ios/DerivedData"
+# Shared.xcconfig excludes x86_64 for Simulator builds, but the local ErNoteKit
+# package target doesn't read it. Release builds every architecture and the
+# XCFramework has no x86_64 Simulator slice, so exclude it on the command line,
+# where the setting also reaches package targets.
+simulator_settings=(EXCLUDED_ARCHS=x86_64)
 for scheme in ErNote ErNoteWatch ErNoteWidget; do
     destination="generic/platform=iOS Simulator"
     if [[ "$scheme" == ErNoteWatch ]]; then
@@ -68,10 +73,12 @@ for scheme in ErNote ErNoteWatch ErNoteWidget; do
     for configuration in Debug Release; do
         xcodebuild -project "$project" -scheme "$scheme" \
             -configuration "$configuration" -destination "$destination" \
-            -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath "$derived_data" "${simulator_settings[@]}" \
+            CODE_SIGNING_ALLOWED=NO build
     done
 done
 
 xcodebuild -project "$project" -scheme ErNoteSmoke -configuration Debug \
     -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" \
-    -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO test
+    -derivedDataPath "$derived_data" "${simulator_settings[@]}" \
+    CODE_SIGNING_ALLOWED=NO test

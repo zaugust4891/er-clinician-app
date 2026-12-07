@@ -28,11 +28,16 @@ run_smoke() {
 }
 project="$repo_root/ios/ErNote.xcodeproj"
 destination="platform=iOS Simulator,id=$IOS_SIMULATOR_UDID"
+# Shared.xcconfig excludes x86_64 for Simulator builds, but the local ErNoteKit
+# package target doesn't read it. Release builds every architecture and the
+# XCFramework has no x86_64 Simulator slice, so exclude it on the command line,
+# where the setting also reaches package targets.
+simulator_settings=(EXCLUDED_ARCHS=x86_64)
 for configuration in Debug Release; do
     run_smoke xcodebuild -project "$project" -scheme ErNoteSmoke \
         -configuration "$configuration" -destination "$destination" \
         -derivedDataPath "$repo_root/target/apple-smoke/production-$configuration" \
-        CODE_SIGNING_ALLOWED=NO test
+        "${simulator_settings[@]}" CODE_SIGNING_ALLOWED=NO test
 done
 
 # The panic API never replaces the production package, even temporarily.
@@ -58,4 +63,5 @@ run_smoke xcodebuild -project "$test_root/ios/ErNote.xcodeproj" -scheme ErNoteSm
     -configuration Release -destination "$destination" \
     -derivedDataPath "$repo_root/target/apple-smoke/panic-test" \
     'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) ER_FFI_PANIC_TEST' \
+    "${simulator_settings[@]}" \
     -only-testing:ErNoteTests/BridgeSmokeTests CODE_SIGNING_ALLOWED=NO test
