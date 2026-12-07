@@ -5,7 +5,7 @@ enum StorageBootstrapError: Error {
 }
 
 enum ProtectedStorage {
-     /// Prepares the parent directory before any database or sidecar is created.
+    /// Prepares the parent directory before any database or sidecar is created.
     /// The caller must not open storage when this operation throws.
     /// `directoryName` exists so device tests can open an isolated store with the
     /// same protection; the app always uses the default.
