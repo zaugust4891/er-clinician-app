@@ -5,9 +5,11 @@ enum StorageBootstrapError: Error {
 }
 
 enum ProtectedStorage {
-    /// Prepares the parent directory before any database or sidecar is created.
+     /// Prepares the parent directory before any database or sidecar is created.
     /// The caller must not open storage when this operation throws.
-    static func databaseURL() throws -> URL {
+    /// `directoryName` exists so device tests can open an isolated store with the
+    /// same protection; the app always uses the default.
+    static func databaseURL(directoryName: String = "ClinicalData") throws -> URL {
         let manager = FileManager.default
         let support = try manager.url(
             for: .applicationSupportDirectory,
@@ -16,7 +18,7 @@ enum ProtectedStorage {
             create: true
         )
         var directory = support.appendingPathComponent(
-            "ClinicalData", isDirectory: true
+            directoryName, isDirectory: true
         )
         let protection = FileProtectionType.completeUntilFirstUserAuthentication
         try manager.createDirectory(

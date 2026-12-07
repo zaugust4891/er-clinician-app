@@ -76,6 +76,10 @@ final class WorkspaceModelTests: XCTestCase {
         )
         XCTAssertEqual(resources.isDirectory, true)
         XCTAssertEqual(resources.isExcludedFromBackup, true)
+        // The Simulator stores files on the Mac's file system, which has no iOS
+        // Data Protection, so `.protectionKey` reads back as nil there even though
+        // ProtectedStorage sets it. The device-only test below checks the class.
+        #if !targetEnvironment(simulator)
         let attributes = try FileManager.default.attributesOfItem(
             atPath: directory.path
         )
@@ -83,6 +87,56 @@ final class WorkspaceModelTests: XCTestCase {
             attributes[.protectionKey] as? String,
             FileProtectionType.completeUntilFirstUserAuthentication.rawValue
         )
+        #endif
+    }
+
+    /// Device only: opens a real store in an isolated protected directory and
+    /// checks the protection class of the directory and every sibling the core
+    /// creates (database, WAL, SHM, ownership lock, audio folder and its contents).
+    @MainActor
+    func testEveryStorageSiblingHasProtectionClassOnDevice() async throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("File protection classes exist only on a physical device.")
+        #else
+        let manager = FileManager.default
+        let database = try ProtectedStorage.databaseURL(
+            directoryName: "ClinicalData-protection-test-\(UUID().uuidString)"
+        )
+        let directory = database.deletingLastPathComponent()
+        defer { try? manager.removeItem(at: directory) }
+
+        let service = RustDeviceService(databaseURL: database, accountScope: "synthetic-protection")
+        try await service.load()
+        try await service.startShift()
+        _ = try await service.createPatient(
+            displayLabel: "Room 1", chiefComplaint: "Synthetic protection check"
+        )
+
+        // Inspect while the core is open: SQLite may remove WAL/SHM on close.
+        let name = database.lastPathComponent
+        for sibling in [name, "\(name)-wal", "\(name)-shm", "\(name).lock", "\(name).audio"] {
+            XCTAssertTrue(
+                manager.fileExists(atPath: directory.appendingPathComponent(sibling).path),
+                "Expected storage sibling \(sibling) to exist"
+            )
+        }
+        var checked = [directory]
+        let enumerator = try XCTUnwrap(manager.enumerator(at: directory, includingPropertiesForKeys: nil))
+        for case let item as URL in enumerator { checked.append(item) }
+        for item in checked {
+            let attributes = try manager.attributesOfItem(atPath: item.path)
+            XCTAssertEqual(
+                attributes[.protectionKey] as? String,
+                FileProtectionType.completeUntilFirstUserAuthentication.rawValue,
+                "Wrong protection class on \(item.lastPathComponent)"
+            )
+        }
+        XCTAssertEqual(
+            try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup,
+            true
+        )
+        try await service.close()
+        #endif
     }
 }
 
