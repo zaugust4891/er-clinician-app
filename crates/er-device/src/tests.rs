@@ -1059,3 +1059,44 @@ fn a_hard_linked_database_is_refused() {
         Err(DeviceError::Storage)
     ));
 }
+
+/// Swift waits on these threads from a user-initiated queue; at Default QoS that
+/// was a priority inversion flagged by Xcode's Thread Performance Checker.
+#[cfg(target_vendor = "apple")]
+#[test]
+fn owner_and_dispatcher_threads_run_at_user_initiated_qos() {
+    use std::sync::mpsc;
+    const QOS_CLASS_USER_INITIATED: u32 = 0x19;
+    unsafe extern "C" {
+        fn qos_class_self() -> u32;
+    }
+    // SAFETY: reads the calling thread's QoS class; no arguments or side effects.
+    fn current_qos() -> u32 {
+        unsafe { qos_class_self() }
+    }
+    struct QosListener(std::sync::Mutex<mpsc::Sender<u32>>);
+    impl DeviceListener for QosListener {
+        fn invalidated(&self, _: u64) {
+            let _ = self.0.lock().unwrap().send(current_qos());
+        }
+    }
+
+    let db = TestDb::new();
+    let h = DeviceHandle::open(db.config()).unwrap();
+    assert_eq!(
+        h.execute(false, |_| Ok(current_qos())).unwrap(),
+        QOS_CLASS_USER_INITIATED,
+        "owner thread"
+    );
+    let (tx, rx) = mpsc::channel();
+    h.set_listener(Some(Arc::new(QosListener(std::sync::Mutex::new(tx)))))
+        .unwrap();
+    h.execute(true, |c| c.start_shift(now())).unwrap();
+    assert_eq!(
+        rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap(),
+        QOS_CLASS_USER_INITIATED,
+        "notification dispatcher thread"
+    );
+    h.set_listener(None).unwrap();
+    h.close().unwrap();
+}

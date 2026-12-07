@@ -24,6 +24,26 @@ const CLOSING: u8 = 1;
 const CLOSED: u8 = 2;
 const FAULTED: u8 = 3;
 
+/// The Swift adapter calls the handle from a user-initiated dispatch queue and
+/// blocks until the owner thread replies; `close` also waits for the dispatcher.
+/// On Apple platforms a new pthread starts at Default QoS, below that caller, so
+/// every command was a priority inversion (reported by Xcode's Thread Performance
+/// Checker). Run both threads at the caller's class. A failed call leaves the
+/// thread at Default, which is slower but still correct. No-op elsewhere.
+pub(crate) fn run_at_user_initiated_qos() {
+    #[cfg(target_vendor = "apple")]
+    {
+        /// `QOS_CLASS_USER_INITIATED` from `<sys/qos.h>`.
+        const QOS_CLASS_USER_INITIATED: u32 = 0x19;
+        unsafe extern "C" {
+            fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+        }
+        // SAFETY: changes only the calling thread's scheduling class; both
+        // arguments are valid constants, and the return code is advisory.
+        let _ = unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0) };
+    }
+}
+
 pub struct DeviceHandle {
     pub(crate) sync_gate: Mutex<()>,
     admission: Mutex<SyncSender<Command>>,
@@ -56,6 +76,7 @@ impl DeviceHandle {
         let owner = thread::Builder::new()
             .name("er-device-commands".into())
             .spawn(move || {
+                run_at_user_initiated_qos();
                 let opened = catch_unwind(AssertUnwindSafe(open));
                 let mut core = match opened {
                     Ok(Ok(core)) => {
@@ -113,6 +134,7 @@ impl DeviceHandle {
         let dispatcher = thread::Builder::new()
             .name("er-device-notifications".into())
             .spawn(move || {
+                run_at_user_initiated_qos();
                 while notify_rx.recv().is_ok() {
                     if thread_stop.load(Ordering::Acquire) {
                         break;

@@ -17,6 +17,12 @@ run_smoke() {
         return 1
     fi
     cat "$log"
+    # Swift blocks on Rust threads; a QoS mismatch there shows up only as this
+    # Xcode diagnostic, not as a test failure, so treat it as one.
+    if grep -q "Thread Performance Checker" "$log"; then
+        echo "Thread Performance Checker reported a priority inversion (see output above)." >&2
+        status=1
+    fi
     rm -f "$log"
     return "$status"
 }
