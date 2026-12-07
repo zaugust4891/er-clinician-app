@@ -144,6 +144,77 @@ Xcode release is installed. Local.xcconfig is for team/bundle identifier
 overrides. Keep deployment floors in Shared.xcconfig so the probe and
 project use the same values. No signed-device check runs in this script.
 
+## Physical iPhone: signing, smoke and the Step 2 drill
+
+This closes gap G4 in [the Mac gaps plan](../planning/phase5/phase5-mac-gaps-steps1-4.md).
+Simulator results don't count toward the device gates; record the two separately.
+
+### One-time setup
+
+1. **Signing identity.** In Xcode → Settings → Accounts, add the Apple ID for the
+   development team. In the gitignored `ios/Config/Local.xcconfig`, set:
+
+       DEVELOPMENT_TEAM = <team ID>
+       ER_NOTE_BUNDLE_ID = <reverse-DNS ID your team owns, e.g. com.yourdomain.ernote>
+
+   Every target derives its ID from `ER_NOTE_BUNDLE_ID` (`.watchkitapp`, `.widget`,
+   `.tests`), and so does the watch app's companion ID. The checked-in
+   `org.example.ernote` placeholder can't be registered for device signing. Keep the
+   team ID and bundle ID out of checked-in files until the organization team is
+   confirmed.
+2. **Personal team caveat.** If you use a free personal team before organization
+   enrollment, check its current limits first: provisioning-profile lifetime, App ID
+   count and supported capabilities. The App Group and Live Activity work in later
+   steps depends on them.
+3. **Pair the phone.** Connect it by USB and unlock it. Accept **Trust This
+   Computer**, then open Window → Devices and Simulators and wait until the phone
+   finishes preparing. On the phone, turn on Settings → Privacy & Security →
+   **Developer Mode** and restart when asked.
+4. **Find the UDID** with `xcrun xctrace list devices`; it's the identifier after the
+   phone's name under `== Devices ==`. The identifier `devicectl` shows is a different
+   value and won't work as an `xcodebuild` destination.
+
+### Step 1 smoke on the device
+
+    source ~/.ernote-apple-env        # DEVELOPER_DIR / EXPECTED_XCODE_* for the selected Xcode
+    IOS_DEVICE_UDID=<udid> scripts/check-device-apple.sh
+
+The script:
+
+- refuses to run with a missing team, the placeholder bundle ID, or an unpaired phone;
+- rebuilds the XCFramework;
+- runs ErNoteSmoke on the phone in Debug and Release with `-allowProvisioningUpdates`.
+  That flag lets Xcode register the phone and App IDs with the team.
+
+Debug includes `testEveryStorageSiblingHasProtectionClassOnDevice`, the only automated
+file-protection check. On the phone it must **pass**, not skip. The script fails on
+the private sentinel or on Thread Performance Checker output, like the Simulator
+script. It prints the device name/OS, Xcode version and commit as evidence. Copy that
+and the result into the table at the top of this file. Leave the UDID and team ID out.
+
+The optimized panic test stays Simulator-only (`scripts/check-bridge-apple.sh`). Its
+purpose is the unwind-to-typed-error contract of the Release artifact, which doesn't
+depend on the hardware. Revisit if device behaviour ever differs.
+
+### Step 2 persistent-data drill (manual)
+
+Run the app (scheme **ErNote**, the phone as destination) and use only synthetic data:
+
+1. Start a shift. Add two visits with rooms, e.g. Room 4 and Hall 3.
+2. Select Room 4 and record **declined** consent. Choose **Solo dictation**.
+3. Enter a lab and a manual chart-context item. Edit a section template and a saved
+   prompt (an admission message).
+4. Write a manual draft.
+5. Force-quit: swipe the app away in the app switcher, or press Stop in Xcode. Then
+   relaunch from the home screen.
+6. Check that you see the same shift, both visits in order with the same selection,
+   the declined consent and solo mode, the lab, context, template, prompt and draft.
+   Nothing should be duplicated. The recorder should show unavailable, not recording.
+7. Lock the phone for a minute, unlock it, and confirm the app still opens its data.
+
+Record the device model, iOS version, date and outcome of each check. A failure in
+step 6 or 7 is a Step 2 defect, not a signing problem.
+
 ## Privacy and validation
 
 The current shells contain no tracking, network collection, or declared
