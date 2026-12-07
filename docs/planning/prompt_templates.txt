@@ -1,0 +1,217 @@
+Useful templates for claude code/codex prompts
+
+PROMPT 1 - For substep implementations:
+
+Analyze the codebase and implement Phase 4, Step 7, as defined in phase4-step7-implementation-steps.md. Then update the guide to explain your implementation, its purpose, its place in the application’s architecture, and an example data flow.
+
+Complete the implementation, verification, and documentation in this task. Make reasonable decisions using repository conventions; ask for clarification only when a material ambiguity prevents correct progress.
+
+1. Understand the application and Step 7
+- Read applicable AGENTS.md instructions, the implementation guide, and relevant architecture documentation.
+- Inspect the codebase broadly to understand the application’s structure, existing capabilities, and implementation patterns. Trace Step 7’s dependencies and affected workflows in detail.
+- Identify Step 7’s requirements, acceptance criteria, prerequisites, and relationship to preceding and subsequent substeps.
+- Determine what already exists, what is missing, and what needs modification. Reuse suitable existing functionality.
+- Briefly state your understanding of Step 7 and the intended implementation before editing.
+
+2. Implement Step 7
+- Complete all applicable Step 7 requirements and integrate them into the application’s actual workflows.
+- Follow established conventions for interfaces, data models, security, error handling, and configuration.
+- Address relevant edge cases, failure paths, and compatibility concerns.
+- Resolve prerequisite gaps necessary for Step 7 where feasible. Clearly identify any larger dependency that blocks completion.
+- Keep changes focused on Step 7 and its necessary integration work. Account for documented future steps without implementing speculative functionality.
+- Preserve unrelated changes already present in the working tree.
+
+3. Verify the implementation
+- Validate Step 7 against each acceptance criterion and trace the affected workflow end to end.
+- Add or update meaningful tests for new behavior and relevant failure cases.
+- Run required repository checks and tests appropriate to the change.
+- Inspect the final diff for regressions, unintended changes, and inconsistencies between code and documentation.
+- Report actual verification results and any limitations. Mark Step 7 complete only when its requirements are implemented and adequately verified.
+
+4. Update the guide’s Step 7 section
+Preserve the guide’s structure and other substeps. Explain:
+- What was implemented, referencing the actual files, components, functions, and interfaces.
+- Why it is needed and the problem it solves.
+- Where it fits in the overall system, including upstream inputs, downstream consumers, and relevant dependencies.
+- How it behaves on the normal path and important failure paths.
+- A concrete walkthrough using synthetic example data: show the input, processing stages, state changes or persistence, and resulting output.
+- A concise Mermaid data-flow or sequence diagram consistent with that walkthrough.
+- How the implementation was verified and any remaining limitations.
+
+Clearly distinguish implemented behavior from planned future behavior. Document and justify any necessary deviation from Step 7’s original requirements.
+
+Finish with a concise summary of the implementation, files changed, verification results, documentation updates, and any unresolved blockers. Leave changes available for review without committing, pushing, or deploying.
+
+
+
+
+PROMPT 2 - For code review:
+
+Perform a pre-commit review of the complete set of new changes in this repository.
+
+Do not review only the most recent commit. Treat HEAD as the last committed baseline and the current working tree as the proposed commit batch. This batch may implement multiple Phase 4 substeps.
+
+Your goal is to determine whether the entire proposed batch is correct, secure, consistent with the applicable implementation guides, and ready to commit. Fix confirmed problems, verify the resulting implementation, and review the final diff again.
+
+Do not commit, push, deploy, stage, or unstage files. Leave the final staging decision to the user.
+
+1. Establish the review scope
+
+- Read all applicable AGENTS.md files and relevant project documentation.
+- Record the current HEAD commit SHA as the review baseline.
+- Inspect the complete repository status.
+- Review every proposed change relative to HEAD, including:
+  - staged changes;
+  - unstaged changes;
+  - untracked files;
+  - deletions and renames;
+  - source code, tests, migrations, configuration, and documentation.
+- Inspect ignored files only when they materially affect the implementation or security review.
+- Identify the Phase 4 guide or guides that apply to the changed code.
+- Determine every implementation substep represented in the batch. Do not assume the batch corresponds to only one substep.
+- If an implementation guide is itself modified, compare it with its version at HEAD so documentation changes cannot hide deviations from the original plan.
+- Preserve unrelated user changes. If a changed file appears unrelated to the batch, report it and avoid modifying it unless it creates a concrete integration problem.
+
+2. Review implementation-guide coverage
+
+For each substep represented in the batch:
+
+- Extract its requirements, prerequisites, acceptance criteria, and expected integration points.
+- Map every applicable requirement to specific implementation evidence.
+- Classify each requirement as complete, partial, missing, incorrect, or unverifiable.
+- Check that earlier prerequisites are satisfied and that the implementation remains compatible with documented later substeps.
+- Identify undocumented deviations from the original plan and determine whether each deviation improves the application or introduces unnecessary complexity, risk, or maintenance cost.
+- Evaluate the guide critically. If following it literally would produce incorrect or insecure behavior, implement the safer approach and document the reason.
+
+3. Review correctness and system integration
+
+Analyze relevant parts of the whole application, going beyond changed files when necessary to understand actual behavior.
+
+- Trace affected workflows from their entry points through business logic, persistence, and downstream consumers.
+- Check interfaces, data models, database migrations, API contracts, configuration, and error handling.
+- Verify normal behavior, boundary conditions, failure paths, retries, concurrency, and data-integrity guarantees where applicable.
+- Look for regressions, incomplete integrations, dead code, duplicated behavior, inconsistent conventions, and compatibility issues.
+- Distinguish defects introduced by the proposed batch from pre-existing issues merely exposed by it.
+- Confirm that tests validate externally meaningful behavior rather than only mirroring implementation details.
+
+4. Perform a HIPAA-focused security review
+
+Review the affected workflows for applicable security and privacy controls, including:
+
+- authentication and session handling;
+- server-side authorization and object-level access control;
+- patient, organization, and tenant isolation;
+- least-privilege access;
+- PHI collection, transmission, storage, display, and disclosure;
+- sensitive data in URLs, logs, errors, telemetry, caches, exports, backups, and external services;
+- encryption in transit and at rest;
+- secrets and credential handling;
+- audit-event coverage and integrity;
+- retention, deletion, and lifecycle behavior;
+- input validation, injection risks, unsafe deserialization, and output encoding;
+- fail-open behavior and information leakage.
+
+For every security finding:
+
+- cite the relevant file and line;
+- explain the realistic failure or abuse scenario;
+- describe the potential impact;
+- state the recommended or implemented remediation;
+- distinguish confirmed vulnerabilities from defense-in-depth suggestions.
+
+Verify regulatory claims using current official HHS or eCFR sources when external research is available. Separate controls that can be verified in the repository from deployment, infrastructure, vendor/BAA, administrative, and operational controls requiring external evidence.
+
+Do not claim that the application is HIPAA compliant solely because the code review or tests pass. Use only synthetic data during verification and do not expose PHI or secrets in commands, logs, or the report.
+
+5. Fix and verify the batch
+
+- Fix confirmed correctness, integration, security, and documentation problems that are within the proposed batch’s scope.
+- Add missing functionality or safeguards required to complete the represented substeps.
+- Retain useful additions outside the original plan when they provide a concrete security, functionality, reliability, or maintainability benefit.
+- Remove or revise additions whose cost or risk outweighs their benefit.
+- Add or update meaningful tests for corrected behavior, including relevant authorization failures, invalid inputs, and other negative paths.
+- Run the repository’s required checks and the tests appropriate to the affected workflows.
+- Do not repeatedly broaden testing after appropriate checks pass unless a failure or unresolved risk justifies it.
+- Inspect the final repository status and re-review the complete final change set relative to HEAD, including all untracked files.
+- Ensure that changes made during remediation are included in the final review.
+- If a previously staged file was modified during remediation, clearly report that its staged version may be stale and must be restaged before committing.
+
+6. Determine commit readiness
+
+Mark the batch “Ready to commit” only if:
+
+- every intended substep is implemented correctly;
+- applicable acceptance criteria are satisfied;
+- no unresolved critical or high-severity findings remain;
+- relevant tests and required checks pass;
+- code and documentation agree;
+- every file intended for the commit has been reviewed in its final form.
+
+Otherwise, mark it “Not ready to commit” and identify the exact blockers.
+
+Provide a concise final report containing:
+
+- the HEAD baseline SHA;
+- all identified Phase 4 substeps included in the batch;
+- the final readiness verdict;
+- findings ordered by severity, with file and line references;
+- requirement coverage for each substep;
+- fixes made during the review;
+- decisions about additions or deviations from the original plan;
+- commands run and their results;
+- remaining risks, blockers, or externally unverifiable HIPAA controls;
+- the final staged, unstaged, and untracked file status;
+- any files that must be restaged before the user commits.
+
+Base conclusions on inspected code and verification evidence. If no findings remain, say so while stating the practical limits of the review. Complete all authorized fixes and the final review before stopping.
+
+
+
+AUTOMATED SUBSTEP HARNESS
+
+`scripts/substep_crew.py` parameterizes these prompts for one guide substep. Its default
+`--review-policy gates-first` runs the selected deterministic gates before requesting a semantic
+review. A failed required gate receives a gate-specific fix attempt and must pass a later validation
+round before review or success. Use `--review-policy always` to collect review findings even while
+gates fail. `--gates none` intentionally skips deterministic gates and is reported as such.
+
+Each run is placed in a collision-resistant UTC/microsecond directory under `.agents/runs/`.
+Prompts and bounded gate summaries are named by round and role. Every noisy subprocess invocation
+writes a complete `*.transcript.log`; model invocations also write a complete `*.final.md` or
+`*.final.json`. Codex uses its supported last-message file. Claude print mode captures complete stdout as the
+final response separately from the combined stdout/stderr transcript, so CLI diagnostics cannot
+corrupt reviewer JSON. This necessary separation duplicates Claude stdout bytes on disk; gate logs
+are not duplicated. Ollama stores the HTTP response transcript and extracted final content separately. Reviewer verdict parsing always uses the complete final response, never the bounded
+execution excerpt.
+
+Claude configuration honors `CLAUDE_CONFIG_DIR`. If it is unset, the harness prefers
+`~/.claude-personal` when present and otherwise uses `~/.claude`; it passes the same location as
+`PAI_DIR` so credentials, settings, and hook paths come from one Claude home.
+
+With a transcript path, subprocess output retained in memory is a 1,500-character head plus a
+4,000-character tail and an omission marker. Gate summaries default to at most 4,000 Unicode
+characters, not estimated tokens; diagnostic lines, count, and combined summary are independently
+bounded. Complete logs are parsed incrementally. Without a transcript path, `_stream()` retains the
+full output for call-site compatibility, so normal noisy harness paths always provide one.
+
+On POSIX/Linux, each subprocess starts a new session. Timeout and interruption signal the whole
+process group with SIGTERM, wait two seconds, then use SIGKILL; draining remains under the original
+timeout even when descendants inherit stdout. Outside POSIX, immediate-child signaling is only
+best-effort and selector support for subprocess pipes is platform-dependent. A model process failure, malformed/incomplete verdict, READY verdict with
+blockers, or failed configured gate rejects approval. The final round performs validation/review
+only: the harness never applies a fix that has no remaining validation opportunity.
+
+Run isolated harness checks without contacting providers:
+
+    python3 -m unittest -v scripts/test_substep_crew.py
+
+Run non-asserting measurements separately:
+
+    python3 scripts/benchmark_substep_crew.py
+
+The benchmark labels Python allocation peaks (`tracemalloc`) separately from cumulative whole-process
+peak RSS and separates algorithm microtimings from end-to-end harness performance. The blocker index
+adds memory proportional to prior finding text; hard same-file fuzzy comparisons can still be
+quadratic. `real_quick_ratio()` and `quick_ratio()` upper-bound filters were measured on small and
+large representative inputs but not retained because they added overhead without improving those
+fuzzy-match timings; the exact-match index is the material fast path.

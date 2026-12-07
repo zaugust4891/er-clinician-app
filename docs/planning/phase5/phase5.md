@@ -1,0 +1,320 @@
+# Phase 5 — Swift Frontend, Device Core & Clinical Workflows
+
+*Updated 2026-11-17 for the Step 2 source implementation. Apple/device acceptance remains open; see the [implementation record](../../ops/phase5-step2-implementation.md).*
+
+**Start Phase 5 now.** Zach will complete the remaining manual AWS setup and live Phase 4 acceptance in parallel. Apple setup, UniFFI, the offline device core, and SwiftUI workflow development do not wait for staging. Use the existing **M1 MacBook Air** for Apple work and Linux for Rust/backend work.
+
+Companions: [Part 0 / Steps 1–2 implementation plan](phase5-part0-step1-step2-implementation-steps.md), [current server handoff](phase5-handoff.md), [API contract](../api-contract.md), [Phase 4 live acceptance](phase4-step10-implementation.md), and [remaining-phases roadmap](roadmap-remaining-phases-072026.md).
+
+This revision supersedes the July backend-status assumptions, buffer-by-default recording, remote-control-only watch scope, and the instruction to wait until Step 5 to begin workflow design. Phase numbers remain stable. EMR discovery starts during Phase 5; the older roadmap's instruction to defer all FHIR work until after the real-shift pilot no longer governs discovery or a sandbox read prototype.
+
+## 0. Current Baseline
+
+| Area | Evidence at this revision | Planning consequence |
+|---|---|---|
+| Phase 4 application contracts | `er-api` contains shared DTOs and feature-gated `ServerApi`/`RemoteRepository`; server has auth, event sync, shifts/patients, audio, worker summaries, and asynchronous MDM jobs | Use the existing contract. Do not create duplicate `er-api-types`/`er-client` crates. |
+| Hardening, deployment, documentation | Phase 4 Steps 8–10 have infrastructure/CI code, hardening, OpenAPI, load tooling, and runbooks; live acceptance remains open | Repository readiness is distinct from accepted AWS staging. Keep the live checklist open. |
+| Apple/device implementation | Apple shell, owned `ErDevice`, `er-device`, production bindings, packaging and CI sources now exist | Steps 1/2 Linux evidence is recorded in the [Step 1](../../ops/phase5-step1-implementation.md) and [Step 2](../../ops/phase5-step2-implementation.md) records; Apple and physical-device acceptance remain open. |
+| Remote generation | Explicit generation policy/ownership and independent server transcription ownership exist; CLI per-encounter handoff remains | Device tests cover offline-before-upload stops with no local content generation. |
+| Dependencies | `er-ai` is behind `er-app/local-generation`; CLI/server opt in, device does not | Preserve isolated feature/dependency checks when adding Step 3 transport. |
+| Capture model | `CaptureMode::{Ambient, Dictation}` and multiple encounter snippets per patient already exist | Reuse them for ambient/solo recording and pause/resume; add explicit consent and recorder state. |
+| Chart data | Results support labs, imaging and vitals; medications, diagnoses, disposition and data-reviewed inputs exist | Manual inputs work today; richer history/provenance, chart refresh, templates and derived-document jobs require new work. |
+| Persistence | SQLite migrations and scope-bound device metadata now exist; CLI still uses `shift.json`; no device sync queue | Step 3 adds an outbox/acks/cursors beside local persistence. `RemoteRepository` is not an offline device store. |
+| CI/toolchain | Rust is pinned to `1.97.1`; UniFFI is pinned to `0.32.2`; required Linux/Apple bridge jobs are configured | Execute Apple CI and verify Xcode/macOS on the M1 before claiming Apple build readiness. |
+
+Sources: [ShiftManager](../../crates/er-app/src/shift_manager.rs), [capture modes](../../crates/er-domain/src/encounter.rs), [results](../../crates/er-domain/src/result.rs), [API types](../../crates/er-api/src/types.rs), [SQLite](../../crates/er-store/src/db.rs).
+
+## 1. Product Priorities From Joey's Feedback
+
+Joey's Epic/Abridge observations are user research, not independently verified competitive claims. Pause/resume and customization are expected capabilities; multi-encounter capture alone is no longer a sufficient differentiation claim. The opportunity is a low-friction ED workflow that uses chart context without requiring the clinician to repeat it aloud.
+
+| Feedback | Phase 5 commitment | Later dependency / boundary |
+|---|---|---|
+| **1. EMR integration is the biggest opportunity** | Make chart context a first-class phone surface: history, medications, vitals, labs, imaging reports, treatments and diagnoses. Support manual/pasted synthetic context and a fixture-backed chart adapter. Preserve source, freshness and patient/visit identity. Begin Epic/site discovery and a sandbox read spike during this phase. | Live chart reads need site authorization, identity mapping, scopes and validated endpoint coverage. Production FHIR READ remains Phase 7; integrated launch/write-back follows Phases 8–9. Clipboard/share remains the working export path. |
+| **2. Watch patient list, controls and watch microphone** | Step 6A delivers patient list, switch, start/pause/resume/stop controls and acknowledged recorder state. Step 6B explicitly evaluates recording on the watch and transferring durable audio to the phone. | Watch-mic delivery is gated on hardware, background behavior, quality, battery, file protection and reliable transfer. Independent watch cloud sync and room sensors are later work. |
+| **3. Customizable templates and saved prompts** | Versioned per-section writing preferences and a saved-prompt library. Admission message and discharge instructions are initial derived-document use cases, reviewed/exported separately without changing the original note. Step 2 persists preferences; Steps 5/7 add the UI and server execution. | Learning style from example notes and team template sharing follow after the basic editor. No model/provider prompt execution on the phone. |
+| **4. Pause and resume across the visit** | Explicit pause/wait/resume, including work on another patient between segments. Resume creates a new capture segment on the same patient visit/note; server summaries merge the segments. | Real microphone/chunk behavior lands in Step 4; Step 2 tests lifecycle semantics using capture adapters. |
+| **5. New results offered for MDM** | Chart/results inbox shows new or corrected data, provenance and freshness. Offer review and MDM refresh; retain existing text until the clinician accepts a new draft. Exercise arrival with fixtures/manual entry and local server tests. | Automatic live discovery needs the EMR adapter. No silent MDM replacement, automatic signing or changes to signed notes. |
+| **6. Consent declined → solo recording** | Ambient consent is explicit per patient visit. Unknown/declined/revoked blocks ambient capture; offer **Solo dictation** using existing `Dictation`. Microphone permission and patient consent are separate. | Institution-approved consent procedure and real-patient pilot requirements remain external gates. Solo means clinician-only narration, not ambient recording under another name. |
+
+### First useful Swift milestone
+
+Part 0 starts the SwiftUI shell and workflow design with synthetic fixtures. Step 1 proves the bridge. Step 2 replaces the shell's local shift/patient/preferences state with the real SQLite-backed device core. By that gate, the phone can create a shift, list/select two persistent patients, record consent choices, show ambient/solo and paused/recovery states, enter objective context, edit preferences, and relaunch without losing data. Recording remains explicitly unavailable until Step 4; generation and chart-arrival previews are labeled fixtures until their implementations land.
+
+The development fixture adapter is excluded from distribution builds. It is not a production event-injection API or the polished Demo Mode planned for Phase 6.
+
+## 2. Dependencies and Execution Order
+
+| Work | Start condition | Requires accepted AWS staging? |
+|---|---|---|
+| Part 0 + Step 1 | Existing workspace and M1 setup | No; enrollment/signing may separately delay physical installation. |
+| Step 2 + early Step 5 screens | Local SQLite and bridge | No; synthetic fixture views can start during Part 0. |
+| Step 3 sync | Existing local API/auth contracts plus device queue | No; use local services and dev tokens. |
+| Step 4 audio | Device core + physical iPhone; local upload stack | No for capture/local integration. |
+| Step 5 full UI | Steps 2–4 progressively replace fixtures | No for local workflow acceptance. Cognito integration needs actual pool configuration. |
+| Step 6A watch / 6B mic spike | Working phone controls + paired devices | No. |
+| Step 7 generation/customization/results | Local worker + scoped backend extensions below | No for deterministic integration; real-provider staging acceptance remains a later gate. |
+| Step 8 reassignment | Audio and replay + new domain/server support | No for local proof. |
+| Step 9 protection/resilience | Working capture and device builds | Mostly device-local; retention must coordinate with server policy. |
+| Step 10 TestFlight + connected dry run | Signed build, actual Cognito/staging configuration, Phase 4 live evidence | Yes for the connected pilot candidate. |
+
+**Execution order:** Part 0 and fixture-backed Swift workflows → Step 1 bridge → Step 2 durable local slice → Steps 3/4 with Step 5 screens → Step 7 phone generation loop → Step 6A watch controls → Step 8/9 → Step 10. Keep step numbers for cross-references, not as a demand to finish all Rust/audio work before writing Swift. Step 6B is a bounded feasibility milestone and must not delay the phone slice.
+
+**Parallel tracks:** Zach owns the manual AWS/live acceptance track using [the server handoff](phase5-handoff.md) and [Step 10 checklist](phase4-step10-implementation.md). Apple enrollment/hardware and EMR access discovery also run in parallel. No infrastructure apply, account provisioning or deployment is implied by this planning update.
+
+**Local development modes:** (1) synthetic Swift fixtures, no server; (2) real local device core, no network; (3) local API/worker with dev auth and mock providers; (4) accepted staging with real Cognito and providers. Show the mode in development builds. Use `scripts/ci-services.sh` and documented local-service setup for integration tests. `127.0.0.1` means the machine running the app/simulator; a physical iPhone or a Mac simulator using the Linux backend needs an explicit reachable development origin. Never invent a staging hostname or weaken release transport settings for the development loop.
+
+## 3. Architecture Decisions
+
+### D1 — UniFFI boundary and reproducible packaging
+
+Create `er-ffi` and a repository-owned generator, pin the same UniFFI version for both, and use proc-macro/library-mode generation. Start with a minimal throwing `ping` and config record, then attach `er-device`. Export flat DTOs; domain state and raw events remain Rust internals. Keep watch/widget targets free of Rust.
+
+Use a workspace-root `ios-release` profile with unwind enabled, sanitized typed errors, a PHI-safe panic hook and explicit fault/close/reopen behavior after stateful panics. Validate the optimized simulator artifact, not only Rust tests. Commit generated production sources; build matching device/simulator libraries into an ignored XCFramework. See the companion plan for the exact guard, thread and package contract.
+
+### D2 — Swift owns hardware/UI; Rust owns clinical behavior
+
+Swift owns SwiftUI, AVAudioSession/capture, platform auth, WatchConnectivity, widgets and lifecycle integration. `er-device` owns validation, recording eligibility, local state, replay, preferences, sync and export. A Swift `DeviceService` abstraction allows development fixtures and the real UniFFI adapter to drive the same screens. Production business rules stay in Rust; fixtures do not become a second implementation of those rules.
+
+### D3 — Extend the existing `er-api`; Rust owns API I/O
+
+Use existing DTOs and `ServerApi` behind its client feature. Swift supplies access tokens through a token-provider interface when Step 3 adds networking. Never require tokens/server configuration merely to open the Step 2 local core. Configure transport features for Apple builds and verify them; do not assume the current default TLS graph is suitable.
+
+Keep queue/retry/ack state beside SQLite in Rust. Add explicit client methods needed by sync instead of replacing local storage with `RemoteRepository`. Swift owns Cognito sign-in/refresh; no AI credentials or EMR credentials are bundled in the app.
+
+### D4 — Durable device storage from the first usable build
+
+Use versioned SQLite migrations for metadata and events. Bind the database to an opaque account/org scope; reject mismatched opens and a second live core for the same path. Store shifts, ordering, patients, selection, consent history, recording/recovery state and versioned preferences. Keep clinical files in the protected Application Support directory with `.completeUntilFirstUserAuthentication` and backup exclusion, including WAL/SHM/audio siblings. Verify these controls on hardware in Step 9. Keep the clinical DB outside the App Group; extensions receive minimal display state.
+
+Do not assume `shift.json` or a rebuilt empty DB is adequate recovery. Add outbox/cursors/chunk queue with their consuming steps. SQLCipher remains deferred pending an additional platform or a security requirement.
+
+### D5 — Capture/project on device; transcription and generation on server
+
+Replace the generation boolean with an explicit dependency-free remote policy; feature-gate the local adapter and `er-ai`. Model transcription ownership independently, including before the first upload. All stop paths—pause, switch, clear, interruption, end and close—must avoid local `TranscriptReady`, `EncounterSummarized`, `MdmGenerated` and `TriggerMDM` authoring.
+
+The server returns content through event sync; job receipts only drive progress. Prompt assembly, templates applied to generation, de-identification and provider calls stay server-side. Existing CLI local-generation behavior remains supported.
+
+### D6 — Reconcile durable identities and order, not just HTTP responses
+
+Keep local event IDs stable; persist acks, server sequence mappings, downloaded pages and cursor movement atomically. Replay acknowledged events in server order followed by the pending local tail in local order. Rebuild/invalidate snapshots when reconciliation changes projection order; local-sequence snapshots cannot simply be reused. Validate conflicting pending commands explicitly rather than relying on replay no-ops.
+
+The current API **generates shift IDs on the server**. Step 3 must map a stable local shift identity to the recovered server shift, or deliberately extend the contract; it cannot POST an invented client-shift field. Recover uncertain starts via the active-shift endpoint. Register patients before uploading their events and preserve patient/encounter/event/chunk/job IDs on retries.
+
+Respect current quotas: 60 general requests/minute/clinician, 5 MDM/minute and 30 audio intents/minute. Eighteen patients polled every ten seconds exceeds the general quota. Use a budgeted scheduler with active-patient/job priority and backoff; a multiplexed endpoint or quota change requires explicit server work.
+
+### D7 — Watch controls first; microphone capture gets a separate gate
+
+**6A:** phone is the record owner. Watch shows the patient list, recorder mode/state and acknowledged control results. Commands carry stable command IDs, patient/visit identity, timestamp and expected recording revision. Duplicate or delayed start/switch commands must not blindly execute. A disconnected watch shows pending/failed state, never success haptics for an unacknowledged operation. Backdating an event cannot reassign bytes already recorded/uploaded; reject stale commands or require an explicit reconciliation flow.
+
+**6B:** evaluate native watch audio capture with a durable file/manifest queue and transfer to the phone. Phone imports validated files into the same encounter/upload pipeline. Use stable segment identities and checksums, receipt acknowledgments, retry/deduplication and deletion only after durable receipt under the retention policy. Persist source device, patient/visit, mode, consent revision and capture times. Permit one recording source per visit at a time; stale/offline authorization and source handoff need explicit behavior. No Rust, direct provider calls or independent cloud sync on the watch.
+
+A spike report must measure short ambient/solo recordings, wrist-down/background behavior, interruptions, disconnected transfer, quality and battery on supported hardware. Delivery is an opt-in Phase 5 extension only if those gates pass; otherwise record the blocker and follow-on work. Always-on watch recording and room/location sensors are not promised.
+
+### D8 — Real audio with truthful segment boundaries
+
+Swift converts the actual input format to 16kHz mono PCM; Rust handles VAD, encoding, chunking and the durable queue. Evaluate statically linked Opus in an **Ogg container** first; validate Apple builds and provider decoding before choosing it. The API accepts `audio/ogg`, `audio/wav`, `audio/mp4`, `audio/mpeg`, not bare `audio/opus`. Preserve speech edges in VAD tests and measure energy/battery rather than treating compression estimates as acceptance evidence.
+
+Chunks use stable IDs, contiguous indices per segment from zero and one final chunk. Flush on pause/stop/switch; resume starts a new encounter ID with indices reset. Persist actual capture timing and distinguish interruption, paused and pending-stop states. Never extend an encounter's audio window to relaunch time without evidence.
+
+### D9 — Authentication and development isolation
+
+Use Amplify Swift against the existing Cognito pool when the authenticated loop is ready. Use Cognito **access** tokens, resolve membership through `/v1/me`, and scope local storage from authenticated identity. Development tokens and synthetic fixtures belong only to development/test configurations. Sign-out/account switching must close the old core and handle unsynced data explicitly.
+
+### D10 — Consent, solo mode and safe patient switching
+
+Store consent per patient visit as unknown/granted/declined/revoked with timestamp and policy revision. Ambient capture requires granted consent plus OS microphone permission. Solo dictation requires an explicit clinician-only mode choice and mic permission; it does not relabel ambient audio or infer consent. On revocation, stop active ambient capture immediately and persist the boundary/recovery state; storage failure must not keep the microphone running.
+
+No selected patient or missing consent defaults to **paused**, not unassigned ambient capture. A quick switch may continue capture only when the destination is eligible and the user has enabled that behavior. Never carry one patient's consent to another. An explicit unassigned recovery buffer may be introduced in Step 8 only for a recording context with known permission; it is not a way to record unknown bystanders.
+
+### D11 — Pause/resume is a visit workflow
+
+A patient visit/note contains multiple `Encounter` recording snippets. Pause ends the active snippet, flushes its final audio chunk and keeps the visit open. Resume creates a new snippet on that same visit, after rechecking mode/consent/phase. Waiting for results, dictating later reasoning and switching to another patient do not sign or end the original note. The UI's paused/waiting state is separate from `NotePhase`; no new clinical phase is needed merely to display it.
+
+Re-evaluation can return a Finalizing note to capture under existing rules. PendingSignOff does not currently allow that transition; require an explicit future reopen transition or show the action unavailable. Signed notes remain immutable. Restart never automatically restarts a microphone.
+
+### D12 — Chart context and new results are explicit generation inputs
+
+Represent history, medications, vitals, labs, imaging reports, treatments and diagnoses as context with patient/visit binding, source, source identity/version when available, clinical time, retrieval time and review status. Unknown/missing must not be rendered as normal/negative. Show disconnected, stale and partially available sources. Map existing clinical fields where appropriate; new history/provenance structures need domain/API migrations, not mislabeled `DataReviewed` text.
+
+Phase 5 manual/pasted context is explicitly clinician-supplied; synthetic adapters are labeled. Later server EMR adapters normalize into the same model. Detect duplicates, corrected results and wrong-visit data before offering an update. New input marks the draft's input revision stale and prompts review; it does not silently alter MDM. A refresh snapshots the selected inputs and template version, produces a candidate, and requires acceptance. A later result arriving during generation leaves that candidate visibly stale. Signed-note late results remain in a separate inbox; they do not mutate the signed note.
+
+The current MDM endpoint only takes `job_id` and directly emits generated content. Candidate generation/acceptance, input revisions and richer chart context are **planned Step 7 backend extensions**, not existing API features. Include server-side validation, persistence, replay, OpenAPI and concurrency tests before enabling the production UI.
+
+### D13 — Templates customize style; saved prompts create separate artifacts
+
+Persist versioned section preferences (HPI/ROS/exam/MDM structure, verbosity and style instructions) and a selected default. Templates must not invent findings or claim data was reviewed. Allow save/edit/duplicate/reset; snapshot the chosen version for each generation request so later edits do not change history.
+
+Saved prompts are reusable definitions. Running one creates a separately stored `DerivedDocument` with patient/visit, source-note revision, prompt version, generation status and reviewed/exported state. Start with admission messages and discharge instructions; allow a custom saved prompt. Never write these outputs into the original note or sign/export them automatically. Manual preference editing lands first; inferring style from example notes is deferred. The server owns all generation and receives instructions as bounded preferences beneath system constraints.
+
+## 4. Device Model and FFI Contract
+
+The [detailed plan](phase5-part0-step1-step2-implementation-steps.md) owns the implementation contract. Avoid a speculative all-features FFI API on day one.
+
+| Step 2 surface | Required contents / behavior |
+|---|---|
+| `DeviceConfig`, device handle | Protected path, opaque scope, explicit open/close; bounded serialized commands and typed errors. |
+| Shift/patient views | Stable IDs/order, selected patient, room, open/ended visit state and note phase. |
+| `RecordingStateDto`, `ConsentDto` | Patient/visit, ambient/solo mode, unavailable/ready/recording/paused/interrupted/pending-stop state, consent status/revision and recovery reason. Report recording only from a real adapter. |
+| Note/context view | Flat sections/objective inputs, revision, provenance where implemented, pending/review status; never raw domain JSON. |
+| Template / saved-prompt views | Stable IDs, immutable versions, editable preferences, selected default, persistence across relaunch. These are definitions, not generated artifacts. |
+| Commands | Explicit patient/visit targets, expected revision where needed; validated consent, selection, objective data and preferences. Test capture adapters exercise pause/resume. |
+| Notifications | IDs/revisions and invalidations, emitted after persistence, outside command/DB locks; Swift reloads state on its UI actor. |
+
+Add real audio in Step 4 and network/generation/derived-document operations when their implementations exist. Future chart/result and derived-document fixture views may drive Swift previews; do not expose production event injection or success-returning placeholders.
+
+## 5. Implementation Milestones
+
+### Part 0 — Apple setup and Swift workflow shell
+
+Use the M1 MacBook Air, pin/record Xcode/macOS/Rust/SDK/deployment versions, establish Apple team ownership and confirm physical iPhone/watch access. Keep proposed iOS 17/watchOS 10 minimums subject to device/toolchain validation. At this revision Apple requires Xcode 26+ and version-26 SDKs for App Store Connect uploads; recheck before distribution. [Apple requirements](https://developer.apple.com/news/upcoming-requirements/).
+
+Create checked-in shared Xcode schemes for phone, watch/widget shells and app-hosted tests, `ios/ErNoteKit`, storage bootstrap and non-secret identifiers. Begin Swift navigation now: shift → patient workspace with Record, Note and Chart context; Settings for templates/prompts. Preview consent declined → solo, paused/waiting, result arrival, unavailable EMR, offline and failed generation states using synthetic fixtures. Provide OS permission text and verify privacy-manifest declarations against actual APIs.
+
+**Gate:** simulator shells build; toolchain/account dependencies are recorded in `docs/ops/ios-development.md`; signed phone installs when provisioning is ready. Pending provisioning does not block Linux work or Swift fixture screens, and remains an open gate.
+
+### Step 1 — Minimal UniFFI bridge and XCFramework
+
+Create `er-ffi` + pinned generator, sanitized throwing exports, production/test artifact separation and `scripts/build-xcframework.sh`. Build device and arm64 simulator slices separately. Add device-dependency checks and a macOS CI/check lane now, not at distribution time. The initial bridge has no application dependencies; attach `er-device` in Step 2.
+
+**Gate:** clean-checkout package regeneration, optimized simulator typed panic test, production linking, dependency isolation and physical phone smoke. Linux-only success is partial evidence. See companion Step 1 work packages 1.1–1.4.
+
+### Step 2 — Durable core and first real Swift slice
+
+Source implementation and Linux evidence: [Step 2 implementation](../../ops/phase5-step2-implementation.md). The real Swift adapter is wired; Apple builds, simulator tests, and physical-phone acceptance remain open.
+
+Isolate generation/transcription policies; create `er-device`; migrate SQLite for scope-bound metadata, consent, recording/recovery state and template/prompt definitions. Validate commands before append, preserve pending command IDs and expose explicit-patient operations. Use one owned Rust command thread and safe notification lifecycle. Add pause/resume semantics through test adapters and no automatic restart after interruption.
+
+Connect the Swift shell to the real core for shifts, patients, consent, objective input and preferences; retain labeled fixtures only for later capabilities. No real microphone or server generation is claimed at this milestone.
+
+**Gate:** persistent two-patient Swift workflow, consent/mode/paused/recovery DTOs, saved preferences across relaunch, and full recovery/dependency/compatibility evidence from companion work package 2.6. This is the immediate frontend delivery target.
+
+### Step 3 — Offline sync using `er-api`
+
+Source implementation and local test evidence are recorded in the [Step 3 explanation](../../ops/phase5-step3-implementation.md). Device delivery, shift/patient sequencing, server ordering, pacing, and versioned capture-audit transport are implemented. Apple/authenticated physical-device execution remains open; context/preferences still stay local.
+
+Add a durable outbox, shift identity mapping, patient registration sequencing, acknowledgments, cursors and snapshot invalidation. Extend the client for batching/refresh without duplicating wire DTOs. Budget polling under actual quotas and distinguish 401/404/429/5xx. A timed-out write stays uncertain until reconciled.
+
+Persist consent/capture audit metadata and shared chart/preference references through an explicitly versioned domain/API addition where needed; do not send unrecognized fields to existing endpoints. Local-only preferences remain labeled local until supported sync lands. Preserve clinical-input provenance through retries.
+
+**Gate:** local-stack two-device convergence (sequential ownership), offline capture/metadata replay, partial batch recovery, server-event interleaving, scope isolation and quota-budget tests. Never report synchronized state on upload success alone.
+
+### Step 4 — iPhone recording, pause/resume and upload
+
+The Rust half and its Linux evidence are recorded in the [Step 4 implementation](../../ops/phase5-step4-implementation.md): the file hand-off contract, the chunk ledger, segment boundaries, sealing, evidence-based interruption recovery, upload/complete through sync, and deletion after the server transcript. The Swift recorder, bridge exports and all device acceptance remain open.
+
+Implement permission/consent checks before mic activation, ambient and solo controls, converter/VAD/container validation, durable chunk files and upload queue. Release the mic on pause; resume creates a new segment. Recheck consent on switch/resume and stop on revocation. Handle calls, route changes, lock/background and process termination with truthful recording state.
+
+Follow [the audio handoff](phase5-handoff.md#audio-and-generation): accepted container, stable indices/final marker, exact presigned headers, retryable completion and version/ETag binding. Queue offline; delete only after durable processing acknowledgment under Step 9 policy.
+
+**Gate:** hour-long synthetic on-device trail is ordered/playable, no chunk crosses a patient or pause boundary, missing/declined consent cannot start ambient capture, solo works, interrupted capture is recoverable, and local object-storage (RustFS)/worker integration passes. Record a battery baseline.
+
+### Step 5 — Complete the clinician-facing SwiftUI workflows
+
+Functional design began in Part 0. Finish the shared screens while replacing adapters as Steps 2–4/7 land:
+
+- Shift/patient workspace: stable roster, explicit active patient, recording mode and pause/wait/resume, sync/recovery status.
+- Consent and permissions: distinguish OS denial from patient decline; offer solo dictation and manual input; show revoked/unknown state.
+- Chart context/results: history, meds, vitals, labs, imaging, treatments and diagnoses; source/freshness/review badges; manual/paste fallback and explicit disconnected EMR state.
+- Note review: draft sections, pending segments/jobs, new-results badge, reviewed MDM refresh candidate, review/sign and clipboard/share export.
+- Preferences: section template editor, saved prompts and separate derived-document review/export. A generated admission message or discharge instruction never replaces the note.
+- Auth: development mode first, then actual Cognito; bind store scope after sign-in. Keep FFI calls off the MainActor through the dedicated adapter.
+
+**Gate:** simulator lifecycle without CLI intervention; XCUITest covers consent decline → solo, pause/switch/return, result review, template persistence and separate artifact export. Confirm workflow comprehension with Joey using synthetic cases. Accessibility and empty/loading/offline/error states are part of this step. Brand/design sourcing starts now; full visual polish remains Phase 6.
+
+### Step 6 — Watch and lock-screen interactions
+
+**6A required:** patient list and explicit phone-recorder controls, visible mode/consent eligibility, pending vs acknowledged state, command deduplication/stale-command handling, Live Activity and limited lock-screen patient information. Honor consent and app-lock boundaries on every surface.
+
+**6A gate:** physical paired-device tests show reachable control p95 tap→acknowledged haptic <1s over at least 30 trials; disconnected/duplicate/delayed commands cannot silently change attribution or start recording. Live Activity works while the phone records locked, and stale liveness is visibly indicated.
+
+**6B feasibility required; shipping conditional:** implement the bounded watch-mic spike described in D7. Record device/OS, battery, quality, wrist-down/interruption and transfer evidence plus a ship/defer decision. If shipped, require durable deduplicated phone import, source handoff, consent enforcement and full retention tests. Phone/watch remote-control acceptance does not imply watch-mic acceptance.
+
+### Step 7 — Generation, customization and reviewed result updates
+
+**7A existing contract:** wire asynchronous MDM and event down-sync. Test two ambient/solo segments separated by pause/wait, objective data and disposition → merged HPI → MDM → review/sign/export. Require generated content to be durable before phase advancement; job completion alone is insufficient.
+
+**7B new contracts:** add versioned template inputs, selected chart context/provenance, generation input revisions, candidate-MDM storage/acceptance, and saved-prompt derived-document jobs/storage. Define migrations/DTOs/author checks and update OpenAPI before enabling each UI feature. Preserve existing CLI/legacy endpoint behavior through a deliberate compatible path. Refresh from Finalizing/PendingSignOff requires a validated transition back to reviewable draft state; do not use synthetic audio events to work around phase guards. Accepting a candidate must revalidate note/input versions and signed immutability atomically.
+
+Test result arrival before/during/after a job, corrected/duplicate data, cross-patient rejection, failed/uncertain retry, template edits during a job, original-note preservation and late results after signing. The result inbox/derived-document store is separate from the immutable signed aggregate.
+
+**Gate:** deterministic local server tests for 7A/7B pass. A full synthetic real-provider run on staging later measures stop→HPI p95 <90s and MDM→reviewable draft p95 <30s. Track local and staging evidence separately; new contract work is not hidden in a Swift-only estimate.
+
+### Step 8 — Recovery and pre-sign reassignment
+
+Implement explicit unassigned/incorrectly assigned segment recovery without reintroducing always-on recording for unknown patients. Define a domain/server reassignment operation with stable operation ID, source/target validation, replay-safe linked import/discard and re-summarization. It must handle retry/partial failure across both aggregates and prevent duplicating or losing the segment. Recheck destination consent/context and reject signed-target edits; do not silently rewrite signed source history.
+
+Provide segment timeline, reviewed assign/discard actions and a pre-sign unresolved-audio warning/block policy. No AI attribution or room sensors.
+
+**Gate:** synthetic wrong-patient/unassigned drill, offline retry and partial failure converge to one correct target segment; re-summarization returns in <90s in the measured staging drill. Clearing selection without an authorized recovery context remains paused.
+
+### Step 9 — Device protection, retention and resilience
+
+Verify file protection/backup exclusion, app lock and privacy shield, PHI-free errors/logs and storage-pressure behavior. Cover preferences containing pasted text, chart context and derived documents as well as notes/audio; include watch files if 6B ships. Do not log patient labels, transcripts, prompts or tokens.
+
+Coordinate audio deletion with server completion and downloaded transcript; keep failed/unacknowledged work recoverable. Design `TranscriptCompacted` with server/domain policy and explicitly handle physical payload removal from events, snapshots, WAL and backups; dropping a field from projection is not deletion. Record retention-policy decisions separately from implementation evidence.
+
+**Gate:** protection/backup/retention drills, five kill/relaunch recoveries without false recording state, and an 8-hour synthetic soak with ≤50% phone battery drain on the support-floor device, stable memory and no thermal failure. If missed, reduce duty cycle/processing based on measurements before distribution.
+
+### Step 10 — Connected acceptance, TestFlight and shadow shift
+
+Extend the Step 1 macOS lane to signing/archive/TestFlight; record actual signing assets and App Store Connect setup. Use accepted staging/Cognito values from the operator record. Start internal distribution then external review; the connected pilot candidate waits for the Phase 4 live gate.
+
+Run a simulated shift with Joey: six patients, repeated encounters, one ambient decline using solo, pause while waiting, new/corrected results, custom template and admission/discharge artifact. Record battery, control and generation latency, attribution/recovery incidents, edits per note and unprompted workflow feedback. Include watch-mic scenarios only if 6B ships. No real patients in Phase 5.
+
+**Gate:** external TestFlight installs for the pilot group (target ten), completed dry-run evidence, updated architecture/context docs and explicit local-vs-live acceptance status.
+
+## 6. Phase 5 Acceptance
+
+1. Clean Linux tests and macOS CI/package/device builds; optimized typed panic handling and no server/AI/cloud-STT implementation in the device graph.
+2. Real Swift → FFI → SQLite shift/patient/consent/preferences slice survives relaunch; fixture capabilities cannot appear as connected production features.
+3. Offline events, patient registration, shift mapping, chunks and job intents reconcile without duplicate identities or incorrect snapshot reuse; polling fits the reviewed request budget.
+4. Ambient cannot start without applicable consent; decline offers solo; revoke stops capture; switch/resume cannot inherit another visit's consent.
+5. Pause/wait/resume produces distinct ordered snippets on one visit/note, including solo, without recording the wait. Multi-encounter merge preserves prior MDM until an explicit refresh.
+6. Chart-context UI supports all feedback categories with source/missing/stale states; synthetic result arrival/correction/deduplication and manual fallback work. Live EMR connectivity is separately gated.
+7. Template changes affect a later server-generated draft using a pinned version. Saved admission/discharge/custom prompts produce independently reviewed artifacts; the source note remains unchanged.
+8. Results offer reviewed MDM updates; stale candidates cannot silently overwrite newer work, and signed notes stay immutable.
+9. Watch controls meet 6A; watch-mic feasibility has a recorded outcome, and shipped 6B meets its extra gates. Delayed taps alone never prove attribution.
+10. Reassignment/recovery, data protection, retention and soak gates pass; latency/battery targets are recorded from actual trials.
+11. Accepted AWS/Cognito staging, real-provider synthetic round trip, signed distribution and shadow-shift evidence close final acceptance. Local progress never marks Phase 4 live checks complete.
+12. EMR discovery records target site/contact, access path, patient/visit mapping, scopes/resource coverage, update strategy and a sandbox read result or concrete blocker with next action.
+
+## 7. Deferred Scope
+
+- Production FHIR reads, Epic embedded workflows and write-back require integration-specific acceptance. Begin discovery/sandbox work now; do not block the Swift frontend on it.
+- Watch microphone shipping is conditional on 6B; independent watch cloud connectivity and room sensors/automatic patient detection are deferred.
+- No on-device STT/AI, live word-by-word transcript streaming, Android, concurrent multi-device editing or AI attribution in this phase.
+- Style learning from example notes, team template administration and broader workflow automation follow the basic versioned preference/prompt editor.
+- Public App Store release, full visual design system, dark-mode polish and iPad refinement remain Phase 6. Functional accessibility and clear states are Phase 5 work.
+- All Phase 5 recordings/data are synthetic. Institution/privacy/consent approvals and the real-shift pilot gate remain open; implementing consent controls does not certify that gate.
+
+## 8. Risks and Open Decisions
+
+- **R1 — Apple setup:** keep the M1 build reproducible and use fixture UI/Linux tests while signing is pending. Record simulator and physical evidence separately.
+- **R2 — Battery/thermal:** foreground success does not prove locked/background or watch recording. Measure duty cycle, quality and battery on support-floor devices before promising a full shift.
+- **R3 — Recorder liveness:** interruption, termination and storage failure must show stopped/recovery state rather than a running timer. Never auto-resume the microphone on launch.
+- **R4 — Watch transport:** delayed/duplicate controls need acknowledgment, revision checks and explicit recovery. Tap timestamps alone cannot repair audio attribution.
+- **R5 — Uploads after recording stops:** suspension can strand the queue. Provide visible pending work and retry on launch; evaluate background transfer support if dry runs show sustained stranded uploads. Background execution is not a delivery guarantee.
+- **R6 — Consent and real-pilot readiness:** implement ambient eligibility and solo fallback now; institution-approved consent/privacy procedures remain separate real-patient gates. Synthetic testing does not close them.
+- **R7 — Authentication:** validate Amplify against actual Cognito configuration and access tokens, including expiry/revocation and scope changes; use isolated dev auth for the local loop.
+- **R8 — Toolchain drift:** pin/check Rust, UniFFI and Apple tooling; regenerate bindings deliberately and test the shipped profile, not only debug builds.
+- **R9 — Scope growth:** the first real Swift slice is Steps 1–2. Step 7B is explicit backend work; EMR production and watch-mic delivery cannot become hidden prerequisites for it.
+- **R10 — EMR coverage:** SMART/FHIR access does not establish a site's ED roster or all chart-resource availability. Validate each target site's capabilities and freshness; keep manual input usable.
+- **R11 — Contract compatibility:** consent/provenance, template execution, result candidates and derived documents are new interfaces. Version/test their migrations and clients; no arbitrary event injection from Swift.
+
+**Open choices:** Q1's no-patient default is now resolved as paused; Q2's primary quick-switch
+surface is chosen from dry-run usage; Q3 live streaming remains deferred; Q4 device/OS floor
+needs physical verification; Q5 transcript/derived-document retention policy needs the pilot
+owner's privacy/legal review. Validate section defaults and saved prompts with Joey and choose
+EMR refresh cadence from site capabilities. None blocks fixture UI or the local bridge.
+
+## 9. EMR Track and Later-Phase Handoff
+
+**EMR is the highest-priority integration track.** During Phase 5 identify the target Epic organization, integration owner, app registration/sandbox path, launch mode, patient/visit mapping and requested resources. Evaluate history, medications, vitals, labs, imaging, treatments and diagnoses separately. Epic publishes FHIR interfaces and sandbox guidance, but site-specific coverage and authorization must be demonstrated. [Epic FHIR catalog](https://open.epic.com/Interface/FHIR).
+
+Produce a short capability matrix and a synthetic sandbox read spike or a documented access blocker. Compare polling with supported subscriptions/feed options; do not assume push updates or a clinician roster endpoint exists. Keep app authentication separate from EMR authorization. Backend adapters own normalization, provenance, deduplication and delivery into the reviewed result/context workflow.
+
+**Phase 6** inherits working phone/watch workflows and Joey's dry-run feedback for design/polish. **Phase 7 READ** inherits the chart adapter boundary, provenance/inbox contract, fixture tests and site discovery, with manual entry retained for downtime. Production integration still needs backend and UI capability validation; it is not promised as zero frontend changes. Sandbox work can overlap Phase 5/6 instead of waiting for the real-pilot milestone.
+
+**Phases 8–9 WRITE/deep Epic** replace the final delivery hop and add embedded workflows only after site validation. Preserve clinician review/sign and separate derived documents; clipboard export remains usable until that integration is accepted.
+
+*Next implementation slice: Step 4 real iPhone audio and durable chunk delivery. In parallel, run the expanded Steps 1–2 Apple/package/simulator checks and the signed persistent-phone drill on the M1. AWS manual acceptance continues independently.*

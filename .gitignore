@@ -25,11 +25,7 @@ roadmap-and-next-phase-040826.md
 approck-feasibility-analysis.md
 pricing-strategy.md
 infrastructure-cost-model.md
-docs/planning/*
-!docs/planning/phase4-step8-implementation-steps.md
-!docs/planning/phase4-step9-implementation.md
-!docs/planning/phase4-step10-implementation.md
-!docs/planning/phase5-handoff.md
+
 
 # LibreOffice lock files
 .~lock.*
