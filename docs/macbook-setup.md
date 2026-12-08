@@ -46,12 +46,13 @@ These problems were found while writing this guide and fixed in the Linux workin
 
 Still open:
 
-- **Dependency audit.** `scripts/ci-audit.py` blocks on RUSTSEC-2026-0459, a bug in the
-  SQLite bundled by `libsqlite3-sys` 0.30.1. The patched 0.39 can't be selected yet,
-  because every released `sqlx` version pins the old one in the lockfile. A decision is
-  pending.
-- **Advisory exception.** The existing `rsa` exception in `ci/security-exceptions.json`
-  expires on 2026-11-20.
+- **Dependency audit: resolved 2026-12-07.**
+  - SQLx 0.9.1 accepts `libsqlite3-sys` up to 0.40. `rusqlite` 0.43 now bundles SQLite
+    3.54.1, which fixes RUSTSEC-2026-0459.
+  - `rsa` 0.10, plus SQLx 0.9's move off `rsa` 0.9, removed the need for the expired `rsa`
+    exception. `ci/security-exceptions.json` is empty.
+  - `scripts/ci-audit.py` passes locally with only non-blocking warnings.
+  - Install `sqlx-cli` 0.9.1 (Part 12.2).
 
 ---
 
@@ -629,8 +630,11 @@ never touched. It then runs:
 It needs the SQLx command-line tool once:
 
 ```bash
-cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
 ```
+
+If 0.8.6 is already installed, run the same command with `--force` to replace it. The
+SQLx 0.9 cache format differs, so 0.8.6 reports the checked-in `.sqlx` as stale.
 
 Then:
 
@@ -948,7 +952,7 @@ brew install gitleaks actionlint
 cargo install cargo-audit --version 0.22.2 --locked
 actionlint .github/workflows/*.yml
 python3 scripts/ci-security.py        # Homebrew's gitleaks is newer than CI's pinned 8.24.3
-python3 scripts/ci-audit.py           # blocks on RUSTSEC-2026-0459 until that's decided (see the status section)
+python3 scripts/ci-audit.py           # no exceptions; new advisories block (see the status section)
 ```
 
 ### 15.6 Not worth doing on the Air

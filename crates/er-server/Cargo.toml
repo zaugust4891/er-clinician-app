@@ -16,7 +16,12 @@ er-api.workspace = true
 hmac = "0.12"
 jsonwebtoken = { version = "10.4.0", features = ["aws_lc_rs"] }
 moka = {version = "0.12", features = ["future"] }
-rsa = "0.9"
+# 0.10 is the first release patched for RUSTSEC-2023-0071 (Marvin). PKCS#1 v1.5
+# signing (S8's self-signed certificate) needs the `pkcs1v15` feature since 0.10.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+# The OS RNG for RSA key generation and certificate serials (rand_core 0.10 has no
+# OsRng). Already in the graph through rsa's own getrandom feature.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 reqwest.workspace = true
 # S8 backend-hop TLS. The provider is chosen explicitly in `tls.rs`; no default
 # features, so no new crates enter the lockfile.
@@ -32,7 +37,9 @@ tower-http = { version = "0.6.11", features = ["trace", "timeout"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter", "json"] }
 uuid = { workspace = true, features = ["v4"] }
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "macros", "migrate"] }
+# 0.9 accepts libsqlite3-sys >= 0.39 (RUSTSEC-2026-0459) and moves sqlx-mysql to
+# rsa 0.10. TLS is named explicitly: ring with webpki roots, as 0.8's `tls-rustls`.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "chrono", "json", "macros", "migrate"] }
 er-store = { version = "0.1.0", path = "../er-store" }
 er-domain = { version = "0.1.0", path = "../er-domain" }
 er-ai = { workspace = true, features = ["bedrock"] }

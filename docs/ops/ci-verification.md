@@ -15,7 +15,7 @@ Host utilities and vulnerability databases receive upstream updates.
 
 ```bash
 rustup component add rustfmt clippy
-cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
 cargo install cargo-audit --version 0.22.2 --locked
 scripts/ci-install-tools.sh scanners
 scripts/ci-install-tools.sh terraform
@@ -51,7 +51,7 @@ tree. An AWS dependency in the standalone tree fails the feature boundary. Build
 `SQLX_OFFLINE=true`. Then `er-migrate` initializes the disposable metadata database and
 `SQLX_OFFLINE=false cargo sqlx prepare --workspace --check -- --all-targets --locked`
 compares the root `.sqlx` cache against the migrated schema. See the
-[SQLx 0.8.6 CLI contract](https://github.com/transact-rs/sqlx/blob/v0.8.6/sqlx-cli/README.md).
+[SQLx 0.9.1 CLI contract](https://github.com/transact-rs/sqlx/blob/v0.9.1/sqlx-cli/README.md).
 After the positive freshness check, the runner temporarily removes one query from
 its disposable `.sqlx` copy and requires SQLx's specific missing-query diagnostic.
 It also stops each disposable emulator in turn and requires readiness to fail before
@@ -113,12 +113,16 @@ then verifies first migration, no-op rerun and checksum refusal. See PostgreSQL'
   exclusion. Untracked developer files and Git history are not scanned or exported;
   history provenance is covered by the [S0 record](repository-artifact-provenance.md).
 - `cargo audit` findings are evaluated by `ci-audit.py`; all new vulnerability IDs
-  block. `ci/security-exceptions.json` contains the existing `rsa` Marvin advisory
-  `RUSTSEC-2023-0071`, with impact, mitigation, owner and **2026-11-20** expiry. There
-  is no patched RSA version in the reviewed graph. Cloud auth performs public-key
-  verification; private signing is confined to the local mint utility and tests.
-  Expiry fails the gate, even if the exception has become unused. This is a scoped
-  technical exception, not approval for a network signing/decryption service.
+  block. `ci/security-exceptions.json` is empty as of 2026-12-07.
+  - The former `rsa` Marvin exception (`RUSTSEC-2023-0071`) was removed. `er-server`
+    uses `rsa` 0.10, and SQLx 0.9.1 no longer locks `rsa` 0.9 through `sqlx-mysql`.
+  - The same change cleared the other blocking findings:
+    - `rusqlite` 0.43 bundles SQLite 3.54.1, fixing `RUSTSEC-2026-0459`;
+    - `serde_json` 1.0.157 fixes `RUSTSEC-2026-0649` and `RUSTSEC-2026-0650`;
+    - `url` 2.5.9 fixes `RUSTSEC-2026-0592`.
+  - Unmaintained, unsound and yanked findings are reported as warnings and don't block.
+  - Any future exception needs an ID, package, impact, mitigation, owner and expiry.
+    Expiry fails the gate, even if the exception has become unused.
 - Trivy 0.69.3 blocks every HIGH/CRITICAL container finding, including unfixed ones.
   There are no container exceptions or `ignore-unfixed` switch. Any necessary future
   exception must name the exact package/advisory, impact, mitigation, owner and expiry,

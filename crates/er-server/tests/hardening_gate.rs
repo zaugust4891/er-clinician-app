@@ -38,10 +38,12 @@ async fn every_route_rejects_missing_token_and_disabled_or_wrong_role(pool: PgPo
         "disabled_at = now()",
         "disabled_at = NULL, role = 'observer'",
     ] {
-        sqlx::query(&format!("UPDATE clinicians SET {state}"))
-            .execute(&pool)
-            .await
-            .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE clinicians SET {state}"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
         for (method, path) in &paths {
             for bearer in [None, Some(&token)] {
                 let mut request = Request::builder().method(*method).uri(path);

@@ -16,7 +16,7 @@ use std::time::Duration;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
-use sqlx::{PgConnection, PgPool, postgres::PgPoolOptions};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, postgres::PgPoolOptions};
 use uuid::Uuid;
 
 use crate::privileges::{self, API_ROLE, ONBOARDING_ROLE, WORKER_ROLE};
@@ -112,7 +112,8 @@ pub async fn apply(pool: &PgPool, logins: &Logins) -> anyhow::Result<()> {
             "DO $$ BEGIN CREATE ROLE {group} NOLOGIN;
              EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$"
         );
-        sqlx::query(&create)
+        // Safe: `group` is one of the constant role names above.
+        sqlx::query(AssertSqlSafe(create))
             .execute(&mut *tx)
             .await
             .map_err(failed("group_role"))?;
@@ -184,7 +185,8 @@ pub async fn apply(pool: &PgPool, logins: &Logins) -> anyhow::Result<()> {
     .map_err(failed("schema_grant"))?;
     let runtime_usage =
         format!("GRANT USAGE ON SCHEMA public TO {API_ROLE}, {WORKER_ROLE}, {ONBOARDING_ROLE}");
-    sqlx::query(&runtime_usage)
+    // Safe: constant role names only.
+    sqlx::query(AssertSqlSafe(runtime_usage))
         .execute(&mut *tx)
         .await
         .map_err(failed("schema_usage"))?;
@@ -326,7 +328,8 @@ async fn execute_formatted(
         .bind(args.to_vec())
         .fetch_one(&mut *conn)
         .await?;
-    sqlx::query(&statement)
+    // Safe: PostgreSQL's format() quoted every argument (%I identifiers, %L literals).
+    sqlx::query(AssertSqlSafe(statement))
         .persistent(false)
         .execute(&mut *conn)
         .await?;
@@ -423,7 +426,10 @@ mod tests {
             .unwrap();
         let stored = stored_verifier(&pool, &name).await;
         let drop_role = format!("DROP ROLE {name}");
-        sqlx::query(&drop_role).execute(&mut *conn).await.unwrap();
+        sqlx::query(AssertSqlSafe(drop_role))
+            .execute(&mut *conn)
+            .await
+            .unwrap();
         let salt = stored
             .strip_prefix("SCRAM-SHA-256$4096:")
             .and_then(|rest| rest.split_once('$'))
@@ -540,14 +546,20 @@ mod tests {
             ),
         ];
         for (prepare, undo) in drift {
-            sqlx::query(&prepare).execute(&pool).await.unwrap();
+            sqlx::query(AssertSqlSafe(prepare))
+                .execute(&pool)
+                .await
+                .unwrap();
             let mut committed = Vec::new();
             for (_, login) in rotated.each() {
                 committed.push(stored_verifier(&pool, &login.username).await);
             }
             let error = apply(&pool, &first).await.unwrap_err();
             assert!(!format!("{error:#}").contains("synthetic-"));
-            sqlx::query(&undo).execute(&pool).await.unwrap();
+            sqlx::query(AssertSqlSafe(undo))
+                .execute(&pool)
+                .await
+                .unwrap();
             for ((_, login), expected) in rotated.each().into_iter().zip(committed) {
                 assert_eq!(stored_verifier(&pool, &login.username).await, expected);
             }
@@ -588,7 +600,10 @@ mod tests {
             format!("DROP OWNED BY {roles}"),
             format!("DROP ROLE {roles}"),
         ] {
-            sqlx::query(&sql).execute(&pool).await.unwrap();
+            sqlx::query(AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
         }
     }
 }

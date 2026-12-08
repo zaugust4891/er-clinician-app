@@ -81,7 +81,7 @@ fn variant(sub: &str, field: &str, value: serde_json::Value) -> String {
 /// A different pool signs with its own key, here under a colliding kid.
 fn other_pool_key() -> jsonwebtoken::EncodingKey {
     use rsa::pkcs1::EncodeRsaPrivateKey;
-    let private = rsa::RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048).unwrap();
+    let private = rsa::PrivateKey::new(&mut getrandom::SysRng, 2048).unwrap();
     let der = private.to_pkcs1_der().unwrap();
     jsonwebtoken::EncodingKey::from_rsa_der(der.as_bytes())
 }

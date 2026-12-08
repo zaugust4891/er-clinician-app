@@ -8,7 +8,7 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
-use rsa::{Pkcs1v15Sign, RsaPrivateKey, pkcs1::EncodeRsaPrivateKey, pkcs8::EncodePublicKey};
+use rsa::{Pkcs1v15Sign, PrivateKey, pkcs1::EncodeRsaPrivateKey, pkcs8::EncodePublicKey};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs1KeyDer};
 use sha2::{Digest, Sha256};
 use tokio::{
@@ -47,7 +47,7 @@ impl ServerIdentity {
     /// Generate a fresh 2048-bit RSA key and self-signed certificate. RSA keeps
     /// the ALB's backend negotiation on its widely supported ECDHE-RSA suites.
     pub fn generate() -> anyhow::Result<Self> {
-        let key = RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048)
+        let key = PrivateKey::new(&mut getrandom::SysRng, 2048)
             .map_err(|_| anyhow::anyhow!("tls_key_generation_failed"))?;
         let certificate = self_signed_certificate(&key, Utc::now())?;
         let key_der = key
@@ -146,7 +146,7 @@ impl axum::serve::Listener for TlsListener {
 /// A minimal X.509 v3 certificate, self-signed with SHA-256/RSA. Validity starts
 /// a day early to tolerate clock skew and covers more than any task lifetime.
 fn self_signed_certificate(
-    key: &RsaPrivateKey,
+    key: &PrivateKey,
     now: DateTime<Utc>,
 ) -> anyhow::Result<CertificateDer<'static>> {
     let spki = key
@@ -154,7 +154,7 @@ fn self_signed_certificate(
         .to_public_key_der()
         .map_err(|_| anyhow::anyhow!("tls_key_encoding_failed"))?;
     let mut serial = [0u8; 16];
-    rsa::rand_core::RngCore::fill_bytes(&mut rsa::rand_core::OsRng, &mut serial);
+    getrandom::fill(&mut serial).map_err(|_| anyhow::anyhow!("tls_serial_generation_failed"))?;
     serial[0] = (serial[0] & 0x7f) | 0x40; // positive and minimally encoded
     let name = seq(&[&tlv(0x31, &seq(&[COMMON_NAME, &tlv(0x0c, SUBJECT)]))]);
     let validity = seq(&[
@@ -171,6 +171,7 @@ fn self_signed_certificate(
         spki.as_bytes(),
     ]);
     let digest_info = [SHA256_DIGEST_INFO, Sha256::digest(&tbs).as_slice()].concat();
+    // Since rsa 0.10, `sign` blinds the private-key operation with the OS RNG.
     let signature = key
         .sign(Pkcs1v15Sign::new_unprefixed(), &digest_info)
         .map_err(|_| anyhow::anyhow!("tls_certificate_signing_failed"))?;

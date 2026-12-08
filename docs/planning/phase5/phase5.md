@@ -1,12 +1,53 @@
 # Phase 5 — Swift Frontend, Device Core & Clinical Workflows
 
-*Updated 2026-11-17 for the Step 2 source implementation. Apple/device acceptance remains open; see the [implementation record](../../ops/phase5-step2-implementation.md).*
+*Updated 2026-12-06: Phase 5's goal is now a **shift-ready product for Dr. Joey's first real ED shift** (see [Phase 5 goal](#phase-5-goal-shift-ready-for-dr-joey)). Earlier update 2026-11-17 covered the Step 2 source implementation; Apple/device acceptance remains open. See the [implementation record](../../ops/phase5-step2-implementation.md) and the [Mac gaps plan](phase5-mac-gaps-steps1-4.md).*
 
 **Start Phase 5 now.** Zach will complete the remaining manual AWS setup and live Phase 4 acceptance in parallel. Apple setup, UniFFI, the offline device core, and SwiftUI workflow development do not wait for staging. Use the existing **M1 MacBook Air** for Apple work and Linux for Rust/backend work.
 
 Companions: [Part 0 / Steps 1–2 implementation plan](phase5-part0-step1-step2-implementation-steps.md), [current server handoff](phase5-handoff.md), [API contract](../api-contract.md), [Phase 4 live acceptance](phase4-step10-implementation.md), and [remaining-phases roadmap](roadmap-remaining-phases-072026.md).
 
 This revision supersedes the July backend-status assumptions, buffer-by-default recording, remote-control-only watch scope, and the instruction to wait until Step 5 to begin workflow design. Phase numbers remain stable. EMR discovery starts during Phase 5; the older roadmap's instruction to defer all FHIR work until after the real-shift pilot no longer governs discovery or a sandbox read prototype.
+
+## Phase 5 goal: shift-ready for Dr. Joey
+
+**Decision (Zach, 2026-12-06).** Phase 5 exists to produce a working product that Dr. Joey can use during a real ED shift on real patients. Phase 5 ends when the product is **shift-ready**: nothing on the engineering, infrastructure or device side stands between it and that shift except Phase 6 polish.
+
+The order stays as the [2026-07-20 roadmap decision](../roadmap-remaining-phases-072026.md) set it:
+
+1. **Phase 5** — shift-ready product (this plan).
+2. **Phase 6** — design polish, still before the shift.
+3. **Real-Shift Gate** ([roadmap §3](../roadmap-remaining-phases-072026.md)) — the first real shift with Dr. Joey.
+
+**Dr. Joey will use the app on actual patients during that shift**, capturing **ambient (with patient consent) and solo dictation from day one**. Everything before the shift uses synthetic data only: development, CI, device drills and the pre-shift shadow-shift rehearsal. No real patient data may enter any environment until the approvals track below has closed at the gate.
+
+### What "shift-ready" means
+
+| Area | Shift-ready requirement |
+|---|---|
+| Clinical loop | Shift and roster; consent per visit and solo fallback; ambient and solo recording with pause/wait/resume and patient switch; server transcription → merged HPI; one-button MDM; review/sign; clipboard/share export; offline queue and sync. |
+| Dr. Joey's requested features (all required) | **Watch controls (Step 6A)**; **templates and saved prompts** with separate admission/discharge/custom documents (Step 7B); **new results offered for a reviewed MDM refresh** (Step 7B); **wrong-patient reassignment before signing** (Step 8). Chart context is manual/pasted; live EMR reads are not required (Phase 7). The watch microphone (6B) stays an optional spike. |
+| Environment | Runs against the **production** environment with real Cognito sign-in and real providers (Bedrock, Deepgram) under executed BAAs. Staging is synthetic-only by design (`er-onboard` requires `Synthetic` names there), so it can't host a real shift. Production is currently disabled; enabling it follows the [production promotion contract](../../ops/production-promotion.md). |
+| Device protection | Step 9 complete: file protection and backup exclusion verified on Dr. Joey's actual device, app lock/privacy shield, PHI-free logs, retention and deletion, and the lost-device story (Cognito revoke and local data handling). |
+| Reliability | On Dr. Joey's own iPhone and Apple Watch models and OS versions: a synthetic soak for his full scheduled shift length, kill/relaunch recovery, offline periods, and his hospital's actual network (Wi-Fi, TLS inspection, captive portal, cellular fallback). |
+| Distribution | A TestFlight build installed on Dr. Joey's devices, signed under the organization team, with the shift build's privacy manifest complete. |
+| Safe use on actual patients | Dr. Joey reviews and signs every note before export. His EMR stays the record of care: the app drafts, and he pastes or exports into Epic. If the app fails mid-shift he falls back to his normal documentation workflow with nothing clinical depending on the app. A named on-call contact (Zach) is reachable during the shift. Written stop criteria pause use immediately: wrong-patient attribution, PHI exposure, or lost or corrupted notes. |
+| Proof | A synthetic **shadow-shift rehearsal** with Dr. Joey on the production build that exercises every feature above, then a shift-readiness review that signs off this table. |
+
+### Approvals track (runs in parallel; the real shift's long pole)
+
+Engineering can't close these, but the real shift can't happen without them. They start now, have named owners, and are tracked to closure before the Real-Shift Gate. They mirror the pre-PHI gates in the [deployment contract](../../ops/deployment-contract.md) and the roadmap's pilot gate:
+
+- Recording consent and notice protocol approved by counsel. California is an all-party-consent state; cover scripting, signage and the decline → solo path.
+- Hospital agreements: BAA/DUA and pilot agreement. Also hospital IT/compliance approval for a clinician's device holding PHI (BYOD or MDM) and network access.
+- Vendor agreements:
+  - Deepgram BAA tier, with its no-retention configuration verified;
+  - AWS BAA, already active: store the signature evidence;
+  - confirmation that Bedrock is in scope of the AWS BAA.
+- Organizational risk analysis; retention and legal-hold policy, including the transcript-compaction decision (Q5); audit-access design.
+- Named approvers: privacy, security, legal, clinical and production deployment.
+- Incident runbook covering the device (lost or stolen phone) as well as the server.
+
+Implementing consent controls in the app does not certify any of these.
 
 ## 0. Current Baseline
 
@@ -20,7 +61,7 @@ This revision supersedes the July backend-status assumptions, buffer-by-default 
 | Capture model | `CaptureMode::{Ambient, Dictation}` and multiple encounter snippets per patient already exist | Reuse them for ambient/solo recording and pause/resume; add explicit consent and recorder state. |
 | Chart data | Results support labs, imaging and vitals; medications, diagnoses, disposition and data-reviewed inputs exist | Manual inputs work today; richer history/provenance, chart refresh, templates and derived-document jobs require new work. |
 | Persistence | SQLite migrations and scope-bound device metadata now exist; CLI still uses `shift.json`; no device sync queue | Step 3 adds an outbox/acks/cursors beside local persistence. `RemoteRepository` is not an offline device store. |
-| CI/toolchain | Rust is pinned to `1.97.1`; UniFFI is pinned to `0.32.2`; required Linux/Apple bridge jobs are configured | Execute Apple CI and verify Xcode/macOS on the M1 before claiming Apple build readiness. |
+| CI/toolchain | Rust is pinned to `1.97.1`; UniFFI is pinned to `0.32.2`; required Linux/Apple bridge jobs are configured. The M1 now builds and runs the phone app with **Xcode 27.2** (26.6 doesn't run on macOS 27); CI still pins 26.6. Bridge Apple Debug passes in CI; Release is blocked by an x86_64 link issue | Work through the [Mac gaps plan](phase5-mac-gaps-steps1-4.md) (G15, G2, G4 next) before claiming Apple build readiness. |
 
 Sources: [ShiftManager](../../crates/er-app/src/shift_manager.rs), [capture modes](../../crates/er-domain/src/encounter.rs), [results](../../crates/er-domain/src/result.rs), [API types](../../crates/er-api/src/types.rs), [SQLite](../../crates/er-store/src/db.rs).
 
@@ -47,6 +88,8 @@ The development fixture adapter is excluded from distribution builds. It is not 
 
 | Work | Start condition | Requires accepted AWS staging? |
 |---|---|---|
+| Approvals track (goal section) | Now; owners named | No. It is the long pole to the real shift, so it starts first. |
+| Production environment | Phase 4 live staging acceptance, then the production promotion contract | Yes, and production approval as well. Required for shift-ready. |
 | Part 0 + Step 1 | Existing workspace and M1 setup | No; enrollment/signing may separately delay physical installation. |
 | Step 2 + early Step 5 screens | Local SQLite and bridge | No; synthetic fixture views can start during Part 0. |
 | Step 3 sync | Existing local API/auth contracts plus device queue | No; use local services and dev tokens. |
@@ -56,11 +99,17 @@ The development fixture adapter is excluded from distribution builds. It is not 
 | Step 7 generation/customization/results | Local worker + scoped backend extensions below | No for deterministic integration; real-provider staging acceptance remains a later gate. |
 | Step 8 reassignment | Audio and replay + new domain/server support | No for local proof. |
 | Step 9 protection/resilience | Working capture and device builds | Mostly device-local; retention must coordinate with server policy. |
-| Step 10 TestFlight + connected dry run | Signed build, actual Cognito/staging configuration, Phase 4 live evidence | Yes for the connected pilot candidate. |
+| Step 10 shift readiness | Signed organization-team build, production environment with real Cognito and providers, Phase 4 live evidence | Yes: staging for the connected run, production for the shift-ready build and shadow shift. |
 
-**Execution order:** Part 0 and fixture-backed Swift workflows → Step 1 bridge → Step 2 durable local slice → Steps 3/4 with Step 5 screens → Step 7 phone generation loop → Step 6A watch controls → Step 8/9 → Step 10. Keep step numbers for cross-references, not as a demand to finish all Rust/audio work before writing Swift. Step 6B is a bounded feasibility milestone and must not delay the phone slice.
+**Execution order:** Part 0 and fixture-backed Swift workflows → Step 1 bridge → Step 2 durable local slice → Steps 3/4 with Step 5 screens → Step 7 phone generation loop → Step 6A watch controls → Step 8/9 → Step 10. Keep step numbers for cross-references, not as a demand to finish all Rust/audio work before writing Swift. Steps 6A, 7B and 8 are **required** for the shift build. Step 6B is a bounded feasibility milestone and must not delay the phone slice.
 
-**Parallel tracks:** Zach owns the manual AWS/live acceptance track using [the server handoff](phase5-handoff.md) and [Step 10 checklist](phase4-step10-implementation.md). Apple enrollment/hardware and EMR access discovery also run in parallel. No infrastructure apply, account provisioning or deployment is implied by this planning update.
+**Parallel tracks:**
+- Zach owns the manual AWS/live acceptance track, using [the server handoff](phase5-handoff.md) and [Step 10 checklist](phase4-step10-implementation.md). Because the shift runs on production, that track now continues through the production promotion contract.
+- The approvals track (goal section) runs alongside.
+- Apple organization enrollment and hardware run in parallel too; Dr. Joey's own iPhone and watch models are the support floor.
+- EMR access discovery also runs in parallel.
+
+No infrastructure apply, account provisioning or deployment is implied by this planning update.
 
 **Local development modes:** (1) synthetic Swift fixtures, no server; (2) real local device core, no network; (3) local API/worker with dev auth and mock providers; (4) accepted staging with real Cognito and providers. Show the mode in development builds. Use `scripts/ci-services.sh` and documented local-service setup for integration tests. `127.0.0.1` means the machine running the app/simulator; a physical iPhone or a Mac simulator using the Linux backend needs an explicit reachable development origin. Never invent a staging hostname or weaken release transport settings for the development loop.
 
@@ -223,7 +272,7 @@ Functional design began in Part 0. Finish the shared screens while replacing ada
 
 ### Step 6 — Watch and lock-screen interactions
 
-**6A required:** patient list and explicit phone-recorder controls, visible mode/consent eligibility, pending vs acknowledged state, command deduplication/stale-command handling, Live Activity and limited lock-screen patient information. Honor consent and app-lock boundaries on every surface.
+**6A required, and part of the shift build:** patient list and explicit phone-recorder controls, visible mode/consent eligibility, pending vs acknowledged state, command deduplication/stale-command handling, Live Activity and limited lock-screen patient information. Honor consent and app-lock boundaries on every surface.
 
 **6A gate:** physical paired-device tests show reachable control p95 tap→acknowledged haptic <1s over at least 30 trials; disconnected/duplicate/delayed commands cannot silently change attribution or start recording. Live Activity works while the phone records locked, and stale liveness is visibly indicated.
 
@@ -237,7 +286,7 @@ Functional design began in Part 0. Finish the shared screens while replacing ada
 
 Test result arrival before/during/after a job, corrected/duplicate data, cross-patient rejection, failed/uncertain retry, template edits during a job, original-note preservation and late results after signing. The result inbox/derived-document store is separate from the immutable signed aggregate.
 
-**Gate:** deterministic local server tests for 7A/7B pass. A full synthetic real-provider run on staging later measures stop→HPI p95 <90s and MDM→reviewable draft p95 <30s. Track local and staging evidence separately; new contract work is not hidden in a Swift-only estimate.
+**Gate:** deterministic local server tests for 7A/7B pass. A full synthetic real-provider run measures stop→HPI p95 <90s and MDM→reviewable draft p95 <30s, first on staging, then on production as part of Step 10. Track local, staging and production evidence separately; new contract work is not hidden in a Swift-only estimate. 7A and 7B (templates, saved prompts and derived documents, results → MDM refresh) are all part of the shift build.
 
 ### Step 8 — Recovery and pre-sign reassignment
 
@@ -245,7 +294,7 @@ Implement explicit unassigned/incorrectly assigned segment recovery without rein
 
 Provide segment timeline, reviewed assign/discard actions and a pre-sign unresolved-audio warning/block policy. No AI attribution or room sensors.
 
-**Gate:** synthetic wrong-patient/unassigned drill, offline retry and partial failure converge to one correct target segment; re-summarization returns in <90s in the measured staging drill. Clearing selection without an authorized recovery context remains paused.
+**Gate:** synthetic wrong-patient/unassigned drill, offline retry and partial failure converge to one correct target segment; re-summarization returns in <90s in the measured staging drill. Clearing selection without an authorized recovery context remains paused. Reassignment is part of the shift build: with real patients, a mis-attributed segment must be fixable before signing.
 
 ### Step 9 — Device protection, retention and resilience
 
@@ -253,17 +302,53 @@ Verify file protection/backup exclusion, app lock and privacy shield, PHI-free e
 
 Coordinate audio deletion with server completion and downloaded transcript; keep failed/unacknowledged work recoverable. Design `TranscriptCompacted` with server/domain policy and explicitly handle physical payload removal from events, snapshots, WAL and backups; dropping a field from projection is not deletion. Record retention-policy decisions separately from implementation evidence.
 
-**Gate:** protection/backup/retention drills, five kill/relaunch recoveries without false recording state, and an 8-hour synthetic soak with ≤50% phone battery drain on the support-floor device, stable memory and no thermal failure. If missed, reduce duty cycle/processing based on measurements before distribution.
+**Gate:**
+- Protection/backup/retention drills on Dr. Joey's own device models.
+- App lock and lost-device revoke verified.
+- Five kill/relaunch recoveries without false recording state.
+- A synthetic soak covering Dr. Joey's longest scheduled shift (confirm 8, 10 or 12 hours) on his iPhone and watch, with stable memory and no thermal failure. Phone battery drain must stay at or under 50% per 8 hours, so a 12-hour shift ends with at least 25% left.
 
-### Step 10 — Connected acceptance, TestFlight and shadow shift
+If the soak misses, reduce duty cycle/processing based on measurements before distribution. With real patients coming, this step is a hard shift-ready requirement, not a hardening extra.
 
-Extend the Step 1 macOS lane to signing/archive/TestFlight; record actual signing assets and App Store Connect setup. Use accepted staging/Cognito values from the operator record. Start internal distribution then external review; the connected pilot candidate waits for the Phase 4 live gate.
+### Step 10 — Shift readiness: production, TestFlight and shadow shift
 
-Run a simulated shift with Joey: six patients, repeated encounters, one ambient decline using solo, pause while waiting, new/corrected results, custom template and admission/discharge artifact. Record battery, control and generation latency, attribution/recovery incidents, edits per note and unprompted workflow feedback. Include watch-mic scenarios only if 6B ships. No real patients in Phase 5.
+This step turns the finished features into the build Dr. Joey will carry.
 
-**Gate:** external TestFlight installs for the pilot group (target ten), completed dry-run evidence, updated architecture/context docs and explicit local-vs-live acceptance status.
+1. **Distribution.** Extend the Step 1 macOS lane to signing, archive and TestFlight under the organization team. Record the actual signing assets and App Store Connect setup. Add Dr. Joey as an internal tester; that needs an App Store Connect user and avoids beta review. Otherwise, take one build through external beta review.
+2. **Connected run on staging.** Use the accepted staging/Cognito values from the operator record. It waits for the Phase 4 live gate.
+3. **Production.** Enable and accept the production environment under the [production promotion contract](../../ops/production-promotion.md), with real Cognito and BAA-covered providers. Promote the accepted staging digest. Enroll Dr. Joey's real (non-synthetic) account through the reviewed production onboarding path. No patient data enters production before the Real-Shift Gate.
+4. **Field conditions.** On Dr. Joey's own devices:
+   - install the TestFlight build;
+   - pair his watch;
+   - sign in;
+   - confirm sync works on his hospital's Wi-Fi and on cellular, including TLS inspection and captive portals. See the G7 platform-trust decision in the [Mac gaps plan](phase5-mac-gaps-steps1-4.md).
+5. **Shadow shift on the production build.** Use synthetic cases only. Cover:
+   - six patients, with repeated encounters;
+   - ambient with consent and one decline using solo;
+   - a pause while waiting;
+   - quick switches from the watch;
+   - new and corrected results offered for an MDM refresh;
+   - a custom template and an admission/discharge document;
+   - one wrong-patient reassignment.
 
-## 6. Phase 5 Acceptance
+   Record battery, control and generation latency, attribution/recovery incidents, edits per note and unprompted workflow feedback. Include watch-mic scenarios only if 6B ships.
+6. **Shift-readiness review.** Walk the [shift-ready table](#what-shift-ready-means) item by item with evidence, and record the approvals-track status. Agree the stop criteria, the fallback workflow and the on-call contact with Dr. Joey in writing.
+
+Phase 5 itself uses synthetic data only. Dr. Joey's use on actual patients starts at the Real-Shift Gate after Phase 6.
+
+**Gate:** the shift-readiness review passes:
+- every shift-ready requirement has recorded evidence;
+- Dr. Joey's devices run the production TestFlight build;
+- the shadow-shift evidence is complete;
+- architecture/context docs are updated;
+- local, staging and production acceptance are reported separately;
+- every approvals-track item is closed, or scheduled with an owner, to close before the Real-Shift Gate.
+
+Widening TestFlight to the rest of the pilot group (target ten) follows Dr. Joey's first real shifts.
+
+## 6. Phase 5 Acceptance (shift-ready)
+
+Phase 5 is accepted when the product is shift-ready ([goal](#phase-5-goal-shift-ready-for-dr-joey)). Items 1–11 and 13–14 are required for that. Item 12 is the parallel EMR track and does not block the shift.
 
 1. Clean Linux tests and macOS CI/package/device builds; optimized typed panic handling and no server/AI/cloud-STT implementation in the device graph.
 2. Real Swift → FFI → SQLite shift/patient/consent/preferences slice survives relaunch; fixture capabilities cannot appear as connected production features.
@@ -275,8 +360,10 @@ Run a simulated shift with Joey: six patients, repeated encounters, one ambient 
 8. Results offer reviewed MDM updates; stale candidates cannot silently overwrite newer work, and signed notes stay immutable.
 9. Watch controls meet 6A; watch-mic feasibility has a recorded outcome, and shipped 6B meets its extra gates. Delayed taps alone never prove attribution.
 10. Reassignment/recovery, data protection, retention and soak gates pass; latency/battery targets are recorded from actual trials.
-11. Accepted AWS/Cognito staging, real-provider synthetic round trip, signed distribution and shadow-shift evidence close final acceptance. Local progress never marks Phase 4 live checks complete.
+11. Accepted AWS/Cognito staging, then an **enabled and accepted production environment**, real-provider synthetic round trips on both, signed TestFlight distribution to Dr. Joey's devices and shadow-shift evidence on the production build close final acceptance. Local progress never marks Phase 4 live checks complete.
 12. EMR discovery records target site/contact, access path, patient/visit mapping, scopes/resource coverage, update strategy and a sandbox read result or concrete blocker with next action.
+13. The shift build works under field conditions on Dr. Joey's own iPhone and watch: his hospital's network, his OS versions, and his full shift length (Step 9 soak, Step 10 field checks).
+14. The shift-readiness review passes. Every approvals-track item is closed, or has a named owner and a date to close before the Real-Shift Gate. The real shift itself happens after Phase 6, at that gate.
 
 ## 7. Deferred Scope
 
@@ -285,7 +372,8 @@ Run a simulated shift with Joey: six patients, repeated encounters, one ambient 
 - No on-device STT/AI, live word-by-word transcript streaming, Android, concurrent multi-device editing or AI attribution in this phase.
 - Style learning from example notes, team template administration and broader workflow automation follow the basic versioned preference/prompt editor.
 - Public App Store release, full visual design system, dark-mode polish and iPad refinement remain Phase 6. Functional accessibility and clear states are Phase 5 work.
-- All Phase 5 recordings/data are synthetic. Institution/privacy/consent approvals and the real-shift pilot gate remain open; implementing consent controls does not certify that gate.
+- All Phase 5 recordings/data are synthetic. Dr. Joey's use on actual patients starts at the Real-Shift Gate after Phase 6. The institution/privacy/consent approvals that gate needs are tracked in Phase 5's approvals track; implementing consent controls does not certify them.
+- Widening TestFlight beyond Dr. Joey follows his first real shifts.
 
 ## 8. Risks and Open Decisions
 
@@ -294,16 +382,20 @@ Run a simulated shift with Joey: six patients, repeated encounters, one ambient 
 - **R3 — Recorder liveness:** interruption, termination and storage failure must show stopped/recovery state rather than a running timer. Never auto-resume the microphone on launch.
 - **R4 — Watch transport:** delayed/duplicate controls need acknowledgment, revision checks and explicit recovery. Tap timestamps alone cannot repair audio attribution.
 - **R5 — Uploads after recording stops:** suspension can strand the queue. Provide visible pending work and retry on launch; evaluate background transfer support if dry runs show sustained stranded uploads. Background execution is not a delivery guarantee.
-- **R6 — Consent and real-pilot readiness:** implement ambient eligibility and solo fallback now; institution-approved consent/privacy procedures remain separate real-patient gates. Synthetic testing does not close them.
+- **R6 — Consent and real-pilot readiness:** implement ambient eligibility and solo fallback now. Institution-approved consent/privacy procedures remain separate real-patient gates; synthetic testing does not close them. Because the first real shift uses ambient from day one, the consent protocol is on the critical path, not just solo.
 - **R7 — Authentication:** validate Amplify against actual Cognito configuration and access tokens, including expiry/revocation and scope changes; use isolated dev auth for the local loop.
 - **R8 — Toolchain drift:** pin/check Rust, UniFFI and Apple tooling; regenerate bindings deliberately and test the shipped profile, not only debug builds.
 - **R9 — Scope growth:** the first real Swift slice is Steps 1–2. Step 7B is explicit backend work; EMR production and watch-mic delivery cannot become hidden prerequisites for it.
 - **R10 — EMR coverage:** SMART/FHIR access does not establish a site's ED roster or all chart-resource availability. Validate each target site's capabilities and freshness; keep manual input usable.
 - **R11 — Contract compatibility:** consent/provenance, template execution, result candidates and derived documents are new interfaces. Version/test their migrations and clients; no arbitrary event injection from Swift.
+- **R12 — Approvals, not engineering, set the shift date:** BAAs, the consent protocol, hospital approval and the risk analysis run on other people's clocks. Start them now, name owners, and review their status at every step gate. A shift-ready build that waits on paperwork is expected, not a failure.
+- **R13 — Production doesn't exist yet:** the shift needs the production environment, which is still disabled behind the promotion contract. Its approvals and live acceptance must be planned as Phase 5 work, not discovered at Step 10.
+- **R14 — Hospital networks:** device TLS trusts only bundled public roots (Mac gaps G7). A hospital Wi-Fi that inspects TLS, or a captive portal, would silently stop sync on shift. Test on Dr. Joey's actual network early and decide the platform-trust option before Step 10.
+- **R15 — Scope is now fixed and large:** all four of Dr. Joey's requested features are shift requirements. Step 7B and Step 8 are new server contracts, and 6A watch controls must be proven on paired hardware. Keep 6B (watch microphone) and EMR work off the critical path.
 
 **Open choices:** Q1's no-patient default is now resolved as paused; Q2's primary quick-switch
 surface is chosen from dry-run usage; Q3 live streaming remains deferred; Q4 device/OS floor
-needs physical verification; Q5 transcript/derived-document retention policy needs the pilot
+is Dr. Joey's own iPhone/watch models and OS versions, verified on them; Q5 transcript/derived-document retention policy needs the pilot
 owner's privacy/legal review. Validate section defaults and saved prompts with Joey and choose
 EMR refresh cadence from site capabilities. None blocks fixture UI or the local bridge.
 
@@ -317,4 +409,8 @@ Produce a short capability matrix and a synthetic sandbox read spike or a docume
 
 **Phases 8–9 WRITE/deep Epic** replace the final delivery hop and add embedded workflows only after site validation. Preserve clinician review/sign and separate derived documents; clipboard export remains usable until that integration is accepted.
 
-*Next implementation slice: Step 4 real iPhone audio and durable chunk delivery. In parallel, run the expanded Steps 1–2 Apple/package/simulator checks and the signed persistent-phone drill on the M1. AWS manual acceptance continues independently.*
+*Next implementation slice (2026-12-06):*
+1. *Finish the Steps 1–2 Apple gates from the [Mac gaps plan](phase5-mac-gaps-steps1-4.md): G15 (Release Simulator link), G2 (Xcode 27.2 in CI) and G4 (signed phone smoke and the Step 2 drill).*
+2. *Then the Swift half of Step 4: real iPhone audio and durable chunk delivery.*
+
+*In parallel, start the approvals track and plan the production environment. Both gate the real shift. AWS manual acceptance continues alongside.*

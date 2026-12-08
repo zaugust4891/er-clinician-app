@@ -61,6 +61,13 @@ The existing RSA exception wording should be reviewed alongside ephemeral backen
 certificate creation in `tls.rs`; private-key self-signing also occurs at startup,
 while network TLS uses rustls's selected crypto provider.
 
+*Update 2026-12-07:* that review concluded by removing the exception.
+- `er-server` now uses `rsa` 0.10, which is patched for RUSTSEC-2023-0071. Its `sign`
+  blinds the startup certificate signature with the OS RNG.
+- SQLx 0.9.1 no longer locks `rsa` 0.9.
+- `ci/security-exceptions.json` is empty, and `ci-audit.py` passes with warnings only.
+  See [CI verification](ci-verification.md).
+
 ## Live acceptance — unperformed
 
 - [ ] Apply the reviewed migration, grants, IAM, endpoint and monitoring changes.

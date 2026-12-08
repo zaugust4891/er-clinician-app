@@ -210,23 +210,29 @@ pub async fn converge(pool: &PgPool, required: bool) -> anyhow::Result<bool> {
         format!("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {from}"),
         format!("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {from}"),
     ];
-    for statement in &statements {
-        sqlx::query(statement).execute(&mut *tx).await?;
+    // Dynamic SQL in this function interpolates only the constant role names and
+    // the static `GRANTS` table, or runs statements PostgreSQL built with %I.
+    for statement in statements {
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(&mut *tx)
+            .await?;
     }
     // Table-level REVOKE does not clear existing column ACLs. Remove these too,
     // then reapply the allowlist so a previous broad column grant cannot persist.
-    let column_revokes: Vec<String> = sqlx::query_scalar(&format!(
+    let column_revokes: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT format('REVOKE ALL (%I) ON TABLE %I.%I FROM {from}',
                        a.attname, n.nspname, c.relname)
            FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
            JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'public' AND a.attnum > 0
             AND NOT a.attisdropped AND a.attacl IS NOT NULL"
-    ))
+    )))
     .fetch_all(&mut *tx)
     .await?;
     for statement in column_revokes {
-        sqlx::query(&statement).execute(&mut *tx).await?;
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(&mut *tx)
+            .await?;
     }
     for grant in GRANTS {
         for (role, privileges) in [
@@ -236,7 +242,8 @@ pub async fn converge(pool: &PgPool, required: bool) -> anyhow::Result<bool> {
         ] {
             if !privileges.is_empty() {
                 let object = grant.object;
-                sqlx::query(&format!("GRANT {privileges} ON {object} TO {role}"))
+                let statement = format!("GRANT {privileges} ON {object} TO {role}");
+                sqlx::query(sqlx::AssertSqlSafe(statement))
                     .execute(&mut *tx)
                     .await?;
             }
@@ -342,7 +349,10 @@ mod tests {
                  EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END;
              END $$"
         );
-        sqlx::query(&sql).execute(pool).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(pool)
+            .await
+            .unwrap();
     }
 
     /// Sessions that run as `role`: privileges are checked exactly as for a login
@@ -352,7 +362,8 @@ mod tests {
             .max_connections(2)
             .after_connect(move |conn, _| {
                 Box::pin(async move {
-                    conn.execute(format!("SET ROLE {role}").as_str()).await?;
+                    conn.execute(sqlx::AssertSqlSafe(format!("SET ROLE {role}")))
+                        .await?;
                     Ok(())
                 })
             })
@@ -362,7 +373,10 @@ mod tests {
     }
 
     async fn assert_denied(pool: &PgPool, role: &str, sql: &str) {
-        let error = sqlx::query(sql).execute(pool).await.expect_err(sql);
+        let error = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(pool)
+            .await
+            .expect_err(sql);
         let code = error.as_database_error().and_then(|db| db.code());
         assert_eq!(code.as_deref(), Some("42501"), "{role}: {sql}");
     }
@@ -589,7 +603,10 @@ mod tests {
              LANGUAGE sql AS 'SELECT 1'"
                 .to_owned(),
         ] {
-            sqlx::query(&sql).execute(&pool).await.unwrap();
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
         }
         let api = pool_as(&pool, API_ROLE).await;
         let worker = pool_as(&pool, WORKER_ROLE).await;
@@ -640,7 +657,10 @@ mod tests {
         for grant in GRANTS {
             if grant.object.starts_with("TABLE ") {
                 let sql = format!("ALTER {} OWNER TO {API_ROLE}", grant.object);
-                sqlx::query(&sql).execute(&pool).await.unwrap();
+                sqlx::query(sqlx::AssertSqlSafe(sql))
+                    .execute(&pool)
+                    .await
+                    .unwrap();
             }
         }
         sqlx::query(
@@ -675,7 +695,10 @@ mod tests {
             format!("ALTER TABLE public.usage_log OWNER TO {API_ROLE}"),
             format!("ALTER SCHEMA public OWNER TO {API_ROLE}"),
         ] {
-            sqlx::query(&sql).execute(&pool).await.unwrap();
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
             for process in ["api", "worker"] {
                 assert!(check_login(&api, process).await.is_err());
             }
@@ -699,7 +722,10 @@ mod tests {
         .await
         .unwrap();
         let transfer = format!("ALTER FUNCTION public.owned_privilege_probe() OWNER TO {API_ROLE}");
-        sqlx::query(&transfer).execute(&pool).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(transfer))
+            .execute(&pool)
+            .await
+            .unwrap();
         for process in ["api", "worker"] {
             assert!(check_login(&api, process).await.is_err());
         }

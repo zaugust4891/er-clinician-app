@@ -177,6 +177,8 @@ impl Remote {
 
 /// Cognito publishes 2048-bit keys; anything shorter is not a key we accept.
 const MIN_MODULUS_BITS: usize = 2048;
+/// The largest modulus a JWKS key may carry.
+const MAX_MODULUS_BITS: usize = 4096;
 
 /// Cognito signs access tokens with RS256 RSA keys only.
 fn rs256_signing_key(jwk: &jsonwebtoken::jwk::Jwk) -> bool {
@@ -199,7 +201,7 @@ fn rs256_signing_key(jwk: &jsonwebtoken::jwk::Jwk) -> bool {
 /// signature. Require parameters that can form a real RSA public key.
 fn rsa_public_key(n: &str, e: &str) -> bool {
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-    use rsa::BigUint;
+    use rsa::BoxedUint;
     let (Ok(n), Ok(e)) = (URL_SAFE_NO_PAD.decode(n), URL_SAFE_NO_PAD.decode(e)) else {
         return false;
     };
@@ -208,9 +210,15 @@ fn rsa_public_key(n: &str, e: &str) -> bool {
     if !odd(&n) || !odd(&e) {
         return false;
     }
-    let (n, e) = (BigUint::from_bytes_be(&n), BigUint::from_bytes_be(&e));
-    // `new` bounds the modulus size and the exponent range (2..2^33).
-    n.bits() >= MIN_MODULUS_BITS && rsa::RsaPublicKey::new(n, e).is_ok()
+    // Public values, so variable-time decoding is fine.
+    let (n, e) = (
+        BoxedUint::from_be_slice_vartime(&n),
+        BoxedUint::from_be_slice_vartime(&e),
+    );
+    // The constructor checks the modulus size in significant bits and the exponent
+    // range (2..2^33). 4096 keeps the ceiling rsa 0.9's `new` applied (0.10's
+    // default is 8192).
+    rsa::PublicKey::new_with_size_limits(n, e, MIN_MODULUS_BITS..=MAX_MODULUS_BITS).is_ok()
 }
 
 #[cfg(test)]
@@ -308,11 +316,11 @@ mod tests {
     fn fresh_pair(kid: &str) -> (serde_json::Value, jsonwebtoken::EncodingKey) {
         use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
         use rsa::{pkcs1::EncodeRsaPrivateKey, traits::PublicKeyParts};
-        let private = rsa::RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 2048).unwrap();
+        let private = rsa::PrivateKey::new(&mut getrandom::SysRng, 2048).unwrap();
         let jwks = serde_json::json!({ "keys": [{
             "kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid,
-            "n": URL_SAFE_NO_PAD.encode(private.n().to_bytes_be()),
-            "e": URL_SAFE_NO_PAD.encode(private.e().to_bytes_be()),
+            "n": URL_SAFE_NO_PAD.encode(private.n_bytes()),
+            "e": URL_SAFE_NO_PAD.encode(private.e_bytes()),
         }] });
         let der = private.to_pkcs1_der().unwrap();
         let key = jsonwebtoken::EncodingKey::from_rsa_der(der.as_bytes());

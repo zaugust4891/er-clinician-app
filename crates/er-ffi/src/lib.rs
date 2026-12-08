@@ -9,7 +9,7 @@ use std::sync::Once;
 
 // Also catches panic=abort supplied through Cargo config or environment flags.
 #[cfg(not(panic = "unwind"))]
-compile_error!("er-ffi requires panic=unwind, including optimized Apple builds");
+compile_error!("er-ffi reUnclequires panic=unwind, including optimized Apple builds");
 
 uniffi::setup_scaffolding!();
 

@@ -7,11 +7,12 @@ const KID: &str = "dev-key-1";
 
 fn jwks() -> anyhow::Result<()> {
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-    use rsa::{RsaPublicKey, pkcs8::DecodePublicKey, traits::PublicKeyParts};
-    let key = RsaPublicKey::from_public_key_pem(&fs::read_to_string("dev/keys/dev_public.pem")?)?;
+    use rsa::{PublicKey, pkcs8::DecodePublicKey, traits::PublicKeyParts};
+    let key = PublicKey::from_public_key_pem(&fs::read_to_string("dev/keys/dev_public.pem")?)?;
+    // Minimal big-endian bytes, as JWK requires.
     let (n, e) = (
-        URL_SAFE_NO_PAD.encode(key.n().to_bytes_be()),
-        URL_SAFE_NO_PAD.encode(key.e().to_bytes_be()),
+        URL_SAFE_NO_PAD.encode(key.n_bytes()),
+        URL_SAFE_NO_PAD.encode(key.e_bytes()),
     );
     println!(
         "{}",
