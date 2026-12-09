@@ -30,11 +30,11 @@ All four commits below are pushed to `master`.
 
 | Gap | Status | Commits | What's left |
 |---|---|---|---|
-| G1 | **Done in CI.** Simulator assertion guarded; new device-only test covers every storage sibling | `cb66a5f` | Run the device test on a phone (via G4) |
+| G1 | **Done.** Simulator assertion guarded; new device-only test covers every storage sibling. It passed on the iPhone 13 Pro on 2026-12-09 | `cb66a5f` | Recheck chunk files once Step 4 records audio |
 | G2 | **Mostly done (2026-12-08).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image; checked-in 26.6 claims updated; clean-tree Simulator evidence recorded (`source_dirty: false` at `493e4da`) | `59c3057`, `493e4da` | `sudo xcode-select` to 27.2; first CI run on `xcode-27` |
 | G3 | **Done in CI.** Rust command and notification threads run at user-initiated QoS; `check-bridge-apple.sh` fails on Thread Performance Checker output; new Apple-only Rust test | `48c9aa8` | Nothing |
-| G4 | **Script and procedure done; not yet run.** `scripts/check-device-apple.sh` plus the signing/pairing setup and Step 2 drill in `ios-development.md` | `630eb63` | Set `ER_NOTE_BUNDLE_ID`, pair the phone, run the script and the drill, record the evidence |
-| G15 | **New.** Release Simulator build fails to link (below) | — | Fix before Bridge Apple can go green |
+| G4 | **Done (2026-12-09).** iPhone 13 Pro, iOS 27.2.1: device smoke passed (Debug 11/11, Release 3/3) from a clean tree at `5435910`; Step 2 drill passed every check | `630eb63` | Nothing for Steps 1–2. Production bundle IDs wait for the organization team |
+| G15 | **Done.** `EXCLUDED_ARCHS=x86_64` on the Simulator command lines | `2d8a482` | Nothing; Bridge Apple passed in run `48172796337` |
 | G5–G14 | Not started | — | — |
 
 **Local evidence (Xcode 27.2):**
@@ -260,6 +260,20 @@ handled.
     output.
   - `ios-development.md` documents setup and the Step 2 drill.
   - The panic test stays Simulator-only, which settles action 7.
+- **Status (2026-12-09). Done.**
+  - The phone is an iPhone 13 Pro (iPhone14,2) on iOS 27.2.1, with Xcode 27.2. It uses a
+    development-only bundle ID in the ignored `Local.xcconfig`, registered by automatic
+    signing.
+  - `check-device-apple.sh` passed from a clean tree at `5435910`:
+    - Debug 11/11, including the protection-class test (G1);
+    - Release 3/3;
+    - no checker output or sentinel.
+  - Zach ran the Step 2 drill from Xcode, and every check passed after a force-quit and after
+    a minute locked.
+  - The drill's step 1 wording now matches the screen. "Add a patient to begin." reads like a
+    button, and **Add patient** gives no hint that it needs a label; both were found during
+    the drill.
+  - Evidence is in `ios-development.md` under *Device evidence*.
 
   Not run yet: no phone is paired and `ER_NOTE_BUNDLE_ID` isn't set. G15 doesn't affect it,
   because device builds are arm64-only.
@@ -520,8 +534,8 @@ The plans already contain these; they only needed a Mac. Record the values in
 | iOS / watchOS SDK versions | iOS 27.2, watchOS 27.2 (Xcode 27.2) |
 | Simulator used | iPhone 17 Pro on iOS 26.5 |
 | Team | Set in the ignored `Local.xcconfig`; organization enrollment and Account Holder still pending |
-| Registered bundle identifiers | Still placeholders (G4) |
-| Physical iPhone and Apple Watch | Not paired (G4) |
+| Registered bundle identifiers | Still placeholders (G4). *2026-12-09: development-only ID set locally and registered; production IDs wait for the organization team* |
+| Physical iPhone and Apple Watch | Not paired (G4). *2026-12-09: iPhone 13 Pro, iOS 27.2.1, paired; no Watch yet* |
 
 Also update the stale status lines:
 
@@ -537,9 +551,9 @@ Also update the stale status lines:
 
 | Gate | Simulator | Physical device | Hosted CI |
 |---|---|---|---|
-| Part 0 shells build | Clean tree, Xcode 27.2, 2026-12-08: all 6 phone/watch/widget Debug/Release builds succeed | Open (G4: script ready, not run) | Passed on 26.6 (run `48172796337`); first `xcode-27` run pending |
-| Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | Open (G4: script ready, not run) | Passed on 26.6 (run `48172796337`, after G15); first `xcode-27` run pending |
-| Step 2 persistent slice | App launched and created its store; drill not recorded | Open (G4: drill documented, not run) | Same as Step 1 |
+| Part 0 shells build | Clean tree, Xcode 27.2, 2026-12-08: all 6 phone/watch/widget Debug/Release builds succeed | **Passed 2026-12-09:** signed phone install on the iPhone 13 Pro, iOS 27.2.1 | Passed on 26.6 (run `48172796337`); first `xcode-27` run pending |
+| Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | **Passed 2026-12-09** at `5435910` (clean): Debug 11/11, including protection class; Release 3/3. The panic test stays Simulator-only | Passed on 26.6 (run `48172796337`, after G15); first `xcode-27` run pending |
+| Step 2 persistent slice | App launched and created its store; drill not recorded | **Passed 2026-12-09:** every drill check, after a force-quit and after a minute locked | Same as Step 1 |
 | Step 3 sync | Blocked (G6, G7, G9) | Blocked (G8) | Not covered |
 | Step 4 recording | Blocked (G10, G11) | Blocked (G11–G13) | Not covered |
 
@@ -553,10 +567,10 @@ separate Simulator/test-host defect.
 **Suggested order:**
 
 1. ~~G1 and G3~~ — done 2026-12-06 and confirmed in CI Debug.
-2. G15 — Release Simulator link fix, the last thing keeping Bridge Apple red.
+2. ~~G15~~ — done (`2d8a482`); Bridge Apple green in run `48172796337`.
 3. G2 — Xcode 27.2 everywhere: local settings, then CI. Re-run both Apple scripts from a clean
-   tree and record the results (§4).
-4. G4 — run the committed script and drill on the phone (Step 1 smoke, Step 2 drill).
+   tree and record the results (§4). *Done 2026-12-08, apart from the first `xcode-27` CI run.*
+4. ~~G4~~ — done 2026-12-09 on the iPhone 13 Pro (Step 1 smoke, Step 2 drill).
 5. G5 — symbol audit and manifest, while the API surface is still small.
 6. Decide G7, then G6 and G9 — the Step 3 Simulator drill; then G8 for the phone.
 7. G10, then G11–G13 — the Step 4 Apple half.

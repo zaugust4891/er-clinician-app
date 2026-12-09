@@ -4,7 +4,13 @@ Implementation record: 2026-11-17. Companion to the [Step 2 plan](../planning/ph
 
 Step 2 now supplies the offline Rust composition root and an owned UniFFI object. The phone shell uses the persistent adapter: a shift, ordered patient visits, selection, consent, mode, manual context, objective inputs, section preferences, saved prompts, and independent manual drafts survive reopening. It opens without a server, access token, or provider credentials.
 
-The Rust implementation and Linux verification are distinct from Apple acceptance. Xcode compilation, simulator execution, XCFramework packaging with the SQLite graph, and a signed physical-phone run still require the M1/Mac environment. These are open gates, not implied passes. No AWS resources or server wire schemas were changed.
+The Rust implementation and Linux verification are distinct from Apple acceptance. Xcode compilation, simulator execution, XCFramework packaging with the SQLite graph, and a signed physical-phone run still require the M1/Mac environment. These are open gates, not implied passes.
+
+> **Update 2026-12-09:** those Apple gates have since passed:
+> - bundled-SQLite XCFramework and Simulator Debug/Release, with the stateful panic tests, on Xcode 27.2 from a clean tree;
+> - the signed phone smoke and the persistent-data drill on an iPhone 13 Pro, iOS 27.2.1.
+>
+> Results are in [ios-development.md](ios-development.md#device-evidence). No AWS resources or server wire schemas were changed.
 
 ## Where this fits
 

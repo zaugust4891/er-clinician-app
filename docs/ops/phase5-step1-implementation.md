@@ -6,6 +6,13 @@ verification is recorded below. **Apple builds, simulator execution, hosted CI
 execution, and signed physical-phone acceptance remain unverified.** This record
 does not close the complete Step 1 acceptance gate.
 
+> **Update 2026-12-09:** Apple acceptance has since run:
+> - hosted CI: Bridge Apple passed in run `48172796337`;
+> - clean-tree Simulator runs with Xcode 27.2;
+> - the signed smoke on an iPhone 13 Pro, iOS 27.2.1.
+>
+> Results are in [ios-development.md](ios-development.md#simulator-evidence-xcode-272).
+
 ## Scope and public contract
 
 `er-ffi` is a new workspace crate producing a Rust library, static library, and

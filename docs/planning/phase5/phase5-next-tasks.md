@@ -234,16 +234,32 @@ implements.
 
 ## C. Physical iPhone (G4): Step 1 and Step 2 device gates
 
-- [ ] **T9 — Signing and pairing** (Zach).
+- [x] **T9 — Signing and pairing** (Zach).
   - Choose a reverse-DNS bundle ID the team owns and set `ER_NOTE_BUNDLE_ID` in the ignored
     `ios/Config/Local.xcconfig`.
   - Pair the phone in Xcode → Devices, trust the Mac and enable Developer Mode.
   - If using the personal team, check its App ID and capability limits first.
-- [ ] **T10 — Run the device smoke and the Step 2 drill** (Zach runs; Claude records).
+  - *Done 2026-12-09:* iPhone 13 Pro (iPhone14,2), iOS 27.2.1, paired with Developer Mode
+    on. A development-only (`.dev`) bundle ID is set in `Local.xcconfig`; automatic signing
+    registered it and created the signing certificate on the first run from Xcode. Production
+    identifiers wait for the organization team.
+- [x] **T10 — Run the device smoke and the Step 2 drill** (Zach runs; Claude records).
   - Run `scripts/check-device-apple.sh`. That covers the Step 1 smoke and the G1
     protection-class test on every storage sibling.
   - Then run the Step 2 drill in `ios-development.md`.
   - Record the device model and iOS version separately from Simulator evidence.
+  - *Done 2026-12-09, recorded under* Device evidence *in `ios-development.md`:*
+    - Device smoke from a clean tree at `5435910` (manifest `source_dirty: false`):
+      - Debug 11/11. The protection-class test **passed**, not skipped.
+      - Release 3/3.
+      - No Thread Performance Checker output and no sentinel in the logs.
+    - The Step 2 drill passed every check after a force-quit and after a minute locked.
+    - *Usability, found during the drill* (Claude can fix; not done):
+      - The Patients section's "Add a patient to begin." looks like a button but is a hint.
+      - Before a shift starts, nothing says **Start shift** comes first.
+      - **Add patient** is disabled until **Patient label** has text, with no hint why.
+      - The drill text now spells all three out. The app should too, for example by
+        rewording the hint to "Start a shift, then add a patient".
 
 ## D. Step 3 — sync from the app (G7, G6, G9, G8)
 

@@ -20,8 +20,9 @@ Build the ignored XCFramework before opening the phone project from a clean chec
 The Xcode project and shared schemes wire the source files into phone, watch,
 widget, and app-hosted test targets. On the M1 with Xcode 27.2, all three
 shells build in Debug and Release for the Simulator and the app-hosted tests
-run there; see [Simulator evidence](#simulator-evidence-xcode-272). Signing and
-physical-device installation have not been verified (G4).
+run there; see [Simulator evidence](#simulator-evidence-xcode-272). Signed
+installation on a physical iPhone, the device smoke and the Step 2 drill passed
+on 2026-12-09; see [Device evidence](#device-evidence).
 
 The existing M1 MacBook Air is the Apple development machine. Linux
 remains the Rust/backend development host. AWS staging is not required
@@ -37,9 +38,9 @@ for the synthetic workflow or the minimal Step 1 bridge.
 | iOS / watchOS SDK versions | iOS 27.2 and watchOS 27.2, with their Simulator SDKs (Xcode 27.2) |
 | Simulator used | iPhone 17, iOS 27.2, from 2026-12-08. Earlier local results used the iPhone 17 Pro on iOS 26.5 |
 | Apple Developer organization / Account Holder | Business ownership confirmation pending |
-| Team and registered bundle identifiers | Team set in the ignored `Local.xcconfig`; bundle identifiers are still the `org.example.ernote` placeholder (G4) |
+| Team and registered bundle identifiers | Development team and a development-only bundle ID are set in the ignored `Local.xcconfig` and registered by automatic signing (2026-12-09). The checked-in `org.example.ernote` placeholder stays. Production identifiers aren't reserved yet; they wait for the organization team |
 | Signing keys and profiles | Ownership and secure storage location pending |
-| Physical iPhone and Apple Watch | iPhone 13 Pro for the device gates, not yet paired; record its iOS version at pairing (G4). Apple Watch not yet recorded |
+| Physical iPhone and Apple Watch | iPhone 13 Pro (iPhone14,2), iOS 27.2.1; paired, Developer Mode on (2026-12-09). Apple Watch not yet recorded |
 
 Zach owns the Mac, enrollment, and hardware follow-up. Do not record
 private keys, credentials, or portal-only device identifiers here.
@@ -156,6 +157,35 @@ Results from the M1. A run counts as gate evidence only if the XCFramework's
 | 2026-12-08 | iPhone 17 Pro, iOS 26.5 | `check-apple-shell.sh`: all 6 phone, watch and widget Debug/Release builds; smoke 11 tests (1 skip) | No: dirty tree |
 | 2026-12-08 | iPhone 17, iOS 27.2 (24B8117) | Clean tree at `493e4da`, Xcode 27.2 (27B52), SDK 27.2. `check-apple-shell.sh` (14 min): all 6 phone, watch and widget Debug/Release builds succeeded; ErNoteSmoke Debug ran 11 tests, 1 device-only skip. `check-bridge-apple.sh` (18 min): production Debug ran 11 tests, 1 device-only skip; production Release ran 3 `BridgeSmokeTests`; the optimized panic test ran 5, including the typed-panic and stateful-panic reopen tests. No undefined symbols, Thread Performance Checker output or private sentinel. The tree was still clean afterwards | **Yes:** the manifest records `source_dirty: false`, `commit` `493e4da`, `features: []` |
 
+## Device evidence
+
+Physical-device results, recorded separately from the Simulator. No UDID, team ID or
+bundle ID is recorded here.
+
+**2026-12-09: iPhone 13 Pro (iPhone14,2), iOS 27.2.1, Xcode 27.2 (27B52). Run by Zach.**
+
+- **Step 1 device smoke** (`scripts/check-device-apple.sh`):
+  - built at `5435910` from a clean tree; the XCFramework manifest records
+    `source_dirty: false` and `features: []`;
+  - Debug: 11 of 11 passed. `testEveryStorageSiblingHasProtectionClassOnDevice`
+    **passed**, not skipped. That confirms `completeUntilFirstUserAuthentication` on
+    the storage directory and everything in it (`device.sqlite`, `-wal`, `-shm`,
+    `.lock` and the `.audio` directory), plus backup exclusion (G1). The test writes
+    no audio chunk, because recording isn't wired yet. Recheck chunk files once
+    Step 4 records;
+  - Release: 3 of 3 `BridgeSmokeTests` passed;
+  - the test logs contain no Thread Performance Checker output and no private
+    sentinel.
+- **Step 2 persistent-data drill:** passed every check below. It ran from Xcode
+  (scheme ErNote) with synthetic values: patients Room 4 and Hall 3, a Troponin lab,
+  a History context item, an MDM template, an admission-message prompt and a
+  `DRILL draft 1` note.
+  - After a force-quit and relaunch: the same shift; Room 4 then Hall 3, with Room 4
+    still selected; Declined consent and Solo dictation; the lab and the context item;
+    both preferences, with MDM preferred; the exact draft text. Nothing was
+    duplicated, and the recorder wasn't recording.
+  - After a minute locked: the app reopened its data unchanged.
+
 ## Physical iPhone: signing, smoke and the Step 2 drill
 
 This closes gap G4 in [the Mac gaps plan](../planning/phase5/phase5-mac-gaps-steps1-4.md).
@@ -212,11 +242,17 @@ depend on the hardware. Revisit if device behaviour ever differs.
 
 Run the app (scheme **ErNote**, the phone as destination) and use only synthetic data:
 
-1. Start a shift. Add two visits with rooms, e.g. Room 4 and Hall 3.
-2. Select Room 4 and record **declined** consent. Choose **Solo dictation**.
-3. Enter a lab and a manual chart-context item. Edit a section template and a saved
-   prompt (an admission message).
-4. Write a manual draft.
+1. Tap **Start shift**. Until you do, it's the only control. Add two patients: type
+   `Room 4` in **Patient label** (**Add patient** stays disabled until the label has
+   text), add any synthetic complaint, and tap **Add patient**. Repeat with `Hall 3`.
+   "Add a patient to begin." is a hint, not a button.
+2. Tap **Room 4** to select it. The Record / Note / Chart switcher appears only for
+   the selected patient. On **Record**, set consent to **Declined** and the mode to
+   **Solo dictation**.
+3. On **Chart**, save a manual lab (the value must be a plain number) and add a
+   manual context item. Under **Preferences** (top right), add a section template
+   and a saved prompt (an admission message).
+4. On **Note**, write a manual draft.
 5. Force-quit: swipe the app away in the app switcher, or press Stop in Xcode. Then
    relaunch from the home screen.
 6. Check that you see the same shift, both visits in order with the same selection,
@@ -247,9 +283,10 @@ No Rust watchOS target is required.
 The Apple probe and Simulator checks have run from a clean tree, and the
 toolchain is recorded (2026-12-08). Step 1 has added the pinned UniFFI runtime
 and generator, sanitized errors, panic tests, generated bindings, XCFramework
-packaging, dependency checks, and Apple CI source configuration. Remaining
-Part 0 gates: confirming accounts/identifiers and hardware, and signed device
-installation with its evidence (G4).
+packaging, dependency checks, and Apple CI source configuration. Signed
+installation on the iPhone 13 Pro passed with its evidence on 2026-12-09 (G4).
+Remaining Part 0 items: the organization team and Account Holder, production
+bundle identifiers, and an Apple Watch.
 
 References:
 - [Apple backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)

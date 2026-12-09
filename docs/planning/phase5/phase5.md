@@ -61,7 +61,7 @@ Implementing consent controls in the app does not certify any of these.
 | Capture model | `CaptureMode::{Ambient, Dictation}` and multiple encounter snippets per patient already exist | Reuse them for ambient/solo recording and pause/resume; add explicit consent and recorder state. |
 | Chart data | Results support labs, imaging and vitals; medications, diagnoses, disposition and data-reviewed inputs exist | Manual inputs work today; richer history/provenance, chart refresh, templates and derived-document jobs require new work. |
 | Persistence | SQLite migrations and scope-bound device metadata now exist; CLI still uses `shift.json`; no device sync queue | Step 3 adds an outbox/acks/cursors beside local persistence. `RemoteRepository` is not an offline device store. |
-| CI/toolchain | Rust is pinned to `1.97.1`; UniFFI is pinned to `0.32.2`; required Linux/Apple bridge jobs are configured. The M1 now builds and runs the phone app with **Xcode 27.2** (26.6 doesn't run on macOS 27). Bridge Apple, Release included, passed in CI on 26.6 (run `48172796337`, after the G15 fix). On 2026-12-08 CI moved to 27.2 on the `xcode-27` image; its first run there is pending | Work through the [Mac gaps plan](phase5-mac-gaps-steps1-4.md) (G2's clean-tree evidence, then G4) before claiming Apple build readiness. |
+| CI/toolchain | Rust is pinned to `1.97.1`; UniFFI is pinned to `0.32.2`; required Linux/Apple bridge jobs are configured. The M1 now builds and runs the phone app with **Xcode 27.2** (26.6 doesn't run on macOS 27). Bridge Apple, Release included, passed in CI on 26.6 (run `48172796337`, after the G15 fix). On 2026-12-08 CI moved to 27.2 on the `xcode-27` image; its first run there is pending. Clean-tree Simulator evidence (2026-12-08) and the signed iPhone 13 Pro smoke and Step 2 drill (2026-12-09) passed | Confirm the first `xcode-27` CI run, then continue the [Mac gaps plan](phase5-mac-gaps-steps1-4.md) with Step 3 (G6–G9) and Step 4 (G10–G13). |
 
 Sources: [ShiftManager](../../crates/er-app/src/shift_manager.rs), [capture modes](../../crates/er-domain/src/encounter.rs), [results](../../crates/er-domain/src/result.rs), [API types](../../crates/er-api/src/types.rs), [SQLite](../../crates/er-store/src/db.rs).
 
@@ -410,7 +410,7 @@ Produce a short capability matrix and a synthetic sandbox read spike or a docume
 **Phases 8–9 WRITE/deep Epic** replace the final delivery hop and add embedded workflows only after site validation. Preserve clinician review/sign and separate derived documents; clipboard export remains usable until that integration is accepted.
 
 *Next implementation slice (2026-12-06):*
-1. *Finish the Steps 1–2 Apple gates from the [Mac gaps plan](phase5-mac-gaps-steps1-4.md): G15 (Release Simulator link), G2 (Xcode 27.2 in CI) and G4 (signed phone smoke and the Step 2 drill).*
+1. *Finish the Steps 1–2 Apple gates from the [Mac gaps plan](phase5-mac-gaps-steps1-4.md): G15 (Release Simulator link), G2 (Xcode 27.2 in CI) and G4 (signed phone smoke and the Step 2 drill).* **Done 2026-12-09**, apart from the first Bridge Apple run on the `xcode-27` image. The phone gates passed on an iPhone 13 Pro, iOS 27.2.1.
 2. *Then the Swift half of Step 4: real iPhone audio and durable chunk delivery.*
 
 *In parallel, start the approvals track and plan the production environment. Both gate the real shift. AWS manual acceptance continues alongside.*
