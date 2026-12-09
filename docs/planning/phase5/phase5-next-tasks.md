@@ -254,12 +254,17 @@ implements.
       - Release 3/3.
       - No Thread Performance Checker output and no sentinel in the logs.
     - The Step 2 drill passed every check after a force-quit and after a minute locked.
-    - *Usability, found during the drill* (Claude can fix; not done):
+    - *Usability, found during the drill:*
       - The Patients section's "Add a patient to begin." looks like a button but is a hint.
       - Before a shift starts, nothing says **Start shift** comes first.
       - **Add patient** is disabled until **Patient label** has text, with no hint why.
-      - The drill text now spells all three out. The app should too, for example by
-        rewording the hint to "Start a shift, then add a patient".
+      - *Fixed 2026-12-09 in `WorkspaceView.swift`:*
+        - The hint is now grey (secondary) and depends on state. Before a shift it reads
+          "Start a shift above to add patients."; once the shift is open, "Enter a patient
+          label above, then tap Add patient."
+        - The label field reads "Patient label (required), e.g. Room 4".
+        - The Simulator hosted tests pass. Check the wording on the phone the next time the
+          app is installed.
 
 ## D. Step 3 — sync from the app (G7, G6, G9, G8)
 

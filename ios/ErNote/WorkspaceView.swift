@@ -39,7 +39,7 @@ struct WorkspaceView: View {
                         Text("Shift open")
                         Button("End shift") { Task { await model.endShift() } }
                         Button("Clear patient selection") { Task { await model.clearSelection() } }
-                        TextField("Patient label", text: $patientLabel)
+                        TextField("Patient label (required), e.g. Room 4", text: $patientLabel)
                         TextField("Chief complaint", text: $complaint)
                         Button("Add patient") {
                             Task {
@@ -64,7 +64,13 @@ struct WorkspaceView: View {
 
                 Section("Patients") {
                     if model.snapshot.patients.isEmpty {
-                        Text("Add a patient to begin.")
+                        // A hint, not an action: secondary style so it doesn't read as a button.
+                        Text(
+                            model.snapshot.shiftID == nil
+                                ? "Start a shift above to add patients."
+                                : "Enter a patient label above, then tap Add patient."
+                        )
+                        .foregroundStyle(.secondary)
                     }
                     ForEach(model.snapshot.patients) { patient in
                         Button {

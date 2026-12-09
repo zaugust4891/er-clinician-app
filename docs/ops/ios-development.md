@@ -245,7 +245,7 @@ Run the app (scheme **ErNote**, the phone as destination) and use only synthetic
 1. Tap **Start shift**. Until you do, it's the only control. Add two patients: type
    `Room 4` in **Patient label** (**Add patient** stays disabled until the label has
    text), add any synthetic complaint, and tap **Add patient**. Repeat with `Hall 3`.
-   "Add a patient to begin." is a hint, not a button.
+   The grey line in the Patients section is a hint, not a button.
 2. Tap **Room 4** to select it. The Record / Note / Chart switcher appears only for
    the selected patient. On **Record**, set consent to **Declined** and the mode to
    **Solo dictation**.
