@@ -1,0 +1,247 @@
+# Phase 5 — next tasks (2026-12-07)
+
+Task list drawn from [phase5.md](phase5.md) and the [Mac gaps plan](phase5-mac-gaps-steps1-4.md),
+checked against the repository, CI run `47747025736` and this Mac on 2026-12-07. Judge every
+item by whether it moves the product toward **shift-ready for Dr. Joey**.
+
+**Owners:** *Claude* = can be done in the repository now. *Zach* = needs hardware, accounts,
+sudo, a decision or a sign-off. *Both* = Zach decides or runs it on hardware; Claude drafts or
+implements.
+
+**State at writing:**
+- Required CI is red for two reasons: Bridge Apple fails at the Release link (G15), and Security
+  fails on an expired `RUSTSEC-2023-0071` exception (expired 2026-11-20).
+- `xcode-select` and `~/.ernote-apple-env` still point at Xcode 26.6 (17F113).
+- No phone is paired, and `ER_NOTE_BUNDLE_ID` is still the placeholder.
+- The tree is dirty: `phase5.md` is modified, and `PRODUCT.md`, the setup PDF and
+  `.github/hooks/` are untracked.
+
+## A. Get Required CI green
+
+- [x] **T1 — G15 Release Simulator link** (Claude). Add `EXCLUDED_ARCHS=x86_64` to the Simulator
+  `xcodebuild` command lines in `scripts/check-bridge-apple.sh` and `scripts/check-apple-shell.sh`.
+  Verify locally with Xcode 27.2 selected for the command only (`DEVELOPER_DIR`,
+  `EXPECTED_XCODE_VERSION`, `EXPECTED_XCODE_BUILD`).
+  *Done when:* both Release passes (production smoke and optimized panic test) pass locally and
+  in CI.
+  - *Local, 2026-12-07 (Xcode 27.2 / 27B52, iPhone 17 Pro Simulator, iOS 26.5): passed.*
+    - production Debug: 11 tests, 1 device-only skip;
+    - production Release: 3 `BridgeSmokeTests` (the `#if DEBUG` fixture tests are excluded by
+      design);
+    - optimized panic test: 5 tests.
+    - No undefined symbols and no Thread Performance Checker output. The XCFramework was built
+      from a dirty tree, so this isn't T8 evidence.
+  - *Committed and pushed by Zach as `2d8a482`.*
+  - *CI, 2026-12-08:* Bridge Apple passed on Xcode 26.6 in run `48172796337` (`df301f3`),
+    including the first build of the bundled SQLite 3.54.1 with that toolchain.
+  - `check-apple-shell.sh` was also run locally on 2026-12-08 with 27.2: all 6 phone, watch
+    and widget Debug/Release builds succeeded, and the smoke test ran 11 tests (1 skip).
+    The script is committed without its executable bit, so run it with `bash`.
+- [x] **T2 — Security: investigate `rsa`** (Claude). `rsa` 0.9.10 is a direct `er-server`
+  dependency and is not in the device graph. Check whether a release that fixes
+  RUSTSEC-2023-0071 now exists. Draft either the upgrade or a renewal with fresh impact and
+  mitigation text.
+  - *Findings, 2026-12-07:*
+    - The advisory now lists `patched = [">= 0.10.0"]` (last modified 2026-11-08), and
+      `rsa` 0.10.0 is published.
+    - The exception's mitigation text is stale. It says private RSA operations are confined to
+      `mint_dev_token` and tests, but since S8 (`3d0ec90`) `er-server/src/tls.rs` uses `rsa` in
+      the production binary. There it generates a key and signs the self-signed certificate
+      once at startup. Handshake signatures use rustls's `ring` provider, so the timing leak
+      still isn't network-observable.
+    - Upgrade scope is about four files (`tls.rs`, `auth/keys.rs`, `bin/mint_dev_token.rs`,
+      `tests/cognito_token_gate.rs`).
+      - `BigUint` becomes `BoxedUint`.
+      - `rand_core` goes from 0.6 to 0.10, which changes the `OsRng` source.
+      - `pkcs1`, `pkcs8` and `spki` move to new major versions.
+      - The `RsaPrivateKey::new`, `Pkcs1v15Sign::new_unprefixed` and `RsaPublicKey::new`
+        call shapes stay the same.
+  - *Recommendation:* upgrade and delete the exception, rather than renew it.
+  - *Upgrade done, 2026-12-07 (uncommitted):*
+    - `er-server` now uses `rsa` 0.10 with the `pkcs1v15` feature, plus `getrandom` 0.4
+      `sys_rng`. `tls.rs`, `auth/keys.rs`, `mint_dev_token.rs` and `cognito_token_gate.rs`
+      are migrated. JWKS validation keeps the 0.9 limits: 2048–4096-bit modulus, exponent in
+      2..2^33.
+    - Verification:
+      - `clippy -D warnings` and `fmt` are clean;
+      - TLS and JWKS unit tests pass (14);
+      - `edge_gate` passes, including the real TLS handshake, as does `cognito_token_gate`
+        (11 tests in total);
+      - `mint_dev_token jwks` output is identical to `dev/keys/jwks.json`;
+      - `check-device-deps.sh` passes.
+  - *Deleting the exception isn't possible yet.*
+    - `rsa` 0.9.10 stays in `Cargo.lock` through `sqlx-mysql`, which this workspace never
+      compiles (`cargo tree -i rsa@0.9.10 --target all -e all` prints nothing).
+    - `ci-audit.py` matches on advisory ID and package name only, so the exception must be
+      renewed with corrected text.
+  - *Full `cargo audit` (0.22.2, run locally) also blocks on four more findings.* CI hasn't
+    shown them since 2026-11-20, because the expired exception stops `ci-audit.py` before
+    `cargo audit` runs.
+    - **RUSTSEC-2026-0459** `libsqlite3-sys` 0.30.1 (SQLite CVE-2026-119375). It is bundled
+      into the iPhone app through `rusqlite` 0.32.1 → `er-store` → `er-device` → `er-ffi`.
+      The fix needs ≥ 0.39, which `sqlx` blocks through the lockfile. A decision is needed.
+    - **RUSTSEC-2026-0649 / 0650** `serde_json` 1.0.149, published 2026-12-06. The fix is
+      ≥ 1.0.157. It's a semver-compatible bump and is in both the server and device graphs.
+    - **RUSTSEC-2026-0592** `url` 2.5.8. The fix is ≥ 2.5.9, via `cargo update -p url
+      --precise 2.5.9`, which also moves `form_urlencoded` to 1.2.3.
+- [x] **T3 — Security: sign-off** (Zach). Approve the upgrade, or renew the exception in
+  `ci/security-exceptions.json` and `docs/ops/ci-verification.md` with a new expiry.
+  *Done when:* the Security job passes.
+  - *Done 2026-12-08:* committed as `df301f3`; Security passed in CI run `48172796337`.
+  - *Decided 2026-12-07:* upgrade, with no exceptions. Implemented in three lockfile stages:
+    1. `serde_json` 1.0.157, `url` 2.5.9 and `form_urlencoded` 1.2.3.
+    2. SQLx 0.9.1, explicitly `tls-rustls-ring-webpki`. This drops `rsa` 0.9.10 from
+       `Cargo.lock`.
+       - Dynamic SQL in `bootstrap.rs`, `privileges.rs` and `hardening_gate.rs` is wrapped
+         in `AssertSqlSafe`. It interpolates only constant role names, the static
+         `GRANTS` table, or SQL that Postgres built with `format()` and `%I`/`%L`.
+       - The `.sqlx` cache was regenerated with `sqlx-cli` 0.9.1. It only adds column
+         `origin` metadata; no nullability changed.
+       - CI's `sqlx-cli` pin moves to 0.9.1.
+    3. `rusqlite` 0.43 with `fallible_uint`, which keeps 0.32's `u64`/`usize`
+       conversions. `libsqlite3-sys` 0.40 bundles SQLite 3.54.1.
+  - `ci/security-exceptions.json` is now `[]`, and `ci-audit.py` passes locally.
+  - `ci-verification.md`, `macbook-setup.md` and `step9-security-checklist.md` are
+    updated.
+  - Zach's global `sqlx-cli` is 0.8.6 and needs `--force` reinstalling at 0.9.1.
+- [ ] **T3a — Candidate image job** (Claude fixes; Zach decides the scan policy). Found
+  2026-12-08, in CI run `48172796337`: every other job passed, but Candidate image failed, so
+  Required CI is still red. The job had been skipped in every run since at least 2026-11-01,
+  because Security or Application failed first. Neither problem below comes from `df301f3`.
+  1. *`cargo chef cook` can't parse `crates/er-app/Cargo.toml`* (since `f280e41`). Its
+     explicit `[[test]] generation_integration` had no `path`, and `.dockerignore` keeps
+     `tests/` out of the build context, so Cargo can't find the file.
+     - *Fixed, uncommitted:* add `path = "tests/generation_integration.rs"`. An explicit
+       path isn't checked until that target is built.
+     - Verified on the exported Docker context with cargo-chef 0.1.78: `prepare` records the
+       target, `cook` writes its placeholder, and the manifest parses with and without the
+       placeholder.
+     - `cargo test -p er-app` gives the same results: 41 tests, and still skipped with
+       `--no-default-features`.
+  2. *Trivy will block next.* The runtime layer has seven HIGH/CRITICAL CVEs with no Debian
+     fix: `debian:bookworm-slim` at the pinned digest plus `apt-get upgrade`, Debian 12.15.
+     The scan used Trivy 0.69.3, the CI version, locally on 2026-12-08.
+     - CVE-2023-45853 `zlib1g` (CRITICAL, will_not_fix)
+     - CVE-2025-69720 `ncurses`
+     - CVE-2026-16742 `libsystemd0`/`libudev1`
+     - CVE-2026-41992 `gzip`
+     - CVE-2026-53613 `util-linux` family
+     - CVE-2026-54369 `libacl1`
+     - CVE-2026-9538 `perl-base`
+     - `ci-verification.md` allows no container exceptions and no `ignore-unfixed`, so this
+       needs a policy decision.
+     - *For comparison:* `distroless/cc-debian12:nonroot` has one finding, `libssl3`, which
+       Debian has fixed but the distroless image hasn't picked up yet. `debian:trixie-slim`
+       has 14.
+  - *Done when:* Candidate image and Required CI pass.
+
+## B. Xcode 27.2 everywhere (G2) and a clean tree
+
+- [ ] **T4 — Local Xcode switch** (Zach).
+  `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. In `~/.ernote-apple-env`,
+  set `DEVELOPER_DIR` to that path, `EXPECTED_XCODE_VERSION=27.2` and `EXPECTED_XCODE_BUILD=27B52`.
+- [ ] **T5 — Move CI to 27.2** (Both). Check GitHub's published runner-image inventory for an
+  image that includes Xcode 27.2. Then change `runs-on`, `DEVELOPER_DIR` and `EXPECTED_XCODE_*`
+  in `.github/workflows/ci.yml` together. If no image has it yet, record that CI and local differ.
+- [ ] **T6 — Update the remaining 26.6 references** (Claude; the PDF is Zach's).
+  - Update the Step 1 record's CI note and `ios-development.md`'s toolchain table.
+  - Record the Mac gaps §4 values in `ios-development.md`.
+  - Replace its stale "not yet built with Xcode" status line.
+  - The setup PDF's Parts 3 and 14 are Zach's to update.
+- [ ] **T7 — Repository hygiene** (Zach decides, Claude executes).
+  - Commit `phase5.md` and this file.
+  - Decide whether `PRODUCT.md`, `E-mDm-macbook-setup.pdf` (move into `docs/` or ignore) and
+    `.github/hooks/impeccable.json` are committed or ignored.
+- [ ] **T8 — Clean-tree Apple evidence** (Claude; after T1, T4 and T7). Rebuild the XCFramework
+  from a clean tree and re-run `check-bridge-apple.sh` and `check-apple-shell.sh`. Record the
+  results in `ios-development.md`.
+  *Done when:* the manifest says `source_dirty: false`.
+
+## C. Physical iPhone (G4): Step 1 and Step 2 device gates
+
+- [ ] **T9 — Signing and pairing** (Zach).
+  - Choose a reverse-DNS bundle ID the team owns and set `ER_NOTE_BUNDLE_ID` in the ignored
+    `ios/Config/Local.xcconfig`.
+  - Pair the phone in Xcode → Devices, trust the Mac and enable Developer Mode.
+  - If using the personal team, check its App ID and capability limits first.
+- [ ] **T10 — Run the device smoke and the Step 2 drill** (Zach runs; Claude records).
+  - Run `scripts/check-device-apple.sh`. That covers the Step 1 smoke and the G1
+    protection-class test on every storage sibling.
+  - Then run the Step 2 drill in `ios-development.md`.
+  - Record the device model and iOS version separately from Simulator evidence.
+
+## D. Step 3 — sync from the app (G7, G6, G9, G8)
+
+- [ ] **T11 — Hospital network facts** (Zach). Ask Dr. Joey or hospital IT: does the hospital
+  Wi-Fi inspect TLS? Is there a captive portal? Is the phone managed by MDM? The answers decide
+  T12, and they are R14.
+- [ ] **T12 — G7 transport decision** (Zach decides, Claude implements).
+  - **Option A:** an isolated `development-http` Debug artifact.
+  - **Option B:** platform trust with a local TLS proxy. B is what survives TLS inspection.
+  - Document the choice in `ios-development.md` and enforce it in the packaging checks.
+- [ ] **T13 — G6 + G9: development connection and token bridge** (Claude; after T12).
+  - Add a Debug-only "Development connection" screen: server URL plus a pasted dev token held
+    in memory or the Keychain, never in a plist, `UserDefaults` or a scheme.
+  - Give the token source the G9 shape: a bounded wait off the main actor, a typed timeout
+    failure and no re-entry into the device service.
+- [ ] **T14 — Step 3 Simulator drill** (Claude).
+  *Done when:* a lab reaches "confirmed" through the real adapter, and a forced-refresh (401)
+  test passes without hanging.
+- [ ] **T15 — G8 physical-device network profile** (Both; after T10 and T12). Bind to the LAN
+  address, use a phone-resolvable `S3_ENDPOINT_URL`, allow the firewall prompt and check
+  local-network privacy. Use a private hotspot; data stays synthetic.
+  *Done when:* the phone completes a sync round and one chunk upload against the Mac.
+
+## E. Step 4 — Swift recorder (G10–G13)
+
+- [ ] **T16 — G10 encoder/VAD decision** (Claude drafts, Zach approves).
+  - Proposal: AAC-LC, 16 kHz mono, `.m4a`, with no VAD in Phase 5.
+  - Update D8 and the Step 4 milestone in `phase5.md` to match the implemented Swift-encodes
+    hand-off.
+- [ ] **T17 — G11 bridge exports and Swift recorder** (Claude; after T16).
+  - Bridge: the `CaptureAdapter` callback interface; `start_capture`, `pause`, `collect_audio`,
+    `audio_status` and `recover_interrupted`; interface version 4; regenerated bindings;
+    production symbol checks.
+  - Recorder: AVFoundation on its own serial queue, with bounded waits and nothing on the main
+    actor. It owns the audio session, maps interruption, route-change and media-reset
+    notifications, converts from the real input format and runs at G3 QoS.
+  - Hosted Simulator tests drive the real adapter.
+  - Recording does not need T12; upload to the local stack does.
+- [ ] **T18 — G12 split the Step 4 gate** (Claude). List the Simulator checks and the
+  device-only checks separately in the plan and the Step 4 record. Grant Simulator microphone
+  access in macOS Settings before the first run.
+- [ ] **T19 — G13 kill-safety, decoding and battery** (Both).
+  - Kill-safety: terminate mid-chunk repeatedly in the Simulator and on the phone. Check
+    `.partial` handling and `recover_interrupted`. Record the worst-case audio lost.
+  - Decoding: send one phone-encoded synthetic chunk through Deepgram with a dev key.
+  - Battery: an untethered, screen-locked one-hour baseline.
+
+## F. Later, not on the near-term path
+
+- [ ] **T20 — G5 privacy manifest symbol audit** (Claude). Add an undefined-symbol → required-reason
+  audit to `apple_bridge.py` and declare the matching manifest entries. Use Apple's current
+  list. Repeat after T17. This blocks TestFlight (Step 10), not the Simulator.
+- [ ] **T21 — G14 build-machine capacity** (Zach). After T5, delete the 26.5 Simulator runtimes
+  and `Xcode_26.6.app`. Prune `target/apple-smoke` and old DerivedData between gate runs. Keep
+  Docker at 2–3 GB.
+
+## G. Critical path in parallel: sets the real-shift date
+
+- [ ] **T22 — Approvals tracker with owners and dates** (Zach; Claude can draft the tracker).
+  No tracker exists in `docs/ops` yet. Cover every item in `phase5.md`'s approvals track:
+  - the consent and notice protocol, approved by counsel (California all-party consent;
+    decline → solo);
+  - the hospital BAA/DUA, pilot agreement, and IT/compliance approval for the device and network;
+  - Deepgram BAA tier, with its no-retention configuration verified;
+  - AWS BAA signature evidence, and confirmation that Bedrock is in scope;
+  - the risk analysis and the retention/legal-hold policy (Q5);
+  - named approvers;
+  - the device incident runbook.
+- [ ] **T23 — Production environment plan** (Zach). Plan enablement under
+  `docs/ops/production-promotion.md`. It follows Phase 4 live staging acceptance, which
+  continues alongside.
+
+## Order
+
+T1 → T2/T3 → T4 → T5–T8 → T9/T10 → T11/T12 → T13–T15, with T16–T19 starting once T16 is decided.
+T22 and T23 start now and run throughout. T20 and T21 come before Step 10 or when convenient.

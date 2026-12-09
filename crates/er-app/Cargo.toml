@@ -9,8 +9,11 @@ version.workspace = true
 default = ["local-generation"]
 local-generation = ["dep:er-ai"]
 
+# The explicit path keeps the manifest valid in the Docker build context, which
+# excludes tests/ (.dockerignore). Without it Cargo must find the file.
 [[test]]
 name = "generation_integration"
+path = "tests/generation_integration.rs"
 required-features = ["local-generation"]
 
 [dependencies]

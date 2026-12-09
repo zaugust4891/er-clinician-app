@@ -168,8 +168,11 @@ class Deployment:
             run(["docker", "pull", image], timeout=900)
             arch = run(["docker", "image", "inspect", "--format", "{{.Architecture}}", image]).decode().strip()
             require(arch == "amd64", "image_architecture")
-            run(["trivy", "image", "--config", "/dev/null", "--ignorefile", "/dev/null", "--scanners", "vuln",
-                 "--severity", "HIGH,CRITICAL", "--exit-code", "1", "--timeout", "15m", image], timeout=1000)
+            # The same reviewed policy as CI, applied to the immutable registry digest.
+            try:
+                run([sys.executable, str(ROOT / "scripts/ci-image-scan.py"), image], timeout=1000)
+            except GateError as error:
+                raise GateError("image_scan") from error
             return digest
         finally:
             run(["docker", "logout", repository.split("/")[0]])

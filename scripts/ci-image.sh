@@ -57,8 +57,9 @@ if "${migration[@]}" >"$work/migration.log" 2>&1; then
 fi
 grep -qF checksum_mismatch "$work/migration.log"
 # Local daemon image ID binds the scan to the bytes just built and exercised.
-# No ignore-unfixed: every HIGH/CRITICAL finding blocks until explicitly resolved.
-trivy image --config /dev/null --ignorefile /dev/null --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --timeout 15m "$image"
+# No ignore-unfixed: every HIGH/CRITICAL finding blocks unless ci/container-exceptions.json
+# has an exact, unexpired, reviewed entry for it, and only while no fixed version exists.
+python3 scripts/ci-image-scan.py "$image"
 echo "Candidate image build, runtime, migration and vulnerability gates passed: $image"
 
 # The protected deployment job publishes these already exercised/scanned bytes.

@@ -103,8 +103,9 @@ then verifies first migration, no-op rerun and checksum refusal. See PostgreSQL'
 
 ## Scan decisions and exceptions
 
-- Actionlint 1.7.7 validates the workflow; seven policy regression cases check that
-  unknown findings, expired exceptions and scanner failures cannot pass.
+- Actionlint 1.7.7 validates the workflow. Sixteen policy regression cases, covering the
+  dependency audit, the secret-scan fixture and the image scan, check that unknown findings,
+  expired exceptions and scanner failures cannot pass.
 - Gitleaks 8.24.3 scans the tracked working-tree snapshot with full value redaction.
   Only rule/path/line evidence is printed on failure. The S0-confirmed public dev
   private key is allowed only while its SHA-256 matches the reviewed fixture; a
@@ -123,13 +124,33 @@ then verifies first migration, no-op rerun and checksum refusal. See PostgreSQL'
   - Unmaintained, unsound and yanked findings are reported as warnings and don't block.
   - Any future exception needs an ID, package, impact, mitigation, owner and expiry.
     Expiry fails the gate, even if the exception has become unused.
-- Trivy 0.69.3 blocks every HIGH/CRITICAL container finding, including unfixed ones.
-  There are no container exceptions or `ignore-unfixed` switch. Any necessary future
-  exception must name the exact package/advisory, impact, mitigation, owner and expiry,
-  with automated expiry enforcement before adoption. Scanner/download/database errors
-  fail the gate. Tool downloads are checked against committed SHA-256 values. This
-  release avoids the versions identified in the
-  [upstream Trivy incident advisory](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23).
+- Trivy 0.69.3 findings are evaluated by `ci-image-scan.py`. `ci-image.sh` uses it on the
+  local candidate, and `deploy.py` uses it again on the registry digest. Every
+  HIGH/CRITICAL finding blocks, including unfixed ones; there is no `ignore-unfixed`
+  switch.
+  - An exception in `ci/container-exceptions.json` covers one advisory on the listed
+    packages, and only while Debian has no fixed version. The runtime stage upgrades
+    packages, so a finding with a fix blocks even if it's listed.
+  - Each exception needs an ID, packages, impact, mitigation, owner, evidence and expiry.
+    Expiry fails the gate even if the exception is unused. The Security job's policy tests
+    also check the committed file, so an expired entry fails there too. Unused entries are
+    printed so they can be removed.
+  - *Adopted 2026-12-08, expiring 2027-01-31.* Seven advisories have no Debian fix in the
+    Debian 12.15 runtime layer. Each is in code the service never runs:
+    - MiniZip in `zlib1g`: the package ships only `libz`;
+    - the `infocmp` tool in `ncurses`;
+    - `systemd-homed`: only the libraries are installed;
+    - the `gzip` program;
+    - setuid `mount` in `util-linux`: `/etc/fstab` has no entries;
+    - privileged-caller path handling in `libacl1`;
+    - `Archive::Tar`, which isn't installed, in `perl-base`.
+
+    The Candidate image job had been skipped since at least 2026-11-01, so these weren't
+    seen until Security passed again.
+  - Scanner, download and database errors fail the gate, and so does a report with no
+    OS-package result. Tool downloads are checked against committed SHA-256 values.
+  - This release avoids the versions identified in the
+    [upstream Trivy incident advisory](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23).
 - The S10 dependency scan required patched `rustls` 0.23.46, `rustls-webpki` 0.103.16
   and `webpki-roots` 1.0.10. Cargo.lock records only these targeted TLS updates.
   Remaining maintenance warnings are `lru` 0.16.4 (unsound; prior S6 review found

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "CVE-2023-45853",
+    "packages": ["zlib1g"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "MiniZip integer overflow and heap buffer overflow in zipOpenNewFileInZip4_64 when creating a ZIP entry with a long filename, comment or extra field.",
+    "mitigation": "zlib1g installs only libz.so; MiniZip (contrib/minizip) is not built into it, and Debian marks the CVE will_not_fix for this package. No service code creates ZIP archives.",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer and dpkg -L zlib1g in the pinned base image, 2026-12-08. https://security-tracker.debian.org/tracker/CVE-2023-45853"
+  },
+  {
+    "id": "CVE-2025-69720",
+    "packages": ["libtinfo6", "ncurses-base", "ncurses-bin"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "Stack buffer overflow in the infocmp command-line tool (analyze_string in progs/infocmp.c).",
+    "mitigation": "Only the infocmp program is affected. ncurses-bin is a Debian essential package; the service never runs infocmp or any terminal program. The container's only process is a Rust binary running as UID 65532.",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer, 2026-12-08 (status affected, no fixed version). https://security-tracker.debian.org/tracker/CVE-2025-69720"
+  },
+  {
+    "id": "CVE-2026-16742",
+    "packages": ["libsystemd0", "libudev1"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "systemd-homed local privilege escalation: missing home-record signature verification lets a logged-in homed-managed user add arbitrary system groups.",
+    "mitigation": "The image has only the libsystemd0 and libudev1 libraries. There is no systemd-homed binary, init system or login session in the container.",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer and a file check of the pinned base image (no systemd-homed), 2026-12-08. https://security-tracker.debian.org/tracker/CVE-2026-16742"
+  },
+  {
+    "id": "CVE-2026-41992",
+    "packages": ["gzip"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "Global buffer overflow (information disclosure) in the gzip program's LZH decompression when one invocation processes several files.",
+    "mitigation": "gzip is a Debian essential package. The service never runs the gzip program or decompresses LZH input.",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer, 2026-12-08 (status fix_deferred). https://security-tracker.debian.org/tracker/CVE-2026-41992"
+  },
+  {
+    "id": "CVE-2026-53613",
+    "packages": ["bsdutils", "libblkid1", "libmount1", "libsmartcols1", "libuuid1", "mount", "util-linux", "util-linux-extra"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "TOCTOU in the setuid mount program: a local user authorized by an fstab user or users entry can swap an ancestor directory of the mount target.",
+    "mitigation": "The image's /etc/fstab is unconfigured (no entries), so no user mount is authorized. The service never runs mount; its only process is a non-root Rust binary (UID 65532).",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer and /etc/fstab in the pinned base image, 2026-12-08. https://security-tracker.debian.org/tracker/CVE-2026-53613"
+  },
+  {
+    "id": "CVE-2026-54369",
+    "packages": ["libacl1"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "Symlink traversal in libacl pathname functions (acl_get_file, acl_set_file and others) lets an attacker who controls a path component redirect a privileged caller's ACL operations.",
+    "mitigation": "Exploitation needs a privileged process handling attacker-controlled paths. No service code calls libacl, and the only process runs as non-root UID 65532.",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer, 2026-12-08 (status fix_deferred). https://security-tracker.debian.org/tracker/CVE-2026-54369"
+  },
+  {
+    "id": "CVE-2026-9538",
+    "packages": ["perl-base"],
+    "owner": "Repository maintainer (zaugust4891)",
+    "expires": "2027-01-31",
+    "impact": "Memory exhaustion in Perl's Archive::Tar from a crafted tar header entry size.",
+    "mitigation": "Archive::Tar is not installed: perl-base ships without it and no Tar.pm exists in the image. perl-base is a Debian essential package; the service never runs Perl.",
+    "evidence": "Trivy 0.69.3 scan of the Debian 12.15 runtime layer and a file search of the pinned base image (no Tar.pm), 2026-12-08. https://security-tracker.debian.org/tracker/CVE-2026-9538"
+  }
+]
