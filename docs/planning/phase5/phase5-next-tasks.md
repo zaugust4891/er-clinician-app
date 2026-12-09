@@ -104,7 +104,7 @@ implements.
   - `ci-verification.md`, `macbook-setup.md` and `step9-security-checklist.md` are
     updated.
   - Zach's global `sqlx-cli` is 0.8.6 and needs `--force` reinstalling at 0.9.1.
-- [ ] **T3a — Candidate image job** (Claude fixes; Zach decides the scan policy). Found
+- [x] **T3a — Candidate image job** (Claude fixes; Zach decides the scan policy). Found
   2026-12-08, in CI run `48172796337`: every other job passed, but Candidate image failed, so
   Required CI is still red. The job had been skipped in every run since at least 2026-11-01,
   because Security or Application failed first. Neither problem below comes from `df301f3`.
@@ -149,6 +149,9 @@ implements.
   - *Done when:* Candidate image and Required CI pass. The rest of the job (runtime checks
     and the migration/checksum checks) has never run in CI, so the next push is its first
     end-to-end run.
+  - *Done 2026-12-08:* committed and pushed as `1bbf3a9`, so the "uncommitted" notes above
+    are history. CI run `48203389874` passed every job: Candidate image end to end, and
+    Required CI.
   - *Renew or prune by 2027-01-24* (Zach reviews, Claude drafts). From 2027-01-31 an
     expired entry fails Candidate image and also the Security job's policy tests, so every
     push and PR goes red until the list is renewed or pruned. Re-scan, drop entries Debian
