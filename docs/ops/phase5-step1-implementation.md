@@ -146,15 +146,23 @@ round-trip, typed invalid input, and—in the isolated artifact—typed panic re
 followed by another successful health call. The existing workspace-model and
 fixture tests run in Debug. The production bridge also runs in Release.
 
-CI now has required Linux and Apple bridge jobs. The Apple job selects
-`macos-26` and Xcode **26.6 / 17F113** explicitly, installs the pinned Rust Apple
-targets, selects an available iPhone simulator, and runs the Apple checker. This
-selection follows the [published runner image inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md);
-it is not evidence of a successful run or the version installed on the M1.
+CI now has required Linux and Apple bridge jobs. The Apple job selects the
+`xcode-27` image and Xcode **27.2 / 27B52** explicitly, at
+`/Applications/Xcode_27.2.app`, because that image's default `Xcode.app` is 27.1.
+It installs the pinned Rust Apple targets and selects an iPhone simulator. It skips
+device-specific runtimes such as iPhone Duo's and prefers the iPhone 17 that local
+evidence uses. Then it runs the Apple checker. This selection follows the
+[published runner image inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+(image `20261123.0387.2`, checked 2026-12-08). It is not evidence of a successful run.
 Missing Xcode/runtimes fail the gate; no `continue-on-error` or signing secrets are
 introduced. Both bridge jobs participate in the existing Required CI result.
-The pinned actionlint 1.7.7 predates the `macos-26` label; `.github/actionlint.yaml`
+The pinned actionlint 1.7.7 predates the `xcode-27` label; `.github/actionlint.yaml`
 allows that exact hosted label without disabling runner-label validation generally.
+
+*History:* until 2026-12-08 the job ran on `macos-26` with Xcode 26.6 / 17F113. It moved
+to 27.2 because the M1 runs macOS 27, where Xcode 26.6 doesn't run, so local and CI
+evidence now come from the same Xcode (gap G2 in the
+[Mac gaps plan](../planning/phase5/phase5-mac-gaps-steps1-4.md)).
 
 On the M1, follow [Apple setup](ios-development.md), record the actual selected
 Xcode/version/build, and install the two Rust targets. Then set `DEVELOPER_DIR`,

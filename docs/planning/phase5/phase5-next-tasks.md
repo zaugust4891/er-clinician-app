@@ -133,25 +133,83 @@ implements.
      - *For comparison:* `distroless/cc-debian12:nonroot` has one finding, `libssl3`, which
        Debian has fixed but the distroless image hasn't picked up yet. `debian:trixie-slim`
        has 14.
-  - *Done when:* Candidate image and Required CI pass.
+     - *Decided 2026-12-08 (Zach): reviewed exceptions.* Implemented, uncommitted:
+       - `ci/container-exceptions.json` has seven entries expiring 2027-01-31. Each mitigation
+         was checked in the pinned base image: `/etc/fstab` has no entries, there's no
+         `Tar.pm`, no `systemd-homed`, and `zlib1g` ships only `libz`.
+       - New `scripts/ci-image-scan.py` runs Trivy as JSON and blocks anything not listed,
+         any listed finding that now has a fixed version, an expired or incomplete entry, and
+         any report without an OS-package result.
+       - `ci-image.sh` and `deploy.py`'s registry-digest scan both call it.
+       - `test_ci_policy.py` gained 9 cases, 16 in total, including a check that the
+         committed file is complete and unexpired.
+       - `ci-verification.md` is updated.
+       - Against a real Trivy scan of the runtime layer, all 17 package findings matched an
+         exception and the policy passed. `test_deploy.py` still passes.
+  - *Done when:* Candidate image and Required CI pass. The rest of the job (runtime checks
+    and the migration/checksum checks) has never run in CI, so the next push is its first
+    end-to-end run.
+  - *Renew or prune by 2027-01-24* (Zach reviews, Claude drafts). From 2027-01-31 an
+    expired entry fails Candidate image and also the Security job's policy tests, so every
+    push and PR goes red until the list is renewed or pruned. Re-scan, drop entries Debian
+    has fixed, and re-review the rest.
+  - *Follow-up before production (T23):* reconsider distroless once its `libssl3` is
+    current. That would shrink this exception list.
 
 ## B. Xcode 27.2 everywhere (G2) and a clean tree
 
 - [ ] **T4 — Local Xcode switch** (Zach).
   `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. In `~/.ernote-apple-env`,
   set `DEVELOPER_DIR` to that path, `EXPECTED_XCODE_VERSION=27.2` and `EXPECTED_XCODE_BUILD=27B52`.
-- [ ] **T5 — Move CI to 27.2** (Both). Check GitHub's published runner-image inventory for an
+  - *2026-12-08:* `~/.ernote-apple-env` is done.
+    - It now selects 27.2 / 27B52 and, by Zach's choice, the iPhone 17 Simulator on iOS 27.2,
+      replacing the iPhone 17 Pro on 26.5.
+    - `xcodebuild -version` through the file prints 27.2 / 27B52.
+    - *Left for Zach:* the `sudo xcode-select` switch. `xcode-select -p` still prints 26.6.
+      The scripts don't depend on it, because they export `DEVELOPER_DIR`.
+- [x] **T5 — Move CI to 27.2** (Both). Check GitHub's published runner-image inventory for an
   image that includes Xcode 27.2. Then change `runs-on`, `DEVELOPER_DIR` and `EXPECTED_XCODE_*`
   in `.github/workflows/ci.yml` together. If no image has it yet, record that CI and local differ.
-- [ ] **T6 — Update the remaining 26.6 references** (Claude; the PDF is Zach's).
+  - *Done 2026-12-08 (Zach approved; committed, not pushed).*
+    - The `xcode-27` image went GA on 2026-11-23 (runner-images issue 15397). Image
+      `20261123.0387.2` has Xcode 27.2 (27B52) at `/Applications/Xcode_27.2.app`. Its
+      default `Xcode.app` is 27.1, so CI names the 27.2 path.
+    - Bridge Apple now uses `runs-on: xcode-27`, that `DEVELOPER_DIR`, and
+      `EXPECTED_XCODE_VERSION`/`BUILD` of 27.2 / 27B52.
+    - `.github/actionlint.yaml` swaps `macos-26` for `xcode-27`. The pinned actionlint 1.7.7
+      doesn't know that label; it passes locally.
+    - *Simulator pick changed too.* The old `phones[-1]` would pick **iPhone Duo**, which runs
+      on a device-specific runtime (`iOS-27-2-iPhone19-4`). That was reproduced locally, and
+      the image lists the same runtime. The step now skips device-specific runtimes and
+      prefers the iPhone 17. Locally it picks the iPhone 17 on iOS 27.2.
+    - *Pending:* the first Bridge Apple run on `xcode-27`, at Zach's next push.
+- [x] **T6 — Update the remaining 26.6 references** (Claude; the PDF is Zach's).
   - Update the Step 1 record's CI note and `ios-development.md`'s toolchain table.
   - Record the Mac gaps §4 values in `ios-development.md`.
   - Replace its stale "not yet built with Xcode" status line.
   - The setup PDF's Parts 3 and 14 are Zach's to update.
-- [ ] **T7 — Repository hygiene** (Zach decides, Claude executes).
+  - *Done 2026-12-08:*
+    - The Step 1 record's CI note now has a history line.
+    - `ios-development.md` has the toolchain table (fresh `sw_vers`/`-showsdks` values), the
+      status line, the stale "external setup gate" paragraph and a new Simulator evidence
+      table.
+    - `docs/macbook-setup.md` is updated. The PDF is a Google Docs export of it, and Parts 1,
+      3 and 14 plus a troubleshooting row now say 27.2. The macOS floor is 26.6, from
+      Xcode 27.2's `LSMinimumSystemVersion`.
+    - The Mac gaps plan's G2 status is updated.
+    - The dated 2026-11-18 rows and the `nm` explanation still name 26.6, deliberately, as
+      history. The PDF is now ignored (T7); re-export it from the markdown when you want one.
+- [x] **T7 — Repository hygiene** (Zach decides, Claude executes).
   - Commit `phase5.md` and this file.
   - Decide whether `PRODUCT.md`, `E-mDm-macbook-setup.pdf` (move into `docs/` or ignore) and
     `.github/hooks/impeccable.json` are committed or ignored.
+  - *Done 2026-12-08 (Zach decided):*
+    - `phase5.md` and `.github/hooks/impeccable.json` were already committed in `1bbf3a9`.
+    - `PRODUCT.md` is ignored, because the repo is public and it holds positioning and user
+      research.
+    - `E-mDm-macbook-setup.pdf` is ignored, because it's an export of
+      `docs/macbook-setup.md`.
+    - This file is committed with the Section B changes.
 - [ ] **T8 — Clean-tree Apple evidence** (Claude; after T1, T4 and T7). Rebuild the XCFramework
   from a clean tree and re-run `check-bridge-apple.sh` and `check-apple-shell.sh`. Record the
   results in `ios-development.md`.

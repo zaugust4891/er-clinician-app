@@ -17,11 +17,11 @@ Step 1/2 bridge sources, the durable local core, real Swift adapter, generated b
 for the API, build commands, verified Linux results, and outstanding Apple gates.
 Build the ignored XCFramework before opening the phone project from a clean checkout.
 
-Part 0 source preparation is underway on Linux. SwiftUI compilation,
-simulator execution, signing, and physical-device installation have not
-been verified. The Xcode project and shared schemes now wire the source
-files into phone, watch, widget, and app-hosted test targets. These targets
-have not yet been built with Xcode.
+The Xcode project and shared schemes wire the source files into phone, watch,
+widget, and app-hosted test targets. On the M1 with Xcode 27.2, all three
+shells build in Debug and Release for the Simulator and the app-hosted tests
+run there; see [Simulator evidence](#simulator-evidence-xcode-272). Signing and
+physical-device installation have not been verified (G4).
 
 The existing M1 MacBook Air is the Apple development machine. Linux
 remains the Rust/backend development host. AWS staging is not required
@@ -33,12 +33,13 @@ for the synthetic workflow or the minimal Step 1 bridge.
 | Swift package manifest | Tools version 5.9; not an installed Xcode version |
 | Swift language mode | Project configuration: Swift 5 |
 | Deployment floors | Proposed iOS 17 / watchOS 10; device validation pending |
-| macOS / Xcode version and build | Must be recorded from the M1 |
-| iOS / watchOS SDK versions | Must be recorded from the selected Xcode |
+| macOS / Xcode version and build | M1: macOS 27.2.1 (26B131); Xcode **27.2 (27B52)** at `/Applications/Xcode.app`, selected with `DEVELOPER_DIR` in `~/.ernote-apple-env`. CI: the `xcode-27` image, Xcode 27.2 (27B52) at `/Applications/Xcode_27.2.app`. Xcode 26.6 doesn't run on macOS 27 |
+| iOS / watchOS SDK versions | iOS 27.2 and watchOS 27.2, with their Simulator SDKs (Xcode 27.2) |
+| Simulator used | iPhone 17, iOS 27.2, from 2026-12-08. Earlier local results used the iPhone 17 Pro on iOS 26.5 |
 | Apple Developer organization / Account Holder | Business ownership confirmation pending |
-| Team and registered bundle identifiers | Pending; checked-in identifiers are placeholders |
+| Team and registered bundle identifiers | Team set in the ignored `Local.xcconfig`; bundle identifiers are still the `org.example.ernote` placeholder (G4) |
 | Signing keys and profiles | Ownership and secure storage location pending |
-| Physical iPhone and Apple Watch | Models, OS versions, and access confirmation pending |
+| Physical iPhone and Apple Watch | iPhone 13 Pro for the device gates, not yet paired; record its iOS version at pairing (G4). Apple Watch not yet recorded |
 
 Zach owns the Mac, enrollment, and hardware follow-up. Do not record
 private keys, credentials, or portal-only device identifiers here.
@@ -138,11 +139,22 @@ dependency compatibility. The Step 1 bridge is linked into the phone;
 run `scripts/check-bridge-apple.sh` to additionally check production Release
 linking and the isolated optimized panic artifact. The expanded Step 2 Apple build and hosted persistence/stateful panic tests now need to be executed with the full device graph and bundled SQLite.
 
-The Mac toolchain pin remains an external setup gate until actual values
-are recorded; requiring explicit expected inputs does not establish which
-Xcode release is installed. Local.xcconfig is for team/bundle identifier
+The toolchain values are recorded in the table above. The scripts still
+require them as explicit inputs, so a silent Xcode update fails the check
+instead of changing the results. Local.xcconfig is for team/bundle identifier
 overrides. Keep deployment floors in Shared.xcconfig so the probe and
 project use the same values. No signed-device check runs in this script.
+
+## Simulator evidence (Xcode 27.2)
+
+Results from the M1. A run counts as gate evidence only if the XCFramework's
+`ios/ErNoteKit/Artifacts/build-manifest.json` records `source_dirty: false`.
+
+| Date | Simulator | Script and result | Gate evidence? |
+| --- | --- | --- | --- |
+| 2026-12-07 | iPhone 17 Pro, iOS 26.5 | `check-bridge-apple.sh`: production Debug 11 tests (1 device-only skip); production Release 3 `BridgeSmokeTests`; optimized panic test 5 tests. No undefined symbols, no Thread Performance Checker output | No: dirty tree |
+| 2026-12-08 | iPhone 17 Pro, iOS 26.5 | `check-apple-shell.sh`: all 6 phone, watch and widget Debug/Release builds; smoke 11 tests (1 skip) | No: dirty tree |
+| — | iPhone 17, iOS 27.2 | Clean-tree run of both scripts: pending (T8) | — |
 
 ## Physical iPhone: signing, smoke and the Step 2 drill
 

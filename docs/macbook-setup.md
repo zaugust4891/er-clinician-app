@@ -98,7 +98,7 @@ df -h ~ | tail -1                         # free disk space ("Avail" column)
 What you need:
 
 - **`uname -m` prints `arm64`.** That confirms Apple Silicon (M1). The iOS scripts refuse to run on anything else.
-- **macOS Tahoe 26.2 or later.** `sw_vers` should show `ProductVersion: 26.2` or higher. Xcode 26.6, the version CI uses, requires it. If the Mac is older, update first: Apple menu → System Settings → General → Software Update. The M1 Air supports Tahoe.
+- **macOS Tahoe 26.6 or later.** `sw_vers` should show `ProductVersion: 26.6` or higher. Xcode 27.2, the version CI uses, requires it. If the Mac is older, update first: Apple menu → System Settings → General → Software Update. The M1 Air supports Tahoe.
 - **At least 80 GB free.** Rough sizes:
   - Xcode plus iOS and watchOS simulators: about 25–35 GB.
   - Docker: about 5 GB.
@@ -134,22 +134,23 @@ linker to build anything on a Mac, so install Xcode before Rust.
 
 ### 3.1 Download the same Xcode that CI uses
 
-CI pins **Xcode 26.6, build 17F113** (`.github/workflows/ci.yml`). Using the same version
+CI pins **Xcode 27.2, build 27B52** (`.github/workflows/ci.yml`). Using the same version
 on the Mac means anything that works locally also works in CI, and the other way round.
+Don't use Xcode 26.6: it doesn't run on macOS 27.
 
 1. In Safari, go to <https://developer.apple.com/download/all/> and sign in with your Apple ID. A free account is enough.
-2. Search for **Xcode 26.6** and download the `.xip` file (several GB).
+2. Search for **Xcode 27.2** and download the `.xip` file (several GB).
 3. Double-click the `.xip` in Finder. Expanding it takes 10–20 minutes, and the progress bar sits still for long stretches. That's normal.
-4. Rename the resulting `Xcode.app` to **`Xcode_26.6.app`** and drag it into **Applications**. The name matches CI and lets you install another Xcode later without overwriting this one.
+4. Drag the resulting `Xcode.app` into **Applications**. CI's copy is named `Xcode_27.2.app` because its image holds several Xcodes. The name doesn't matter, as long as `DEVELOPER_DIR` (Part 14) points at the right one.
 
-> Alternative: the Mac App Store's Xcode works too, but it's the newest release
-> (Xcode 27 or later). Its version won't match CI. If you use it, read its real version
-> in step 3.3 and use those numbers wherever this guide says `26.6` / `17F113`.
+> Alternative: the Mac App Store's Xcode works too, if it is 27.2. A newer release won't
+> match CI. If you use one, read its real version in step 3.3 and use those numbers
+> wherever this guide says `27.2` / `27B52`.
 
 ### 3.2 Point the command-line tools at it and finish first-launch setup
 
 ```bash
-sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
 sudo xcodebuild -license accept
 xcodebuild -runFirstLaunch
 ```
@@ -168,9 +169,9 @@ xcode-select -p
 You should see:
 
 ```
-Xcode 26.6
-Build version 17F113
-/Applications/Xcode_26.6.app/Contents/Developer
+Xcode 27.2
+Build version 27B52
+/Applications/Xcode.app/Contents/Developer
 ```
 
 Write these two values down. They become `EXPECTED_XCODE_VERSION` and
@@ -773,9 +774,11 @@ docker compose stop                 # keeps the dev data for next time
 
 ## Part 14 — The iOS app: Xcode and Simulator (30–60 minutes)
 
-> This part hasn't been completed on any Mac yet. CI's *Bridge Apple* job failed every
-> run until the `nm` fix of 2026-11-18, which hasn't been through CI. If a step fails,
-> the error message is the next thing to fix. Note it down.
+> The Simulator steps in this part have run on the M1 with Xcode 27.2. CI's
+> *Bridge Apple* job passed on 2026-12-08 with Xcode 26.6 and has since moved to 27.2.
+> Recorded results are in
+> [`docs/ops/ios-development.md`](ops/ios-development.md). If a step fails, the error
+> message is the next thing to fix. Note it down.
 
 ### 14.1 Create the Apple settings file
 
@@ -794,9 +797,9 @@ Copy the long ID in parentheses from the phone you want, then:
 ```bash
 cat > ~/.ernote-apple-env <<'EOF'
 # Load after ~/.ernote-env for iOS work:   source ~/.ernote-apple-env
-export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
-export EXPECTED_XCODE_VERSION=26.6      # must match `xcodebuild -version` exactly
-export EXPECTED_XCODE_BUILD=17F113
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export EXPECTED_XCODE_VERSION=27.2      # must match `xcodebuild -version` exactly
+export EXPECTED_XCODE_BUILD=27B52
 export IOS_SIMULATOR_UDID=PASTE-THE-SIMULATOR-ID-HERE
 EOF
 open -e ~/.ernote-apple-env               # opens TextEdit: paste the simulator ID, save
@@ -1025,7 +1028,7 @@ For iOS work, also rebuild the XCFramework (Part 14.4).
 | `ModuleNotFoundError: No module named 'tomllib'` or `module 'hashlib' has no attribute 'file_digest'` | The scripts are running on macOS's Python 3.9. | `which python3` must print `/opt/homebrew/bin/python3` (Part 4.3). |
 | `…: unbound variable` from a `scripts/*.sh` file | The script is running on macOS's bash 3.2. | `which bash` must print `/opt/homebrew/bin/bash`. Reopen Terminal. |
 | `sed: 1: "…": invalid command code` or `extra characters at the end of …` | A Linux-style `sed -i` ran on macOS's sed. | Use the `gnu-sed` `PATH=…` prefix (Part 15.4). |
-| `xcrun: error: invalid active developer path` or `linker 'cc' not found` | The command-line tools don't point at Xcode. | `sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer` |
+| `xcrun: error: invalid active developer path` or `linker 'cc' not found` | The command-line tools don't point at Xcode. | `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer` |
 | `Selected Xcode does not match the expected version/build` | `EXPECTED_XCODE_*` doesn't match the selected Xcode. | Compare `xcodebuild -version` with `~/.ernote-apple-env`. |
 | `Missing Rust target: aarch64-apple-ios` or `Install aarch64-apple-ios and aarch64-apple-ios-sim…` | The iOS targets aren't installed for 1.97.1. | Rerun Part 7.3 from inside the repository. |
 | `Remove Rust flag/wrapper/ios-release profile overrides for bridge builds` | `RUSTFLAGS`, `RUSTC_WRAPPER` (for example sccache) or `CARGO_PROFILE_IOS_RELEASE_*` is set. | `unset RUSTFLAGS RUSTC_WRAPPER` and remove it from your shell profile. |

@@ -48,12 +48,13 @@ jobs:
 
   bridge-apple:
     name: Bridge Apple
-    runs-on: macos-26
+    # Xcode 27 image; its default Xcode.app is 27.1, so name 27.2's path explicitly.
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      EXPECTED_XCODE_VERSION: '26.6'
-      EXPECTED_XCODE_BUILD: '17F113'
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      EXPECTED_XCODE_VERSION: '27.2'
+      EXPECTED_XCODE_BUILD: '27B52'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -65,16 +66,20 @@ jobs:
       - name: Select an available iPhone simulator
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, re, subprocess
           devices = json.loads(subprocess.check_output(
               ['xcrun', 'simctl', 'list', 'devices', 'available', '--json']))['devices']
+          # Skip device-specific runtimes such as iOS-27-2-iPhone19-4 (iPhone Duo),
+          # and prefer the iPhone 17 that local evidence uses.
           phones = [device for runtime, values in sorted(devices.items())
-                    if '.iOS-' in runtime for device in values
+                    if re.search(r'\.iOS-\d+-\d+$', runtime) for device in values
                     if device['isAvailable'] and device['name'].startswith('iPhone')]
           if not phones:
               raise SystemExit('No iPhone simulator is installed')
+          phone = ([p for p in phones if p['name'] == 'iPhone 17'] or phones)[-1]
+          print('Simulator:', phone['name'], phone['udid'])
           with open(os.environ['GITHUB_ENV'], 'a') as output:
-              output.write('IOS_SIMULATOR_UDID=' + phones[-1]['udid'] + '\n')
+              output.write('IOS_SIMULATOR_UDID=' + phone['udid'] + '\n')
           PY
       - name: Production and isolated optimized panic smoke tests
         run: scripts/check-bridge-apple.sh

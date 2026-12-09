@@ -10,7 +10,7 @@ records, [ios-development.md](../../ops/ios-development.md), and the untracked
 > **Toolchain decision (2026-12-06, later the same day): Xcode 27.2 (27B52) is the selected
 > Xcode for this Mac.** Xcode 26.6 doesn't run on macOS 27, so the earlier advice to stay on the
 > 26.6 pin is withdrawn. Sections 2 and 5 keep the first-day observations made under 26.6 as a
-> historical record. G2, G14 and §4 below reflect the decision. CI still pins 26.6 until it moves
+> historical record. G2, G14 and §4 below reflect the decision. CI moved to 27.2 on 2026-12-08
 > (G2).
 
 The Phase 5 plans were written on Linux. They correctly leave every Apple gate open, but several
@@ -31,7 +31,7 @@ All four commits below are pushed to `master`.
 | Gap | Status | Commits | What's left |
 |---|---|---|---|
 | G1 | **Done in CI.** Simulator assertion guarded; new device-only test covers every storage sibling | `cb66a5f` | Run the device test on a phone (via G4) |
-| G2 | **Decided, partly done.** Xcode 27.2 selected; schemes and workspace file normalized once | `59c3057` | Local `xcode-select`/`~/.ernote-apple-env` on 27.2; move CI off 26.6; update the remaining 26.6 references |
+| G2 | **Mostly done (2026-12-08).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image; checked-in 26.6 claims updated | `59c3057`, 2026-12-08 commits | `sudo xcode-select` to 27.2; first CI run on `xcode-27`; clean-tree evidence (T8) |
 | G3 | **Done in CI.** Rust command and notification threads run at user-initiated QoS; `check-bridge-apple.sh` fails on Thread Performance Checker output; new Apple-only Rust test | `48c9aa8` | Nothing |
 | G4 | **Script and procedure done; not yet run.** `scripts/check-device-apple.sh` plus the signing/pairing setup and Step 2 drill in `ios-development.md` | `630eb63` | Set `ER_NOTE_BUNDLE_ID`, pair the phone, run the script and the drill, record the evidence |
 | G15 | **New.** Release Simulator build fails to link (below) | — | Fix before Bridge Apple can go green |
@@ -180,6 +180,16 @@ handled.
      already says.
 - **Status (2026-12-06).** 27.2 selected. Scheme and workspace rewrite committed in `59c3057`.
   Actions 1–3 are open.
+- **Status (2026-12-08).**
+  - Action 1: `~/.ernote-apple-env` now selects 27.2 and the iPhone 17 Simulator on iOS 27.2.
+    The `sudo xcode-select` switch is still Zach's.
+  - Action 2: CI's Bridge Apple job now runs on the `xcode-27` image, with
+    `/Applications/Xcode_27.2.app` (27B52). That image's default `Xcode.app` is 27.1. It skips
+    device-specific Simulator runtimes; iPhone Duo's would otherwise be picked. Its first run
+    waits on the next push.
+  - Action 3: the Step 1 record, `ios-development.md` (§4 values and the stale status line) and
+    `docs/macbook-setup.md` (the PDF's source; Parts 1, 3 and 14) are updated. The PDF is now
+    ignored; re-export it from the markdown when needed.
 - **Done when.** Local scripts and CI both run Xcode 27.2 (or the difference is recorded as
   accepted), no checked-in file still claims 26.6 as the selected Xcode, and a clean-tree
   XCFramework build records `source_dirty: false`.
@@ -498,7 +508,8 @@ handled.
 ## 4. Planned items that can now be measured
 
 The plans already contain these; they only needed a Mac. Record the values in
-[ios-development.md](../../ops/ios-development.md):
+[ios-development.md](../../ops/ios-development.md). *Recorded there on 2026-12-08, with CI on
+27.2 and the Simulator moved to the iPhone 17 on iOS 27.2.*
 
 | `ios-development.md` row | Value to record |
 |---|---|
