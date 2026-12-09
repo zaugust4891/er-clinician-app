@@ -210,10 +210,24 @@ implements.
     - `E-mDm-macbook-setup.pdf` is ignored, because it's an export of
       `docs/macbook-setup.md`.
     - This file is committed with the Section B changes.
-- [ ] **T8 — Clean-tree Apple evidence** (Claude; after T1, T4 and T7). Rebuild the XCFramework
+- [x] **T8 — Clean-tree Apple evidence** (Claude; after T1, T4 and T7). Rebuild the XCFramework
   from a clean tree and re-run `check-bridge-apple.sh` and `check-apple-shell.sh`. Record the
   results in `ios-development.md`.
   *Done when:* the manifest says `source_dirty: false`.
+  - *Done 2026-12-08*, at `493e4da`, with Xcode 27.2 (27B52) through `~/.ernote-apple-env`, on
+    the iPhone 17 Simulator, iOS 27.2. `xcode-select` wasn't needed.
+    - `check-apple-shell.sh`: all 6 Debug/Release shell builds succeeded; ErNoteSmoke ran
+      11 tests, 1 device-only skip.
+    - `check-bridge-apple.sh`:
+      - production Debug: 11 tests, 1 skip;
+      - production Release: 3 `BridgeSmokeTests`;
+      - optimized panic test: 5 tests.
+    - Neither script produced undefined symbols, Thread Performance Checker output or the
+      sentinel.
+    - The final manifest records `source_dirty: false`, commit `493e4da`, Xcode 27.2 / SDK
+      27.2 and `features: []`.
+    - The tree stayed clean, so Xcode rewrote no schemes.
+    - Recorded in `ios-development.md`'s Simulator evidence table.
 
 ## C. Physical iPhone (G4): Step 1 and Step 2 device gates
 

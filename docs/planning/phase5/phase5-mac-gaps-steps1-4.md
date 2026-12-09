@@ -31,7 +31,7 @@ All four commits below are pushed to `master`.
 | Gap | Status | Commits | What's left |
 |---|---|---|---|
 | G1 | **Done in CI.** Simulator assertion guarded; new device-only test covers every storage sibling | `cb66a5f` | Run the device test on a phone (via G4) |
-| G2 | **Mostly done (2026-12-08).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image; checked-in 26.6 claims updated | `59c3057`, 2026-12-08 commits | `sudo xcode-select` to 27.2; first CI run on `xcode-27`; clean-tree evidence (T8) |
+| G2 | **Mostly done (2026-12-08).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image; checked-in 26.6 claims updated; clean-tree Simulator evidence recorded (`source_dirty: false` at `493e4da`) | `59c3057`, `493e4da` | `sudo xcode-select` to 27.2; first CI run on `xcode-27` |
 | G3 | **Done in CI.** Rust command and notification threads run at user-initiated QoS; `check-bridge-apple.sh` fails on Thread Performance Checker output; new Apple-only Rust test | `48c9aa8` | Nothing |
 | G4 | **Script and procedure done; not yet run.** `scripts/check-device-apple.sh` plus the signing/pairing setup and Step 2 drill in `ios-development.md` | `630eb63` | Set `ER_NOTE_BUNDLE_ID`, pair the phone, run the script and the drill, record the evidence |
 | G15 | **New.** Release Simulator build fails to link (below) | — | Fix before Bridge Apple can go green |
@@ -190,6 +190,9 @@ handled.
   - Action 3: the Step 1 record, `ios-development.md` (§4 values and the stale status line) and
     `docs/macbook-setup.md` (the PDF's source; Parts 1, 3 and 14) are updated. The PDF is now
     ignored; re-export it from the markdown when needed.
+  - Clean-tree evidence: both Apple scripts passed at `493e4da` on the iPhone 17, iOS 27.2.
+    The manifest records `source_dirty: false`. Results are in `ios-development.md`.
+  - The done-when still needs the first green Bridge Apple run on `xcode-27`.
 - **Done when.** Local scripts and CI both run Xcode 27.2 (or the difference is recorded as
   accepted), no checked-in file still claims 26.6 as the selected Xcode, and a clean-tree
   XCFramework build records `source_dirty: false`.
@@ -534,8 +537,8 @@ Also update the stale status lines:
 
 | Gate | Simulator | Physical device | Hosted CI |
 |---|---|---|---|
-| Part 0 shells build | Phone app builds and runs in Xcode 27.2; watch/widget shells built earlier (Debug) | Open (G4: script ready, not run) | Debug builds pass (run `47743838487`) |
-| Step 1 bridge + optimized panic test | ErNoteSmoke Debug in Xcode 27.2: 10 pass, 1 device-only skip, no Thread Performance Checker output. Release and the optimized panic test not yet run with 27.2 | Open (G4: script ready, not run) | Debug passes; Release fails to link (G15); panic test not reached |
+| Part 0 shells build | Clean tree, Xcode 27.2, 2026-12-08: all 6 phone/watch/widget Debug/Release builds succeed | Open (G4: script ready, not run) | Passed on 26.6 (run `48172796337`); first `xcode-27` run pending |
+| Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | Open (G4: script ready, not run) | Passed on 26.6 (run `48172796337`, after G15); first `xcode-27` run pending |
 | Step 2 persistent slice | App launched and created its store; drill not recorded | Open (G4: drill documented, not run) | Same as Step 1 |
 | Step 3 sync | Blocked (G6, G7, G9) | Blocked (G8) | Not covered |
 | Step 4 recording | Blocked (G10, G11) | Blocked (G11–G13) | Not covered |

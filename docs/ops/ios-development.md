@@ -137,7 +137,7 @@ ios/ErNoteKit/Artifacts, SwiftPM build directories, and ios/DerivedData.
 The Rust probe is not linked into the phone and proves no application
 dependency compatibility. The Step 1 bridge is linked into the phone;
 run `scripts/check-bridge-apple.sh` to additionally check production Release
-linking and the isolated optimized panic artifact. The expanded Step 2 Apple build and hosted persistence/stateful panic tests now need to be executed with the full device graph and bundled SQLite.
+linking and the isolated optimized panic artifact. The expanded Step 2 Apple build and the hosted persistence/stateful panic tests have run with the full device graph and bundled SQLite; see [Simulator evidence](#simulator-evidence-xcode-272).
 
 The toolchain values are recorded in the table above. The scripts still
 require them as explicit inputs, so a silent Xcode update fails the check
@@ -154,7 +154,7 @@ Results from the M1. A run counts as gate evidence only if the XCFramework's
 | --- | --- | --- | --- |
 | 2026-12-07 | iPhone 17 Pro, iOS 26.5 | `check-bridge-apple.sh`: production Debug 11 tests (1 device-only skip); production Release 3 `BridgeSmokeTests`; optimized panic test 5 tests. No undefined symbols, no Thread Performance Checker output | No: dirty tree |
 | 2026-12-08 | iPhone 17 Pro, iOS 26.5 | `check-apple-shell.sh`: all 6 phone, watch and widget Debug/Release builds; smoke 11 tests (1 skip) | No: dirty tree |
-| — | iPhone 17, iOS 27.2 | Clean-tree run of both scripts: pending (T8) | — |
+| 2026-12-08 | iPhone 17, iOS 27.2 (24B8117) | Clean tree at `493e4da`, Xcode 27.2 (27B52), SDK 27.2. `check-apple-shell.sh` (14 min): all 6 phone, watch and widget Debug/Release builds succeeded; ErNoteSmoke Debug ran 11 tests, 1 device-only skip. `check-bridge-apple.sh` (18 min): production Debug ran 11 tests, 1 device-only skip; production Release ran 3 `BridgeSmokeTests`; the optimized panic test ran 5, including the typed-panic and stateful-panic reopen tests. No undefined symbols, Thread Performance Checker output or private sentinel. The tree was still clean afterwards | **Yes:** the manifest records `source_dirty: false`, `commit` `493e4da`, `features: []` |
 
 ## Physical iPhone: signing, smoke and the Step 2 drill
 
@@ -244,12 +244,12 @@ whichever installation happens to be active. Preserve the Rust pin.
 Install `aarch64-apple-ios` and `aarch64-apple-ios-sim` on the Mac.
 No Rust watchOS target is required.
 
-Remaining Part 0 gates include running the Apple probe and simulator
-checks, recording the verified toolchain, confirming accounts/identifiers
-and hardware, and signed device installation. Step 1 has added the pinned UniFFI
-runtime and generator, sanitized errors, panic tests, generated bindings,
-XCFramework packaging, dependency checks, and Apple CI source configuration.
-Actual Apple execution and signed-phone evidence remain outstanding.
+The Apple probe and Simulator checks have run from a clean tree, and the
+toolchain is recorded (2026-12-08). Step 1 has added the pinned UniFFI runtime
+and generator, sanitized errors, panic tests, generated bindings, XCFramework
+packaging, dependency checks, and Apple CI source configuration. Remaining
+Part 0 gates: confirming accounts/identifiers and hardware, and signed device
+installation with its evidence (G4).
 
 References:
 - [Apple backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)
