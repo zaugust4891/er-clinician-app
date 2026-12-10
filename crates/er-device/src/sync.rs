@@ -1,6 +1,9 @@
 //! Network work runs outside the command owner. Every request is reserved on disk.
 use crate::{DeviceError as Error, DeviceHandle, Result};
-use er_api::{client::ServerApi, *};
+use er_api::{
+    client::{NetworkBlocked, ServerApi},
+    *,
+};
 use er_store::{StoreError, sync::SyncBinding};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -343,7 +346,7 @@ impl DeviceHandle {
                 return self.sync_status();
             }
         };
-        let mut api = ServerApi::new(&binding.origin, token);
+        let mut api = device_api(&binding.origin, token)?;
         let mut refreshed = false;
         // Verify the server-resolved organization and clinician before any clinical write.
         loop {
@@ -431,8 +434,22 @@ impl DeviceHandle {
             StoreError::Remote {
                 status: 400..=499, ..
             } => ("rejected", 0),
+            // The Wi-Fi answered instead of the server: a portal or an inspecting
+            // proxy the phone doesn't trust. Same backoff as offline, but its own
+            // status, so the screen can name the network as the problem.
+            e if NetworkBlocked::of(e).is_some() => ("network_blocked", 2_000),
             _ => ("offline", 2_000),
         };
         self.execute(true, move |c| c.sync_failure(status, delay))
     }
+}
+
+/// HTTPS is checked with the operating system's trust store, never a bundled
+/// list (docs/ops/hospital-network-paths.md). Plain HTTP only reaches here in
+/// tests or the `development-http` build, which `SyncConfig::binding` enforces.
+fn device_api(origin: &str, token: String) -> Result<ServerApi> {
+    if origin.starts_with("http://") {
+        return Ok(ServerApi::new(origin, token));
+    }
+    ServerApi::with_platform_trust(origin, token).map_err(|_| Error::Internal)
 }

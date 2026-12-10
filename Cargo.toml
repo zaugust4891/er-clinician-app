@@ -26,7 +26,10 @@ tokio = { version = "1", features = ["full"] }
 # the SQLite compiled into the iPhone app. `fallible_uint` keeps 0.32's u64/usize
 # conversions, which already returned an error above i64::MAX.
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# No bundled roots here: the phone checks certificates with iOS trust (er-api's
+# `platform-trust`), so Mozilla's list must not reach the device graph. Server, AI,
+# STT and CLI crates add `rustls-tls` (bundled webpki roots) themselves.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-manual-roots"] }
 dashmap = "6"
 regex = "1"
 dotenvy = "0.15"

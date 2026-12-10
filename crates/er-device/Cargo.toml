@@ -10,7 +10,9 @@ development-http = []
 
 [dependencies]
 er-domain.workspace = true
-er-api = { workspace = true, features = ["client"] }
+# iOS trust, not bundled roots: a hospital root that iOS trusts must work
+# (docs/ops/hospital-network-paths.md). The Apple deps check enforces this.
+er-api = { workspace = true, features = ["platform-trust"] }
 serde.workspace = true
 reqwest.workspace = true
 er-store.workspace = true

@@ -82,7 +82,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
       - name: Build DTO-based smoke client before credentials
-        run: cargo build --locked -p er-api --features client --example remote_smoke
+        run: cargo build --locked -p er-api --features bundled-roots --example remote_smoke
       - name: Assume synthetic smoke identity
         env:
           DEPLOY_ROLE_ARN: ${{ vars.AWS_SMOKE_ROLE_ARN }}
@@ -159,7 +159,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - run: cargo build --locked -p er-api --features client --example remote_smoke
+      - run: cargo build --locked -p er-api --features bundled-roots --example remote_smoke
       - name: Assume synthetic smoke identity
         env:
           DEPLOY_ROLE_ARN: ${{ vars.AWS_SMOKE_ROLE_ARN }}

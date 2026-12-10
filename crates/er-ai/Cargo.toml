@@ -10,7 +10,8 @@ bedrock = ["dep:aws-sdk-bedrockruntime"]
 
 [dependencies]
 er-domain.workspace = true
-reqwest.workspace = true
+# Anthropic's public endpoint: bundled webpki roots (the workspace default has none).
+reqwest = { workspace = true, features = ["rustls-tls"] }
 serde.workspace = true
 serde_json.workspace = true
 regex.workspace = true

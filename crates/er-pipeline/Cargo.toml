@@ -15,7 +15,7 @@ thiserror.workspace = true
 # stands behind it. tokio joins them there for one reason — `tokio::time::sleep`
 # between retry attempts (a blocking sleep inside an async worker would park a
 # runtime thread). It stays optional, so the device build is unaffected.
-reqwest = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true, features = ["rustls-tls"] }
 serde_json = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 

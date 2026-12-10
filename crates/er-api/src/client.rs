@@ -25,8 +25,126 @@ const DEFAULT_PAGE_SIZE: usize = 500;
 /// Decode a successful response body. One place so every endpoint reports a
 /// malformed/short body the same way: a transport-class failure, because no
 /// server *rejection* is involved — the server said 200 and then lied.
+///
+/// A body that isn't JSON at all, where the API always answers JSON, came from
+/// something on the network (a captive portal's sign-in page), not the server.
 async fn decode<T: serde::de::DeserializeOwned>(resp: reqwest::Response) -> StoreResult<T> {
-    resp.json::<T>().await.map_err(StoreError::backend)
+    let json = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.to_ascii_lowercase().contains("json"));
+    let body = resp.bytes().await.map_err(transport_error)?;
+    serde_json::from_slice(&body).map_err(|e| {
+        if json {
+            StoreError::backend(e)
+        } else {
+            StoreError::backend(NetworkBlocked::UnexpectedBody)
+        }
+    })
+}
+
+/// The network, not the server, answered. Sync reports this as its own status
+/// rather than "offline", so a clinician on hospital Wi-Fi learns the Wi-Fi is
+/// the problem (docs/ops/hospital-network-paths.md):
+///
+/// * `UntrustedCertificate`: the device doesn't trust the certificate it was
+///   shown. That is a TLS-inspection proxy whose root the phone doesn't trust, or
+///   a captive portal answering for the API host.
+/// * `Redirect`: a 3xx. The API never redirects and the client never follows
+///   one, so this is a portal or proxy steering the request elsewhere.
+/// * `UnexpectedBody`: a success status carrying something other than JSON.
+/// * `SignInRequired`: HTTP 511, the status RFC 6585 defines for captive portals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkBlocked {
+    UntrustedCertificate,
+    Redirect,
+    UnexpectedBody,
+    SignInRequired,
+}
+
+impl NetworkBlocked {
+    /// The classification a `StoreError` carries, if any.
+    pub fn of(error: &StoreError) -> Option<Self> {
+        match error {
+            StoreError::Backend(inner) => inner.downcast_ref::<Self>().copied(),
+            _ => None,
+        }
+    }
+
+    /// For a non-success status: the statuses only an intermediary sends us.
+    fn from_status(status: reqwest::StatusCode) -> Option<Self> {
+        if status.is_redirection() {
+            Some(Self::Redirect)
+        } else if status == reqwest::StatusCode::NETWORK_AUTHENTICATION_REQUIRED {
+            Some(Self::SignInRequired)
+        } else {
+            None
+        }
+    }
+}
+
+impl std::fmt::Display for NetworkBlocked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::UntrustedCertificate => "network blocked: untrusted certificate",
+            Self::Redirect => "network blocked: redirected",
+            Self::UnexpectedBody => "network blocked: unexpected response body",
+            Self::SignInRequired => "network blocked: sign-in required",
+        })
+    }
+}
+
+impl std::error::Error for NetworkBlocked {}
+
+/// The operating system's trust store could not be set up for this client.
+#[cfg(feature = "platform-trust")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlatformTrustError;
+
+#[cfg(feature = "platform-trust")]
+impl std::fmt::Display for PlatformTrustError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("platform certificate verification is unavailable")
+    }
+}
+
+#[cfg(feature = "platform-trust")]
+impl std::error::Error for PlatformTrustError {}
+
+/// A transport failure, with a rejected certificate kept distinguishable.
+fn transport_error(e: reqwest::Error) -> StoreError {
+    if rejected_certificate(&e) {
+        StoreError::backend(NetworkBlocked::UntrustedCertificate)
+    } else {
+        StoreError::backend(e)
+    }
+}
+
+/// Did certificate verification fail anywhere in this error's chain?
+///
+/// `io::Error::source` skips the error it wraps, and hyper-rustls reports a failed
+/// handshake as an `io::Error` wrapping the `rustls::Error`, so look inside each
+/// `io::Error` as well as following `source`.
+fn rejected_certificate(e: &(dyn std::error::Error + 'static)) -> bool {
+    let mut next = Some(e);
+    while let Some(err) = next {
+        if matches!(
+            err.downcast_ref::<rustls::Error>(),
+            Some(rustls::Error::InvalidCertificate(_))
+        ) {
+            return true;
+        }
+        if let Some(inner) = err
+            .downcast_ref::<std::io::Error>()
+            .and_then(std::io::Error::get_ref)
+            && rejected_certificate(inner)
+        {
+            return true;
+        }
+        next = err.source();
+    }
+    false
 }
 
 pub struct ServerApi {
@@ -41,19 +159,51 @@ pub struct ServerApi {
 }
 
 impl ServerApi {
+    /// Certificates are checked against whatever roots reqwest was built with:
+    /// Mozilla's bundled list under the `bundled-roots` feature (CLI, tests).
     pub fn new(base: impl Into<String>, token: impl Into<String>) -> Self {
-        let base = base.into().trim_end_matches('/').to_owned();
-        Self {
+        Self::build(base, token, reqwest::Client::builder()).expect("static HTTP configuration")
+    }
+
+    /// The phone's client: certificates are checked by the operating system's
+    /// trust store (Security.framework on iOS), so a root installed by MDM or
+    /// trusted in Settings is honoured, the way Safari honours it. No pinning:
+    /// pinning would break every TLS-inspecting hospital network.
+    #[cfg(feature = "platform-trust")]
+    pub fn with_platform_trust(
+        base: impl Into<String>,
+        token: impl Into<String>,
+    ) -> Result<Self, PlatformTrustError> {
+        use rustls_platform_verifier::BuilderVerifierExt;
+        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let tls = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .and_then(|b| b.with_platform_verifier())
+            .map_err(|_| PlatformTrustError)?
+            .with_no_client_auth();
+        Self::build(
             base,
+            token,
+            reqwest::Client::builder().use_preconfigured_tls(tls),
+        )
+        .map_err(|_| PlatformTrustError)
+    }
+
+    fn build(
+        base: impl Into<String>,
+        token: impl Into<String>,
+        builder: reqwest::ClientBuilder,
+    ) -> reqwest::Result<Self> {
+        Ok(Self {
+            base: base.into().trim_end_matches('/').to_owned(),
             token: token.into(),
-            http: reqwest::Client::builder()
+            http: builder
                 .timeout(std::time::Duration::from_secs(15))
                 .connect_timeout(std::time::Duration::from_secs(5))
                 .redirect(reqwest::redirect::Policy::none())
-                .build()
-                .expect("static HTTP configuration"),
+                .build()?,
             retry_after: std::sync::atomic::AtomicU64::new(60),
-        }
+        })
     }
 
     pub async fn capture_audit(&self, patient: Uuid) -> StoreResult<crate::CaptureAuditView> {
@@ -140,10 +290,13 @@ impl ServerApi {
             .bearer_auth(&self.token)
             .send()
             .await
-            .map_err(StoreError::backend)?; // transport failure
+            .map_err(transport_error)?; // transport failure
         let status = resp.status();
         if status.is_success() {
             return Ok(resp);
+        }
+        if let Some(blocked) = NetworkBlocked::from_status(status) {
+            return Err(StoreError::backend(blocked));
         }
         if status.as_u16() == 429 {
             let seconds = resp
@@ -345,13 +498,20 @@ impl ServerApi {
             .await
             // A reqwest transport error can include the complete presigned URL.
             // Replace it at this boundary so the credential never reaches a CLI
-            // error, log line, or crash report.
-            .map_err(|_| {
-                StoreError::backend(std::io::Error::other("presigned upload transport failure"))
+            // error, log line, or crash report. Keep only the certificate verdict.
+            .map_err(|e| {
+                if rejected_certificate(&e) {
+                    StoreError::backend(NetworkBlocked::UntrustedCertificate)
+                } else {
+                    StoreError::backend(std::io::Error::other("presigned upload transport failure"))
+                }
             })?;
 
         if response.status().is_success() {
             return Ok(());
+        }
+        if let Some(blocked) = NetworkBlocked::from_status(response.status()) {
+            return Err(StoreError::backend(blocked));
         }
 
         Err(StoreError::Remote {

@@ -22,7 +22,7 @@ rsa = { version = "0.10", features = ["pkcs1v15"] }
 # The OS RNG for RSA key generation and certificate serials (rand_core 0.10 has no
 # OsRng). Already in the graph through rsa's own getrandom feature.
 getrandom = { version = "0.4", features = ["sys_rng"] }
-reqwest.workspace = true
+reqwest = { workspace = true, features = ["rustls-tls"] }
 # S8 backend-hop TLS. The provider is chosen explicitly in `tls.rs`; no default
 # features, so no new crates enter the lockfile.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -84,7 +84,7 @@ path = "src/bin/onboard.rs"
 er-device = { workspace = true, features = ["development-http", "test-support"] }
 rusqlite.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-er-api = { workspace = true, features = ["client"] }
+er-api = { workspace = true, features = ["bundled-roots", "platform-trust"] }
 
 # Operator-only synthetic restore verifier, run locally from the reviewed source.
 [[bin]]

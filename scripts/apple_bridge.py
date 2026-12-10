@@ -117,11 +117,18 @@ def assert_production(generated, libraries):
 
 
 def dependencies():
-    forbidden = {"er-server", "er-ai", "axum", "sqlx", "uniffi_bindgen", "clap", "openssl", "openssl-sys", "native-tls", "hyper-tls"}
+    # Certificates are checked by iOS trust (G7 option B), so a hospital root that
+    # MDM installs or the user trusts works. A bundled root list would silently
+    # replace that (docs/ops/hospital-network-paths.md).
+    forbidden = {"er-server", "er-ai", "axum", "sqlx", "uniffi_bindgen", "clap", "openssl", "openssl-sys", "native-tls", "hyper-tls",
+                 "webpki-roots", "webpki-root-certs", "rustls-native-certs"}
     for target in TARGETS:
         graph = cargo("tree", "--locked", "-p", "er-ffi", "--no-default-features",
                       "--target", target, "-e", "normal", "--prefix", "none",
                       "--format", "{p} features=[{f}]", capture=True)
+        names = {line.split()[0] for line in graph.splitlines()}
+        if "rustls-platform-verifier" not in names:
+            raise SystemExit(f"Device graph lacks the platform certificate verifier: {target}")
         for line in graph.splitlines():
             name = line.split()[0]
             if name in forbidden or name.startswith(("aws-", "sqlx-")):

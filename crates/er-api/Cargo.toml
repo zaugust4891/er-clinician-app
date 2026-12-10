@@ -18,6 +18,10 @@ er-store = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 chrono.workspace = true
 reqwest = { workspace = true, optional = true }
+# Named only to recognise a rejected certificate in a transport error, and to
+# build the platform-trust configuration. Same 0.23 line reqwest already uses.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"], optional = true }
+rustls-platform-verifier = { version = "0.7", optional = true }
 serde.workspace = true
 serde_json  = { workspace = true, optional = true }
 uuid.workspace = true
@@ -25,7 +29,14 @@ uuid.workspace = true
 
 [features]
 schema = ["dep:schemars", "dep:serde_json", "er-domain/schema"]
-client = ["dep:er-store", "dep:reqwest", "dep:async-trait", "dep:serde_json"]
+# The HTTP transport with no certificate roots of its own. Pick one of the two
+# below; with neither, every HTTPS request fails certificate checks.
+client = ["dep:er-store", "dep:reqwest", "dep:async-trait", "dep:serde_json", "dep:rustls"]
+# CLI and server tests: Mozilla's bundled roots through `ServerApi::new`.
+bundled-roots = ["client", "reqwest/rustls-tls"]
+# The phone: `ServerApi::with_platform_trust` checks certificates with the OS
+# trust store, so roots installed by MDM or trusted in Settings are honoured.
+platform-trust = ["client", "dep:rustls-platform-verifier", "rustls/ring"]
 
 # Tests pin the JSON field names of the wire contract, so they need a JSON codec
 # regardless of which features a consumer turns on. A dev-dependency keeps
@@ -36,7 +47,7 @@ tokio.workspace = true
 
 [[example]]
 name = "remote_smoke"
-required-features = ["client"]
+required-features = ["bundled-roots"]
 
 [[example]]
 name = "openapi"
