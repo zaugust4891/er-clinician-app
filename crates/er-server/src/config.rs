@@ -52,6 +52,11 @@ pub struct RuntimeConfig {
     pub aws_region: String,
     pub database: crate::db::DatabaseConfig,
     pub s3_endpoint_url: Option<String>,
+    /// Dev only: the HTTPS origin written into presigned upload URLs, when the
+    /// device reaches RustFS through the local TLS proxy rather than at
+    /// `S3_ENDPOINT_URL` (docs/ops/ios-development.md, "HTTPS local stack").
+    /// The server's own S3 calls still use `S3_ENDPOINT_URL`.
+    pub s3_presign_endpoint_url: Option<String>,
     pub sqs_endpoint_url: Option<String>,
     pub max_audio_bytes: usize,
 }
@@ -265,12 +270,24 @@ impl Env<'_> {
             s3_endpoint_url.is_some() == sqs_endpoint_url.is_some(),
             "S3_ENDPOINT_URL and SQS_ENDPOINT_URL must both be set or both be absent"
         );
+        let s3_presign_endpoint_url = self.optional("S3_PRESIGN_ENDPOINT_URL");
+        if let Some(url) = &s3_presign_endpoint_url {
+            anyhow::ensure!(
+                s3_endpoint_url.is_some(),
+                "S3_PRESIGN_ENDPOINT_URL needs S3_ENDPOINT_URL"
+            );
+            anyhow::ensure!(
+                url.starts_with("https://") && !url.contains(['?', '#', '@']),
+                "S3_PRESIGN_ENDPOINT_URL must be a plain https origin"
+            );
+        }
         if app_env != AppEnv::Dev {
             for key in self.0.keys() {
                 let forbidden = key.starts_with("AWS_ENDPOINT_URL")
                     || key.starts_with("PG")
                     || [
                         "S3_ENDPOINT_URL",
+                        "S3_PRESIGN_ENDPOINT_URL",
                         "SQS_ENDPOINT_URL",
                         "DEV_JWKS_PATH",
                         "JWKS_URL",
@@ -332,6 +349,7 @@ impl Env<'_> {
             aws_region,
             database,
             s3_endpoint_url,
+            s3_presign_endpoint_url,
             sqs_endpoint_url,
             max_audio_bytes: self.number(
                 "MAX_AUDIO_BYTES",

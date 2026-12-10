@@ -1,0 +1,22 @@
+# Local development only: HTTPS in front of the API and RustFS, because the iOS
+# app accepts only HTTPS and checks certificates with iOS trust (Phase 5 G7
+# option B). Certificates come from scripts/dev-tls.sh; start with
+# `docker compose --profile tls up -d`. See docs/ops/ios-development.md.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# The API, running on the Mac (`cargo run -p er-server`, BIND_ADDR=127.0.0.1:8080).
+https://:8443 {
+	tls /certs/server.pem /certs/server-key.pem
+	reverse_proxy host.docker.internal:8080
+}
+
+# RustFS. The Host header passes through unchanged, so a presigned URL signed for
+# this proxy's host (S3_PRESIGN_ENDPOINT_URL) verifies at RustFS.
+https://:9443 {
+	tls /certs/server.pem /certs/server-key.pem
+	reverse_proxy s3:9000
+}

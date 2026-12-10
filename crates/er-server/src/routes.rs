@@ -324,7 +324,7 @@ async fn audio_upload_intent(
     let presigning = PresigningConfig::expires_in(AUDIO_UPLOAD_EXPIRY)
         .map_err(|error| ApiError::Internal(anyhow::Error::new(error)))?;
     let presigned = state
-        .s3
+        .s3_presign
         .put_object()
         .bucket(state.audio.bucket.as_str())
         .key(row.s3_key.as_str())

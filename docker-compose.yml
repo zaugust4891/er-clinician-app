@@ -10,3 +10,16 @@ services:
   elasticmq:                            # SQS-compatible
     image: softwaremill/elasticmq-native
     ports: ["9324:9324"]
+  tls-proxy:                            # opt-in HTTPS for the iOS app: scripts/dev-tls.sh, then --profile tls
+    profiles: ["tls"]
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on: [s3]
+    # Loopback by default (Simulator). DEV_TLS_BIND=0.0.0.0 exposes it to the
+    # phone (T15): use a private hotspot, since the dev JWT key is public.
+    ports:
+      - "${DEV_TLS_BIND:-127.0.0.1}:8443:8443"
+      - "${DEV_TLS_BIND:-127.0.0.1}:9443:9443"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./dev/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./dev/tls:/certs:ro

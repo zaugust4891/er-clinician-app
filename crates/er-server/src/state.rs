@@ -57,6 +57,8 @@ pub struct AppState {
     pub keys: Arc<auth::keys::KeySet>,
     pub resolver: Arc<auth::resolver::ClinicianResolver>,
     pub s3: aws_sdk_s3::Client,
+    /// Signs device upload URLs; see `AwsClients::s3_presign`.
+    pub s3_presign: aws_sdk_s3::Client,
     pub sqs: aws_sdk_sqs::Client,
     pub audio: Arc<AudioConfig>,
 }
@@ -108,6 +110,7 @@ impl AppState {
             keys,
             resolver,
             s3: clients.s3,
+            s3_presign: clients.s3_presign,
             sqs: clients.sqs,
             audio,
         })
@@ -221,6 +224,7 @@ impl AppState {
             pool,
             keys,
             resolver,
+            s3_presign: s3.clone(),
             s3,
             sqs,
             audio: Arc::new(audio),

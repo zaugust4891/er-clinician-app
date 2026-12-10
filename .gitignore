@@ -29,6 +29,8 @@ infrastructure-cost-model.md
 /PRODUCT.md
 # PDF export of docs/macbook-setup.md; the markdown is the source
 /E-mDm-macbook-setup.pdf
+# Development TLS root and server key from scripts/dev-tls.sh; never commit
+/dev/tls/
 
 
 # LibreOffice lock files

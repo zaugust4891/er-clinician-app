@@ -49,8 +49,15 @@ pub async fn shared_config(config: &RuntimeConfig) -> SdkConfig {
 
 pub async fn configured_clients(config: &RuntimeConfig) -> AwsClients {
     let shared = shared_config(config).await;
+    let s3 = s3_client(&shared, config.s3_endpoint_url.as_deref());
     AwsClients {
-        s3: s3_client(&shared, config.s3_endpoint_url.as_deref()),
+        // Presigning is offline: the URL is signed for the proxy's host, which
+        // forwards that Host header unchanged, so RustFS verifies the same host.
+        s3_presign: config
+            .s3_presign_endpoint_url
+            .as_deref()
+            .map_or_else(|| s3.clone(), |url| s3_client(&shared, Some(url))),
+        s3,
         sqs: sqs_client(&shared, config.sqs_endpoint_url.as_deref()),
     }
 }
@@ -61,6 +68,9 @@ const AUDIO_JOB_MAX_RECEIVE_COUNT: &str = "3";
 #[derive(Clone)]
 pub struct AwsClients {
     pub s3: S3Client,
+    /// Signs upload URLs for the device. The same client as `s3` unless dev sets
+    /// `S3_PRESIGN_ENDPOINT_URL`.
+    pub s3_presign: S3Client,
     pub sqs: SqsClient,
 }
 
@@ -79,8 +89,10 @@ pub async fn clients(s3_endpoint: Option<&str>, sqs_endpoint: Option<&str>) -> A
         .timeout_config(operation_timeouts(Duration::from_secs(35)))
         .load()
         .await;
+    let s3 = s3_client(&shared, s3_endpoint);
     AwsClients {
-        s3: s3_client(&shared, s3_endpoint),
+        s3_presign: s3.clone(),
+        s3,
         sqs: sqs_client(&shared, sqs_endpoint),
     }
 }
@@ -134,8 +146,10 @@ pub fn lazy_test_clients(s3_endpoint: &str, sqs_endpoint: &str) -> AwsClients {
         .endpoint_url(sqs_endpoint)
         .build();
 
+    let s3 = S3Client::from_conf(s3);
     AwsClients {
-        s3: S3Client::from_conf(s3),
+        s3_presign: s3.clone(),
+        s3,
         sqs: SqsClient::from_conf(sqs),
     }
 }

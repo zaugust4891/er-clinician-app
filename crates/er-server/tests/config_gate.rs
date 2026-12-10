@@ -130,6 +130,7 @@ fn unsafe_cloud_configuration_is_rejected_without_echoing_values() {
         ("TRANSPORT", "direct"),
         ("ANTHROPIC_KEY", "synthetic-secret"),
         ("S3_ENDPOINT_URL", "https://synthetic-secret"),
+        ("S3_PRESIGN_ENDPOINT_URL", "https://synthetic-secret"),
         ("SQS_ENDPOINT_URL", "https://synthetic-secret"),
         ("AWS_ENDPOINT_URL", "https://synthetic-secret"),
         ("AWS_ENDPOINT_URL_S3", "https://synthetic-secret"),
@@ -410,6 +411,34 @@ fn endpoint_pair_and_approved_model_family_are_enforced() {
             .unwrap()
             .uses_aws_endpoint_overrides()
     );
+    // The device-facing upload host (local TLS proxy) must be a plain HTTPS origin,
+    // and only alongside the local S3 endpoint it stands in front of.
+    for bad in [
+        "http://mac.local:9443",
+        "https://u@mac.local:9443",
+        "https://x?y",
+    ] {
+        vars.insert("S3_PRESIGN_ENDPOINT_URL".into(), bad.into());
+        assert!(Config::from_values(&vars).is_err(), "accepted {bad}");
+    }
+    vars.insert(
+        "S3_PRESIGN_ENDPOINT_URL".into(),
+        "https://mac.local:9443".into(),
+    );
+    assert_eq!(
+        Config::from_values(&vars)
+            .unwrap()
+            .runtime
+            .s3_presign_endpoint_url
+            .as_deref(),
+        Some("https://mac.local:9443")
+    );
+    let mut alone = values();
+    alone.insert(
+        "S3_PRESIGN_ENDPOINT_URL".into(),
+        "https://mac.local:9443".into(),
+    );
+    assert!(Config::from_values(&alone).is_err());
     let mut vars = cloud();
     vars.insert("DEEPGRAM_API_KEY".into(), "synthetic".into());
     for key in ["BEDROCK_SUMMARY_MODEL_ID", "BEDROCK_MDM_MODEL_ID"] {
