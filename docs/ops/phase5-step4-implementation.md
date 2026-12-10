@@ -1,6 +1,8 @@
 # Phase 5 Step 4 (Rust half): recordings the phone can trust
 
-Implementation record, 2026-11-18. This follows the [Step 3 sync record](phase5-step3-implementation.md). It covers the Step 4 work that runs on Linux: everything Rust does with audio after a recorder produces it. The iPhone recorder itself (microphone permission, the audio session, the encoder, calls and route changes) is Swift work for the Mac and is not done yet.
+Implementation record, 2026-11-18. This follows the [Step 3 sync record](phase5-step3-implementation.md). It covers the Step 4 work that runs on Linux: everything Rust does with audio after a recorder produces it.
+
+The iPhone recorder (microphone permission, the audio session, the encoder, calls and route changes) landed on 2026-12-10. It is described under [The Apple half](#the-apple-half-2026-12-10), with the gate split into Simulator and device checks.
 
 ## What this step adds
 
@@ -144,14 +146,129 @@ The first full run failed on the phone's second sync, after the worker had writt
 - **The impact:** Every phone sync would have broken once the worker summarized anything. Step 3's tests never ran the worker.
 - **The fix:** The phone now compares at microsecond precision and no coarser ([sync_core.rs](../../crates/er-device/src/sync_core.rs)). A unit test pins the boundary.
 
-## What the Mac work must add
+## The Apple half (2026-12-10)
 
-The bridge was deliberately left unchanged: no new exports, no regenerated Swift. When the Swift side is built, the bridge needs to gain:
+The Rust half left the bridge unchanged. The Mac work added the bridge exports, the iPhone recorder, the record controls and hosted Simulator tests (T16–T18 in the [next-tasks plan](../planning/phase5/phase5-next-tasks.md)).
 
-- **The recorder adapter:** the `CaptureAdapter` trait as a callback interface (`available`, `start(patient, segment, solo, directory)`, `stop`), implemented in Swift with AVFoundation and following the five rules above.
-- **Recording commands:** `start_capture`, `pause`, `collect_audio` (the nudge), `audio_status`, and `recover_interrupted`, which Step 2 kept out of the production bridge.
-- **An encoder choice:** AAC in an `.m4a` file is the likely default. Check that a killed recorder never leaves a renamed file without its index; the core will refuse one, but the audio is lost. Opus is unverified.
-- **The device-only checks:** an hour-long recording on a real phone, calls, route changes, locking, backgrounding, the app being killed, and a battery baseline.
+### The format (T16: implemented 2026-12-10; Zach chose the chunk length, and the codec awaits his confirmation)
+
+| Choice | Decision | Why |
+|---|---|---|
+| Who encodes | Swift | The hand-off is a finished file; iOS ships the encoder |
+| Format | AAC-LC, 16 kHz, mono, `.m4a` (`audio/mp4`) | Built into iOS, accepted by the API, no extra library. Opus in Ogg would need a statically linked encoder and muxer |
+| Chunk length | 30 seconds | A kill loses at most the chunk being written. An hour is 120 chunks |
+| Voice-activity detection | None in Phase 5 | Every second is kept, so no speech edge can be clipped. Silence costs upload and transcription time instead |
+| Decoding check | A phone-encoded chunk through Deepgram (T19) | The local worker's echo transcriber and mock Deepgram can't prove a provider decodes iOS AAC |
+
+[phase5.md D8](../planning/phase5/phase5.md#d8--real-audio-with-truthful-segment-boundaries) records the same decision.
+
+### The bridge (interface version 4)
+
+- **`CaptureAdapter`** is a UniFFI callback interface: `available()`, `start(patient_id, segment_id, solo, directory)` and `stop()`. Swift implements it.
+  - `ErDevice.withRecorder(config:recorder:)` opens the core with it.
+  - Without a recorder, recording stays unavailable, as before.
+- **The recording commands:**
+  - `start_capture`;
+  - `pause(patient, at, reason)`, with a typed `PauseReason`: clinician, audio interrupted, audio route changed, media services reset, or recorder failed;
+  - `collect_audio` (the nudge);
+  - `audio_status` (counts only; the folder path never crosses the bridge);
+  - `recover_interrupted`.
+- **Unexpected callback errors.** An error Swift throws that isn't one of the declared kinds becomes `Internal`. Without that, UniFFI would panic on the core's thread and fault the device.
+- **Production checks** still refuse the test recorder's `synthetic_wav` support in the shipped library.
+- **Rust-side tests** ([capture_tests.rs](../../crates/er-ffi/src/capture_tests.rs)) drive a segment through the bridge and check two things: every stop path reaches the recorder with its own reason, and recorder refusals keep their type and record nothing.
+
+### The recorder
+
+```mermaid
+flowchart LR
+    MIC["MicrophoneInput<br/>(AVAudioEngine)"] --> REC
+    SYN["SyntheticAudioInput<br/>(tone or on-device speech)"] --> REC
+    REC["ChunkRecorder<br/>own serial queue"] -->|"AVAudioConverter<br/>to 16 kHz mono"| ENC["AAC-LC encoder<br/>(software)"]
+    ENC -->|"name.partial"| FILE["close, fsync,<br/>rename (no overwrite)"]
+    FILE --> DIR["Audio folder"]
+    REC -.->|"chunk ready (nudge)"| CORE["Rust core"]
+    REC -.->|"system stop"| SVC["Device service:<br/>pause with the reason"]
+```
+
+[ChunkRecorder.swift](../../ios/ErNoteKit/Sources/ErNoteKit/ChunkRecorder.swift) follows the five rules above.
+
+**Threading.** Rust calls `available`, `start` and `stop` on its own command thread, while the Swift code that sent the command waits on the device service's queue. So the recorder:
+
+- does everything on its own serial queue, at the same user-initiated QoS as Rust's thread (G3);
+- bounds every wait: 10 seconds for a start, 15 for a stop. A start that finishes after Rust has given up is undone, so the microphone is never left on;
+- refuses to be called on the main thread;
+- answers `available()` from a cached value;
+- never calls into the core while Rust waits. "Chunk ready" and "system stop" only schedule work.
+
+**Times.**
+
+- A chunk starts when its first buffer arrived, minus that buffer's length, and never before the previous chunk ended.
+- It ends when its last buffer arrived.
+- These are wall-clock capture times (rule 3), as close as the input's buffer size allows. The microphone tap asks for 4096-frame buffers, about 85 ms at 48 kHz.
+
+**The encoder.**
+
+- Apple's software AAC encoder keeps working in the background, even while another app holds the hardware codec.
+- The file type is set explicitly, so the `.partial` name doesn't confuse it.
+- An `.m4a` index is written only when the file closes. A kill therefore leaves an unplayable `.partial`, never a renamed file without its index.
+
+**Stops the recorder didn't ask for.** Each of these ends the segment the same way:
+
+- a call or another interruption beginning;
+- a change of input device (not our own category change, and not an output-only change such as AirPods connecting for playback);
+- an engine reconfiguration;
+- a media-services reset;
+- a write failure.
+
+After any of them, the recorder renames the last chunk and reports the stop. The device service then pauses the patient at the end of the last audio, with the matching reason, but only if that segment is still the current one. The microphone is never restarted by itself (R3): the clinician resumes, and that starts a new segment.
+
+**Permission and the audio session.**
+
+- The app asks for microphone permission (`AVAudioApplication`) before it asks Rust to start, never from Rust's thread.
+- The microphone input owns the session: the `.record` category, activated on start and released on stop.
+- The app's Info.plist already declares the microphone purpose and the background audio mode.
+
+**The app.**
+
+- The Record page has Record/Resume, Pause and Recover. Its status line names the pause reason, such as "Stopped by a call or another app using the microphone".
+- The header shows how many chunks are waiting to upload, waiting for a transcript, or need attention.
+- Debug builds add a **Recording source** picker to the Development connection screen: the microphone, or synthetic speech. Synthetic speech is a fixed chest-pain dictation, rendered on the phone by `AVSpeechSynthesizer` and played through the real recorder at real-time pace.
+- [ios-development.md](ios-development.md#step-4-recording) has the drill, including Deepgram.
+
+## The Step 4 gate: Simulator and device
+
+T18/G12 split the gate. The Simulator records from the Mac's microphone and can't reproduce calls, Bluetooth routes, locking or battery, so those checks need the phone.
+
+| Check | Where | Status (2026-12-10) |
+|---|---|---|
+| Chunks are 16 kHz mono AAC, ordered from 0, contiguous, playable, with the expected signal level | Simulator, hosted | **Passed** (`RecorderTests`) |
+| No chunk crosses a pause, a resume, a patient switch or a consent revocation; each stop has its own reason | Simulator, hosted | **Passed** |
+| Missing or declined consent can't start ambient capture and never reaches the input; solo works | Simulator, hosted (plus the Rust tests) | **Passed** |
+| A system stop (simulated interruption) pauses with its reason; the input isn't restarted | Simulator, hosted | **Passed** |
+| A slow recorder start is refused after its bound and released; the next start works | Simulator, hosted | **Passed** |
+| The recorder refuses the main thread, a non-lowercase segment ID and a missing folder | Simulator, hosted | **Passed** |
+| A kill mid-chunk: the store and folder copied while recording reopen as interrupted, and recovery collects every finished chunk, leaving only the `.partial` | Simulator, hosted | **Passed** |
+| Synthetic speech reaches the chunks as audible audio | Simulator, hosted | **Passed** |
+| Microphone permission paths and recording from the Mac's microphone | Simulator, after granting access | **Open: `MicrophoneInput` has not yet recorded anywhere.** On 2026-12-10, with only the iOS permission granted (`simctl`), CoreAudio aborted the test host inside `AVAudioEngine.inputNode` (`RPC timeout`) because Simulator lacks macOS microphone access. That grant needs Zach at the Mac. The test is now opt-in in the Simulator (`TEST_RUNNER_ER_MIC_TEST=1`) |
+| Kill mid-chunk with `xcrun simctl terminate`, repeated, worst-case loss recorded | Simulator, by hand (T19) | Open |
+| Upload through the local HTTPS stack, then transcript, then local files deleted | Simulator, local stack | **Passed** with the worker's canned transcript (`testRecordedSpeechIsUploadedTranscribedAndReleased`): 8 s of synthetic speech in 5 s chunks, one assembled transcript, no audio left on the phone |
+| A phone-encoded chunk transcribed by Deepgram | Local stack with `DEEPGRAM_API_KEY` (T19) | Open (Zach) |
+| An hour-long recording, ordered and playable | Device | Open |
+| Locking and backgrounding while recording | Device | Open |
+| An incoming call; AirPods and other route changes; a media-services reset | Device | Open |
+| Kills on the phone; protection class on chunk files (G1 recheck) | Device | Open |
+| Thermal state and an untethered, screen-locked battery baseline | Device (T19) | Open (Zach) |
+
+**Measured size.** Apple's encoder at its default bitrate wrote about 42 KB per 5 seconds of synthetic speech, roughly 68 kbps. That makes a 30-second chunk about 250 KB and a recorded hour about 30 MB, well under the 16 MiB per-chunk limit. Setting the encoder to 32 kbps would roughly halve uploads; do that only if the Deepgram check and the battery run favor it.
+
+### Known limits
+
+- **A slow pause can lose the last chunk.**
+  - The pause time is read just before the core handles the pause. The last chunk ends when the recorder actually stops.
+  - If the core is busy for more than the two-second slack between those moments, the last chunk is refused as `outside_segment` and counted as needing attention.
+  - It hasn't been seen in testing. The fix would be for the core to cap the boundary at the recorder's real stop time.
+- **A resume followed at once by a pause** leaves a segment with no audio. It is counted, and still needs the server-side decision described below.
+- **Leftover `.partial` files** from a kill are counted, kept and never uploaded, as before. Step 9's cleanup removes them.
 
 ## Files
 
@@ -164,6 +281,16 @@ The bridge was deliberately left unchanged: no new exports, no regenerated Swift
 | [er-device/src/sync.rs](../../crates/er-device/src/sync.rs), [sync_core.rs](../../crates/er-device/src/sync_core.rs) | Upload and complete actions, refusal handling, scheduling after event delivery, and the timestamp fix. |
 | [er-device/src/core.rs](../../crates/er-device/src/core.rs), [handle.rs](../../crates/er-device/src/handle.rs), [views.rs](../../crates/er-device/src/views.rs) | Audio folder, adapter signature, settle after stops and on open, evidence-checked recovery, test-only handle with a recorder, `AudioView`. |
 | [ios/Config/Shared.xcconfig](../../ios/Config/Shared.xcconfig) | Simulator builds are Apple-silicon only, matching the XCFramework (Bridge Apple CI fix). |
+| *Apple half (2026-12-10)* | |
+| [er-ffi/src/device.rs](../../crates/er-ffi/src/device.rs), [lib.rs](../../crates/er-ffi/src/lib.rs) | `CaptureAdapter` callback interface, `with_recorder`, the recording commands, `PauseReason`, `AudioStatusDto`, interface version 4, unexpected callback errors as `Internal`. |
+| [er-ffi/src/capture_tests.rs](../../crates/er-ffi/src/capture_tests.rs) — new | The bridge driven by a Rust recorder: stop reasons, typed refusals, version 4. |
+| [er-device/src/core.rs](../../crates/er-device/src/core.rs), [handle.rs](../../crates/er-device/src/handle.rs) | Opening with a platform recorder is no longer test-only. |
+| [scripts/apple_bridge.py](../../scripts/apple_bridge.py) | The production library check also refuses test capture support. |
+| [ErNoteKit/…/ChunkRecorder.swift](../../ios/ErNoteKit/Sources/ErNoteKit/ChunkRecorder.swift) — new | The recorder: queue, bounded waits, conversion, AAC chunks, the rename hand-off, system stops. |
+| [AudioInput.swift](../../ios/ErNoteKit/Sources/ErNoteKit/AudioInput.swift), [MicrophoneInput.swift](../../ios/ErNoteKit/Sources/ErNoteKit/MicrophoneInput.swift), [SyntheticAudioInput.swift](../../ios/ErNoteKit/Sources/ErNoteKit/SyntheticAudioInput.swift) — new | The input seam; the microphone and its audio session and notifications; the synthetic tone and on-device speech. |
+| [DeviceService.swift](../../ios/ErNoteKit/Sources/ErNoteKit/DeviceService.swift), [RustDeviceService.swift](../../ios/ErNoteKit/Sources/ErNoteKit/RustDeviceService.swift) | Record, pause and recover; system stops become typed pauses; recorder and audio status in the snapshot. |
+| [ios/ErNote/](../../ios/ErNote/) `ErNoteApp`, `WorkspaceModel`, `WorkspaceView`, `DevelopmentConnectionView` | The real recorder in the app; record controls; the Debug recording-source picker. |
+| [ios/ErNoteTests/RecorderTests.swift](../../ios/ErNoteTests/RecorderTests.swift) — new | Hosted Simulator tests that drive the real recorder through the core. |
 
 ## Tests: what was actually exercised
 
@@ -190,7 +317,7 @@ The bridge was deliberately left unchanged: no new exports, no regenerated Swift
 | `scripts/check-device-deps.sh` | Pass (both Apple target graphs) |
 | `scripts/check-bridge-linux.sh` | Pass; generated bindings unchanged |
 | `scripts/ci-services.sh` (full workspace on disposable services) | See the hand-off note |
-| Xcode, simulator, physical iPhone | Not run; Mac work |
+| Xcode, simulator, physical iPhone | Not run here. The Simulator results for the Apple half are in [the Step 4 gate](#the-step-4-gate-simulator-and-device) and in [ios-development.md](ios-development.md#simulator-evidence-xcode-272) |
 
 ## Tradeoffs and open items
 

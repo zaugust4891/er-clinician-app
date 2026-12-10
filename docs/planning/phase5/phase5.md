@@ -161,7 +161,22 @@ A spike report must measure short ambient/solo recordings, wrist-down/background
 
 ### D8 — Real audio with truthful segment boundaries
 
-Swift converts the actual input format to 16kHz mono PCM; Rust handles VAD, encoding, chunking and the durable queue. Evaluate statically linked Opus in an **Ogg container** first; validate Apple builds and provider decoding before choosing it. The API accepts `audio/ogg`, `audio/wav`, `audio/mp4`, `audio/mpeg`, not bare `audio/opus`. Preserve speech edges in VAD tests and measure energy/battery rather than treating compression estimates as acceptance evidence.
+**Implemented 2026-12-10 (T16, G10): Swift records and encodes; Rust owns each chunk once it is handed over.** Zach chose 30-second chunks and asked for both a synthetic and a real pipeline ready for Deepgram. The codec below is the proposal as implemented and awaits his explicit confirmation.
+
+- **Format:** AAC-LC, 16 kHz, mono, in `.m4a` files (`audio/mp4`), 30 seconds per chunk.
+- **Swift:** converts the actual input format to 16 kHz mono, encodes it, and cuts the chunks.
+  It hands each finished chunk to Rust by renaming it into the core's audio folder, following
+  [the five recorder rules](../../ops/phase5-step4-implementation.md#the-hand-off-a-folder-a-name-a-rename).
+- **Rust:** validates, hashes, orders, seals, uploads and deletes.
+- **No VAD in Phase 5.** Every second of a segment is kept, so no speech edge can be clipped.
+  Silence costs upload and transcription time instead. If cost requires it, VAD can be added
+  later in Swift.
+- **Why not Opus in Ogg:** the encoder and muxer would have to be statically linked, and Phase 5
+  gains nothing from it. The API accepts `audio/ogg`, `audio/wav`, `audio/mp4` and `audio/mpeg`,
+  not bare `audio/opus`.
+- **Still to verify:** a phone-encoded chunk transcribed by Deepgram (T19) is the decoding check
+  before the format is final. Measure energy and battery on the phone; compression estimates
+  are not acceptance evidence.
 
 Chunks use stable IDs, contiguous indices per segment from zero and one final chunk. Flush on pause/stop/switch; resume starts a new encounter ID with indices reset. Persist actual capture timing and distinguish interruption, paused and pending-stop states. Never extend an encounter's audio window to relaunch time without evidence.
 
@@ -249,13 +264,45 @@ Persist consent/capture audit metadata and shared chart/preference references th
 
 ### Step 4 — iPhone recording, pause/resume and upload
 
-The Rust half and its Linux evidence are recorded in the [Step 4 implementation](../../ops/phase5-step4-implementation.md): the file hand-off contract, the chunk ledger, segment boundaries, sealing, evidence-based interruption recovery, upload/complete through sync, and deletion after the server transcript. The Swift recorder, bridge exports and all device acceptance remain open.
+The [Step 4 implementation](../../ops/phase5-step4-implementation.md) records both halves.
 
-Implement permission/consent checks before mic activation, ambient and solo controls, converter/VAD/container validation, durable chunk files and upload queue. Release the mic on pause; resume creates a new segment. Recheck consent on switch/resume and stop on revocation. Handle calls, route changes, lock/background and process termination with truthful recording state.
+- **The Rust half and its Linux evidence (2026-11-18):** the file hand-off contract, the chunk
+  ledger, segment boundaries, sealing, evidence-based interruption recovery, upload and complete
+  through sync, and deletion after the server transcript.
+- **The Apple half and its Simulator evidence (2026-12-10):**
+  - interface version 4 with the recorder callback and the recording commands;
+  - the AVFoundation recorder (AAC-LC, 16 kHz mono, 30-second chunks, per D8);
+  - the record controls;
+  - a Debug-only synthetic-speech source;
+  - hosted tests that drive the real recorder through the core.
+- **Still open:** the device-only checks and the T19 evidence.
+
+Implement permission/consent checks before mic activation, ambient and solo controls, converter/encoder/container validation, durable chunk files and upload queue. Release the mic on pause; resume creates a new segment. Recheck consent on switch/resume and stop on revocation. Handle calls, route changes, lock/background and process termination with truthful recording state; the microphone is never restarted by itself.
 
 Follow [the audio handoff](phase5-handoff.md#audio-and-generation): accepted container, stable indices/final marker, exact presigned headers, retryable completion and version/ETag binding. Queue offline; delete only after durable processing acknowledgment under Step 9 policy.
 
-**Gate:** hour-long synthetic on-device trail is ordered/playable, no chunk crosses a patient or pause boundary, missing/declined consent cannot start ambient capture, solo works, interrupted capture is recoverable, and local object-storage (RustFS)/worker integration passes. Record a battery baseline.
+**Gate (split per T18/G12; status in the [Step 4 record](../../ops/phase5-step4-implementation.md#the-step-4-gate-simulator-and-device)):**
+
+- **Simulator:**
+  - chunks are ordered, contiguous, playable 16 kHz mono AAC;
+  - no chunk crosses a pause, resume, patient switch or consent revocation;
+  - missing or declined consent cannot start ambient capture, and solo works;
+  - a system stop pauses with its reason and never restarts the microphone;
+  - a slow recorder start is bounded and released;
+  - a kill mid-chunk is recoverable (hosted copy test and `xcrun simctl terminate`);
+  - the microphone permission paths work, using the Mac's microphone;
+  - local object storage (RustFS) and worker integration pass;
+  - a phone-encoded chunk decodes in Deepgram (T19).
+- **Device only:**
+  - an hour-long synthetic on-device trail is ordered and playable;
+  - locking and backgrounding while recording;
+  - an incoming call;
+  - AirPods and other route changes;
+  - a media-services reset;
+  - kills on the phone;
+  - the protection class on the chunk files;
+  - thermal state;
+  - an untethered battery baseline.
 
 ### Step 5 — Complete the clinician-facing SwiftUI workflows
 
@@ -412,6 +459,10 @@ Produce a short capability matrix and a synthetic sandbox read spike or a docume
 *Next implementation slice (2026-12-06):*
 1. *Finish the Steps 1–2 Apple gates from the [Mac gaps plan](phase5-mac-gaps-steps1-4.md): G15 (Release Simulator link), G2 (Xcode 27.2 in CI) and G4 (signed phone smoke and the Step 2 drill).* **Done 2026-12-09.** The phone gates passed on an iPhone 13 Pro, iOS 27.2.1, and Bridge Apple passed on the `xcode-27` image (run `48429198390`).
 2. *Step 3 from the app (G6–G9).* **Simulator done 2026-12-09.** Device TLS uses iOS trust (G7 option B), chosen after planning every hospital-network combination in [hospital-network-paths.md](../../ops/hospital-network-paths.md). There's a Debug-only Development connection screen and the G9 token bridge, and the drill passed against a local HTTPS stack. The phone drill (T15) remains.
-3. *Then the Swift half of Step 4: real iPhone audio and durable chunk delivery.*
+3. *Then the Swift half of Step 4: real iPhone audio and durable chunk delivery.* **Simulator done 2026-12-10.**
+   - The recorder (AAC-LC, 16 kHz mono, 30 s chunks) is driven by the core through interface version 4.
+   - Hosted tests drive the real recorder.
+   - The recording drill passes on the local stack.
+   - Open: Deepgram with a key, the `simctl terminate` repeats and the device-only checks (T19).
 
 *In parallel, start the approvals track and plan the production environment. Both gate the real shift. AWS manual acceptance continues alongside.*

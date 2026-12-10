@@ -10,8 +10,34 @@ public enum CaptureMode: String, Sendable {
 }
 
 /// Recorder presentation is separate from the Rust note phase.
+/// `ready`: a recorder exists and nothing is recording for this patient.
+/// `interrupted`: the app closed while recording; recovery closes the segment.
 public enum RecorderStatus: String, Sendable {
-    case unavailable, paused, interrupted, waiting, pendingStop
+    case unavailable, ready, recording, paused, interrupted, waiting, pendingStop
+}
+
+/// The phone's audio chunks, counts only.
+public struct AudioPresentation: Equatable, Sendable {
+    public var awaitingUpload: UInt64
+    public var awaitingTranscript: UInt64
+    public var processed: UInt64
+    /// Refused chunks, gaps, leftover temporary files and segments with no audio.
+    public var needsAttention: UInt64
+
+    public init(awaitingUpload: UInt64 = 0, awaitingTranscript: UInt64 = 0, processed: UInt64 = 0, needsAttention: UInt64 = 0) {
+        self.awaitingUpload = awaitingUpload
+        self.awaitingTranscript = awaitingTranscript
+        self.processed = processed
+        self.needsAttention = needsAttention
+    }
+
+    public var message: String? {
+        var parts: [String] = []
+        if awaitingUpload > 0 { parts.append("\(awaitingUpload) audio chunk(s) waiting to upload") }
+        if awaitingTranscript > 0 { parts.append("\(awaitingTranscript) waiting for a transcript") }
+        if needsAttention > 0 { parts.append("\(needsAttention) audio item(s) need attention") }
+        return parts.isEmpty ? nil : parts.joined(separator: " • ")
+    }
 }
 
 public enum ServiceAvailability: Sendable {
@@ -65,6 +91,11 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var separateDraft: String?
     public var generatedSections: [String]
     public var objectiveLines: [String]
+    /// The core would accept a start now, in the patient's current mode: selected,
+    /// nothing else recording, and for ambient, consent granted.
+    public var canRecord: Bool
+    /// Why the last recording stopped, as a fixed code (for example `audio_interrupted`).
+    public var pauseReason: String?
 
     public init(
         id: UUID, displayLabel: String, chiefComplaint: String,
@@ -72,7 +103,8 @@ public struct PatientView: Identifiable, Equatable, Sendable {
         captureMode: CaptureMode = .ambient,
         recorder: RecorderStatus = .unavailable,
         context: [ContextItem] = [], note: String = "",
-        mdmIsStale: Bool = false, separateDraft: String? = nil, generatedSections: [String] = [], objectiveLines: [String] = []
+        mdmIsStale: Bool = false, separateDraft: String? = nil, generatedSections: [String] = [], objectiveLines: [String] = [],
+        canRecord: Bool = false, pauseReason: String? = nil
     ) {
         self.id = id
         self.displayLabel = displayLabel
@@ -86,6 +118,8 @@ public struct PatientView: Identifiable, Equatable, Sendable {
         self.separateDraft = separateDraft
         self.generatedSections = generatedSections
         self.objectiveLines = objectiveLines
+        self.canRecord = canRecord
+        self.pauseReason = pauseReason
     }
 }
 
@@ -145,10 +179,12 @@ public struct DeviceSnapshot: Equatable, Sendable {
     public var patients: [PatientView]
     public var preferences: [SavedPreference]
     public var revision: UInt64
+    public var audio: AudioPresentation
 
     public init(
         sync: SyncPresentation = SyncPresentation(), shiftID: UUID? = nil, selectedPatientID: UUID? = nil,
-        patients: [PatientView] = [], preferences: [SavedPreference] = [], revision: UInt64 = 0
+        patients: [PatientView] = [], preferences: [SavedPreference] = [], revision: UInt64 = 0,
+        audio: AudioPresentation = AudioPresentation()
     ) {
         self.sync = sync
         self.shiftID = shiftID
@@ -156,12 +192,15 @@ public struct DeviceSnapshot: Equatable, Sendable {
         self.patients = patients
         self.preferences = preferences
         self.revision = revision
+        self.audio = audio
     }
 }
 
 public enum DeviceServiceError: Error, Equatable {
     case unavailable
     case unknownPatient
+    /// Microphone permission was refused, or the phone has no audio input now.
+    case microphoneUnavailable
 }
 
 /// SwiftUI consumes views and commands through this boundary.
@@ -193,10 +232,18 @@ public protocol DeviceService: AnyObject {
     /// and generation. The future Rust adapter must preserve manual revisions.
     func updateNote(_ text: String, for id: UUID) async throws
     func savePreference(_ preference: SavedPreference) async throws
+    /// Start, or resume, recording the selected patient. Resuming is a new segment.
+    func startRecording(for id: UUID) async throws
+    func pauseRecording(for id: UUID) async throws
+    /// Close a segment the app closed in, at the last chunk the recorder finished.
+    func recoverRecording(for id: UUID) async throws
 }
 
 @MainActor
 public extension DeviceService {
+    func startRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func pauseRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func recoverRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     var supportsSync: Bool { false }
     func synchronize() async throws { throw DeviceServiceError.unavailable }
     /// Services without a local core have nothing to synchronize; sync stays off.

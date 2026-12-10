@@ -11,12 +11,55 @@ final class WorkspaceModel: ObservableObject {
 
     @Published private(set) var isWorking = false
     private let service: any DeviceService
+    /// The service's recorder, kept only so Debug builds can change its input.
+    private let recorder: ChunkRecorder?
 
-    init(service: any DeviceService) {
+    init(service: any DeviceService, recorder: ChunkRecorder? = nil) {
         self.service = service
+        self.recorder = recorder
         snapshot = service.snapshot
         service.onChange = { [weak self] in self?.refresh() }
     }
+
+    #if DEBUG
+    enum RecordingSource: String, CaseIterable, Identifiable {
+        case microphone = "Microphone"
+        case syntheticSpeech = "Synthetic speech"
+        var id: String { rawValue }
+    }
+    @Published private(set) var recordingSource = RecordingSource.microphone
+
+    /// A synthetic dictation, spoken by the device's speech synthesizer. Not patient data.
+    static let syntheticScript = """
+        Synthetic test patient, not a real person. Forty five year old with chest pressure \
+        that started two hours ago while walking up stairs. The pain goes to the left arm, \
+        with mild shortness of breath and no fever. Takes lisinopril for blood pressure. \
+        On exam, heart rate ninety, lungs clear, no leg swelling. Plan: E K G, troponin, \
+        chest x-ray, and aspirin given in the department.
+        """
+
+    /// Debug drills: record synthetic speech through the real recorder, encoder and
+    /// upload path instead of the microphone (for example, to check Deepgram).
+    func useRecordingSource(_ source: RecordingSource) async {
+        guard let recorder else {
+            commandError = "This build has no recorder."
+            return
+        }
+        do {
+            let input: AudioInput = source == .microphone
+                ? MicrophoneInput()
+                : try await SyntheticAudioInput.speech(Self.syntheticScript)
+            try recorder.replaceInput(input)
+            recordingSource = source
+            commandError = nil
+            snapshot = service.snapshot
+        } catch FfiError.InvalidState where recorder.isRecording {
+            commandError = "Pause the recording before changing its source."
+        } catch {
+            commandError = "The synthetic speech couldn't be prepared on this device."
+        }
+    }
+    #endif
 
     var availability: ServiceAvailability { service.availability }
     var supportsSync: Bool { service.supportsSync }
@@ -51,6 +94,18 @@ final class WorkspaceModel: ObservableObject {
 
     func setCaptureMode(_ mode: CaptureMode, for id: UUID) async {
         await perform { try await service.setCaptureMode(mode, for: id) }
+    }
+
+    func startRecording(for id: UUID) async {
+        await perform { try await service.startRecording(for: id) }
+    }
+
+    func pauseRecording(for id: UUID) async {
+        await perform { try await service.pauseRecording(for: id) }
+    }
+
+    func recoverRecording(for id: UUID) async {
+        await perform { try await service.recoverRecording(for: id) }
     }
 
     func replaceContext(_ context: [ContextItem], for id: UUID) async {
@@ -128,10 +183,12 @@ final class WorkspaceModel: ObservableObject {
         } catch {
             // Do not expose raw backend errors or patient data in diagnostics.
             switch error {
+            case DeviceServiceError.microphoneUnavailable:
+                commandError = "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone, then try again."
             case FfiError.Conflict: commandError = "This item changed. Reopen the editor and review the current version."
             case FfiError.Recovery: commandError = "The local store or an unfinished segment needs recovery before this action."
             case FfiError.Scope: commandError = "This local store belongs to a different account scope."
-            case FfiError.Busy: commandError = "The local core is busy. Please try again."
+            case FfiError.Busy: commandError = "The local core or the recorder is busy. Please try again."
             case FfiError.InvalidInput: commandError = "Check the entered fields and try again."
             case FfiError.Storage: commandError = "The local store could not be read or saved."
             default: commandError = "The change could not be completed. Please try again."

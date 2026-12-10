@@ -76,6 +76,21 @@ class PackagingTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     bridge.assert_production(generated, [library])
 
+    def test_test_capture_support_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            generated, library = Path(directory) / "generated", Path(directory) / "lib.a"
+            generated.mkdir()
+            library.write_bytes(b"production bytes")
+            with patch.object(bridge, "run", return_value=""):
+                bridge.assert_production(generated, [library])
+                library.write_bytes(b"_ZN9er_device5audio13synthetic_wav17h0123456789abcdefE")
+                with self.assertRaisesRegex(SystemExit, "Test capture support"):
+                    bridge.assert_production(generated, [library])
+                library.write_bytes(b"production bytes")
+                (generated / "RustBridge.swift").write_text("func syntheticWav() {}")
+                with self.assertRaisesRegex(SystemExit, "Test declarations"):
+                    bridge.assert_production(generated, [library])
+
     def test_profile_overrides_are_rejected(self):
         for key, value in (("RUSTFLAGS", "-C panic=abort"),
                            ("CARGO_ENCODED_RUSTFLAGS", "-C\x1fpanic=abort"),
@@ -168,7 +183,7 @@ with tempfile.TemporaryDirectory() as directory:
     device = er_ffi.ErDevice(config)
     assert device.snapshot().shift.id == shift
     device.close()
-assert er_ffi.device_interface_version() == 3
+assert er_ffi.device_interface_version() == 4
 print("Optimized generated FFI lifecycle smoke passed")
 '''
         result = subprocess.run([sys.executable, "-c", script], cwd=output,

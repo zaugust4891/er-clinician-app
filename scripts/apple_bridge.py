@@ -106,14 +106,19 @@ def exported_symbols(library):
 
 def assert_production(generated, libraries):
     for path in generated.iterdir():
-        if re.search(r"panic_?for_?test|ER_FFI_PRIVATE_SENTINEL", path.read_text(), re.I):
+        if re.search(r"panic_?for_?test|ER_FFI_PRIVATE_SENTINEL|synthetic_?wav", path.read_text(), re.I):
             raise SystemExit("Test declarations found in production bindings")
     for library in libraries:
         symbols = exported_symbols(library)
         if "panic_for_test" in symbols.lower():
             raise SystemExit("Test export found in production library")
-        if b"ER_FFI_PRIVATE_SENTINEL" in library.read_bytes():
+        contents = library.read_bytes()
+        if b"ER_FFI_PRIVATE_SENTINEL" in contents:
             raise SystemExit("Test sentinel found in production library")
+        # er-device's test-support chunk writer. The real recorder is Swift; a
+        # Rust test recorder in the shipped library would mean test-support leaked.
+        if b"synthetic_wav" in contents:
+            raise SystemExit("Test capture support found in production library")
 
 
 def dependencies():

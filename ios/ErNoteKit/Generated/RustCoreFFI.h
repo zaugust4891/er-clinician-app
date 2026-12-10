@@ -250,6 +250,27 @@ typedef void (*UniffiCallbackInterfaceAccessTokenSourceMethod0)(uint64_t, int8_t
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_CAPTURE_ADAPTER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_CAPTURE_ADAPTER_METHOD0
+typedef void (*UniffiCallbackInterfaceCaptureAdapterMethod0)(uint64_t, int8_t* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_CAPTURE_ADAPTER_METHOD1
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_CAPTURE_ADAPTER_METHOD1
+typedef void (*UniffiCallbackInterfaceCaptureAdapterMethod1)(uint64_t, RustBuffer, RustBuffer, int8_t, RustBuffer, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_CAPTURE_ADAPTER_METHOD2
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_CAPTURE_ADAPTER_METHOD2
+typedef void (*UniffiCallbackInterfaceCaptureAdapterMethod2)(uint64_t, void* _Nonnull,
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_CHANGE_LISTENER_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_CHANGE_LISTENER_METHOD0
 typedef void (*UniffiCallbackInterfaceDeviceChangeListenerMethod0)(uint64_t, uint64_t, void* _Nonnull,
@@ -264,6 +285,17 @@ typedef struct UniffiVTableCallbackInterfaceAccessTokenSource {
     UniffiCallbackInterfaceClone _Nonnull uniffiClone;
     UniffiCallbackInterfaceAccessTokenSourceMethod0 _Nonnull accessToken;
 } UniffiVTableCallbackInterfaceAccessTokenSource;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CAPTURE_ADAPTER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CAPTURE_ADAPTER
+typedef struct UniffiVTableCallbackInterfaceCaptureAdapter {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceCaptureAdapterMethod0 _Nonnull available;
+    UniffiCallbackInterfaceCaptureAdapterMethod1 _Nonnull start;
+    UniffiCallbackInterfaceCaptureAdapterMethod2 _Nonnull stop;
+} UniffiVTableCallbackInterfaceCaptureAdapter;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_DEVICE_CHANGE_LISTENER
@@ -290,9 +322,19 @@ void uniffi_er_ffi_fn_free_erdevice(uint64_t handle, RustCallStatus *_Nonnull ou
 uint64_t uniffi_er_ffi_fn_constructor_erdevice_new(RustBuffer config, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_CONSTRUCTOR_ERDEVICE_WITH_RECORDER
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_CONSTRUCTOR_ERDEVICE_WITH_RECORDER
+uint64_t uniffi_er_ffi_fn_constructor_erdevice_with_recorder(RustBuffer config, uint64_t recorder, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_ADD_PATIENT
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_ADD_PATIENT
 RustBuffer uniffi_er_ffi_fn_method_erdevice_add_patient(uint64_t ptr, RustBuffer complaint, RustBuffer room, int64_t at_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_AUDIO_STATUS
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_AUDIO_STATUS
+RustBuffer uniffi_er_ffi_fn_method_erdevice_audio_status(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_CHART_CONTEXT
@@ -303,6 +345,11 @@ RustBuffer uniffi_er_ffi_fn_method_erdevice_chart_context(uint64_t ptr, RustBuff
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_CLOSE
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_CLOSE
 void uniffi_er_ffi_fn_method_erdevice_close(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_COLLECT_AUDIO
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_COLLECT_AUDIO
+RustBuffer uniffi_er_ffi_fn_method_erdevice_collect_audio(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_DEFINITION_VERSIONS
@@ -335,6 +382,11 @@ RustBuffer uniffi_er_ffi_fn_method_erdevice_export_note(uint64_t ptr, RustBuffer
 RustBuffer uniffi_er_ffi_fn_method_erdevice_note(uint64_t ptr, RustBuffer patient_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_PAUSE
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_PAUSE
+void uniffi_er_ffi_fn_method_erdevice_pause(uint64_t ptr, RustBuffer patient_id, int64_t at_ms, RustBuffer reason, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_POLL_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_POLL_SYNC
 RustBuffer uniffi_er_ffi_fn_method_erdevice_poll_sync(uint64_t ptr, RustBuffer config, uint64_t tokens, RustCallStatus *_Nonnull out_status
@@ -358,6 +410,11 @@ void uniffi_er_ffi_fn_method_erdevice_record_medication(uint64_t ptr, RustBuffer
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_RECORD_OBJECTIVE
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_RECORD_OBJECTIVE
 void uniffi_er_ffi_fn_method_erdevice_record_objective(uint64_t ptr, RustBuffer patient_id, RustBuffer input, int64_t at_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_RECOVER_INTERRUPTED
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_RECOVER_INTERRUPTED
+int64_t uniffi_er_ffi_fn_method_erdevice_recover_interrupted(uint64_t ptr, RustBuffer patient_id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_RESTORE_DEFINITION
@@ -425,6 +482,11 @@ void uniffi_er_ffi_fn_method_erdevice_sign(uint64_t ptr, RustBuffer patient_id, 
 RustBuffer uniffi_er_ffi_fn_method_erdevice_snapshot(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_START_CAPTURE
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_START_CAPTURE
+RustBuffer uniffi_er_ffi_fn_method_erdevice_start_capture(uint64_t ptr, RustBuffer patient_id, int64_t at_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_START_SHIFT
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_START_SHIFT
 RustBuffer uniffi_er_ffi_fn_method_erdevice_start_shift(uint64_t ptr, int64_t at_ms, RustCallStatus *_Nonnull out_status
@@ -448,6 +510,11 @@ RustBuffer uniffi_er_ffi_fn_method_erdevice_sync_status(uint64_t ptr, RustCallSt
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_INIT_CALLBACK_VTABLE_ACCESSTOKENSOURCE
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_INIT_CALLBACK_VTABLE_ACCESSTOKENSOURCE
 void uniffi_er_ffi_fn_init_callback_vtable_accesstokensource(const UniffiVTableCallbackInterfaceAccessTokenSource* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_INIT_CALLBACK_VTABLE_CAPTUREADAPTER
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_INIT_CALLBACK_VTABLE_CAPTUREADAPTER
+void uniffi_er_ffi_fn_init_callback_vtable_captureadapter(const UniffiVTableCallbackInterfaceCaptureAdapter* _Nonnull vtable
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_INIT_CALLBACK_VTABLE_DEVICECHANGELISTENER
@@ -756,6 +823,12 @@ uint16_t uniffi_er_ffi_checksum_method_erdevice_add_patient(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_AUDIO_STATUS
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_AUDIO_STATUS
+uint16_t uniffi_er_ffi_checksum_method_erdevice_audio_status(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_CHART_CONTEXT
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_CHART_CONTEXT
 uint16_t uniffi_er_ffi_checksum_method_erdevice_chart_context(void
@@ -765,6 +838,12 @@ uint16_t uniffi_er_ffi_checksum_method_erdevice_chart_context(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_CLOSE
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_CLOSE
 uint16_t uniffi_er_ffi_checksum_method_erdevice_close(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_COLLECT_AUDIO
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_COLLECT_AUDIO
+uint16_t uniffi_er_ffi_checksum_method_erdevice_collect_audio(void
 
 );
 #endif
@@ -804,6 +883,12 @@ uint16_t uniffi_er_ffi_checksum_method_erdevice_note(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_PAUSE
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_PAUSE
+uint16_t uniffi_er_ffi_checksum_method_erdevice_pause(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_POLL_SYNC
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_POLL_SYNC
 uint16_t uniffi_er_ffi_checksum_method_erdevice_poll_sync(void
@@ -831,6 +916,12 @@ uint16_t uniffi_er_ffi_checksum_method_erdevice_record_medication(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_RECORD_OBJECTIVE
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_RECORD_OBJECTIVE
 uint16_t uniffi_er_ffi_checksum_method_erdevice_record_objective(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_RECOVER_INTERRUPTED
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_RECOVER_INTERRUPTED
+uint16_t uniffi_er_ffi_checksum_method_erdevice_recover_interrupted(void
 
 );
 #endif
@@ -912,6 +1003,12 @@ uint16_t uniffi_er_ffi_checksum_method_erdevice_snapshot(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_START_CAPTURE
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_START_CAPTURE
+uint16_t uniffi_er_ffi_checksum_method_erdevice_start_capture(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_START_SHIFT
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ERDEVICE_START_SHIFT
 uint16_t uniffi_er_ffi_checksum_method_erdevice_start_shift(void
@@ -942,9 +1039,33 @@ uint16_t uniffi_er_ffi_checksum_constructor_erdevice_new(void
 
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_CONSTRUCTOR_ERDEVICE_WITH_RECORDER
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_CONSTRUCTOR_ERDEVICE_WITH_RECORDER
+uint16_t uniffi_er_ffi_checksum_constructor_erdevice_with_recorder(void
+
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ACCESSTOKENSOURCE_ACCESS_TOKEN
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_ACCESSTOKENSOURCE_ACCESS_TOKEN
 uint16_t uniffi_er_ffi_checksum_method_accesstokensource_access_token(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_CAPTUREADAPTER_AVAILABLE
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_CAPTUREADAPTER_AVAILABLE
+uint16_t uniffi_er_ffi_checksum_method_captureadapter_available(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_CAPTUREADAPTER_START
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_CAPTUREADAPTER_START
+uint16_t uniffi_er_ffi_checksum_method_captureadapter_start(void
+
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_CAPTUREADAPTER_STOP
+#define UNIFFI_FFIDEF_UNIFFI_ER_FFI_CHECKSUM_METHOD_CAPTUREADAPTER_STOP
+uint16_t uniffi_er_ffi_checksum_method_captureadapter_stop(void
 
 );
 #endif

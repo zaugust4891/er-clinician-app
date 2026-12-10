@@ -22,6 +22,13 @@ single HTTPS artifact through a local TLS proxy; see
 [Step 3: sync against the local HTTPS stack](#step-3-sync-against-the-local-https-stack).
 Why, for each possible hospital network: [hospital-network-paths.md](hospital-network-paths.md).
 
+**Step 4 (2026-12-10): recording.**
+- Interface version 4 adds the recorder callback and the recording commands.
+- The app records through `ChunkRecorder`: AAC-LC, 16 kHz mono, 30-second `.m4a` chunks.
+- Debug builds can switch the source to synthetic speech.
+- Hosted Simulator tests drive the real recorder through the core.
+- How to test it, including with Deepgram: [Step 4: recording](#step-4-recording).
+
 
 Step 1/2 bridge sources, the durable local core, real Swift adapter, generated bindings, packaging, and CI wiring are implemented. See the [Step 2 implementation record](phase5-step2-implementation.md) for durable commands, decisions, Linux evidence, and the Step 3 handoff. See the [Step 1 implementation record](phase5-step1-implementation.md)
 for the API, build commands, verified Linux results, and outstanding Apple gates.
@@ -167,6 +174,7 @@ Results from the M1. A run counts as gate evidence only if the XCFramework's
 | 2026-12-08 | iPhone 17 Pro, iOS 26.5 | `check-apple-shell.sh`: all 6 phone, watch and widget Debug/Release builds; smoke 11 tests (1 skip) | No: dirty tree |
 | 2026-12-08 | iPhone 17, iOS 27.2 (24B8117) | Clean tree at `493e4da`, Xcode 27.2 (27B52), SDK 27.2. `check-apple-shell.sh` (14 min): all 6 phone, watch and widget Debug/Release builds succeeded; ErNoteSmoke Debug ran 11 tests, 1 device-only skip. `check-bridge-apple.sh` (18 min): production Debug ran 11 tests, 1 device-only skip; production Release ran 3 `BridgeSmokeTests`; the optimized panic test ran 5, including the typed-panic and stateful-panic reopen tests. No undefined symbols, Thread Performance Checker output or private sentinel. The tree was still clean afterwards | **Yes:** the manifest records `source_dirty: false`, `commit` `493e4da`, `features: []` |
 | 2026-12-09 | iPhone 17, iOS 27.2 | Clean tree at `b3edf1a` (Step 3: platform trust, Development connection, token bridge). `check-bridge-apple.sh`: production Debug 14 passed, 3 skipped (the two drill tests without a server, the device-only test); Release 7 passed, 2 skipped (the drill tests); optimized panic 5 passed. `check-apple-shell.sh`: all 6 Debug/Release builds, so Release compiles the Connection screen out; ErNoteSmoke 14 passed, 3 skipped. **Step 3 drill** against the local HTTPS stack, with the development root in the Simulator: `SyncDrillTests` 2 of 2 passed. The server held the lab as one `ResultReceived` event, both drill shifts ended, and no shift stayed open. No Thread Performance Checker output; tree clean afterwards | **Yes:** `source_dirty: false`, `commit` `b3edf1a`, `features: []` |
+| 2026-12-10 | iPhone 17, iOS 27.2 | Step 4 Apple half, uncommitted on `44f58c1`. Skips are the microphone test, the drills without a server and the device-only test. `check-bridge-apple.sh`: production Debug 30 passed, 5 skipped; Release 21 passed, 4 skipped; optimized panic 5 passed. `check-apple-shell.sh`: all 6 Debug/Release builds; ErNoteSmoke 30 passed, 5 skipped. `check-bridge-linux.sh` and workspace clippy pass. Against the local HTTPS stack (canned transcript, no Deepgram key), `SyncDrillTests` passed 3 of 3, including the recording drill. After the last test edits, `RecorderTests` were re-run: Debug 11 passed, 1 skipped; Release 10 passed, 1 skipped. No Thread Performance Checker output. **The real microphone did not run:** CoreAudio aborted without macOS microphone access for Simulator | No: dirty tree (`source_dirty: true`) |
 
 ## Device evidence
 
@@ -358,6 +366,123 @@ tokens):
 4. Check whether iOS asks for local-network access. If it does and the Rust sockets
    are refused, add `NSLocalNetworkUsageDescription` to the Debug Info.plist.
 5. *Done when:* the phone completes a sync round and one chunk upload against the Mac.
+
+## Step 4: recording
+
+The app records with `ChunkRecorder`, which the Rust core drives through the
+`CaptureAdapter` callback (interface version 4). The format is AAC-LC, 16 kHz mono
+`.m4a`, in 30-second chunks with no VAD. Design, gate and known limits are in the
+[Step 4 record](phase5-step4-implementation.md#the-apple-half-2026-12-10).
+
+### Hosted tests (any Simulator)
+
+    xcodebuild -project ios/ErNote.xcodeproj -scheme ErNoteSmoke -configuration Debug \
+      -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" \
+      -derivedDataPath target/apple-smoke/production-Debug EXCLUDED_ARCHS=x86_64 \
+      CODE_SIGNING_ALLOWED=NO -only-testing:ErNoteTests/RecorderTests test
+
+- The tests use a synthetic 48 kHz stereo tone and on-device synthetic speech, so they
+  need no microphone and no network. `check-bridge-apple.sh` runs them with everything
+  else.
+- `testMicrophoneRecordsWhenPermissionIsGranted` skips unless the app already has
+  microphone permission. In the Simulator it also needs `TEST_RUNNER_ER_MIC_TEST=1`
+  (see below).
+- `testKillMidChunkIsRecoveredFromTheFiles` is Debug-only, because it copies the store
+  from the service's queue.
+
+### Microphone in the Simulator
+
+The Simulator records from the Mac's microphone, so two permissions apply:
+
+1. **macOS:** System Settings → Privacy & Security → Microphone → turn on
+   **Simulator**. macOS asks the first time the Simulator opens the microphone.
+2. **iOS, inside the Simulator:** the app asks on the first Record tap. To grant or
+   reset it ahead of a run (`<bundle-id>` is the development ID from `Local.xcconfig`;
+   don't write it here):
+
+       xcrun simctl privacy "$IOS_SIMULATOR_UDID" grant microphone <bundle-id>
+       xcrun simctl privacy "$IOS_SIMULATOR_UDID" reset microphone <bundle-id>   # see the prompt again
+
+   Denying it shows the recorder as unavailable. Solo dictation still needs the
+   microphone; the clinician can type instead.
+
+**Grant the macOS permission first.** If Simulator has no macOS microphone access, or
+the macOS prompt is waiting for an answer, the app hangs for 10 seconds on Record and
+then aborts. The log shows `Initialize: RPC timeout. Apparently deadlocked. Aborting
+now.`, raised inside `AVAudioEngine.inputNode`. CoreAudio calls `abort()`, so the app
+can't catch it. This happened on 2026-12-10 with the iOS permission granted by `simctl`
+and no macOS grant. The fix is the macOS setting, not the code.
+
+With both permissions granted, run the microphone test explicitly:
+
+    TEST_RUNNER_ER_MIC_TEST=1 xcodebuild ... \
+      -only-testing:ErNoteTests/RecorderTests/testMicrophoneRecordsWhenPermissionIsGranted test
+
+Afterwards, reset the iOS permission (`simctl privacy … reset microphone`) if this
+Simulator also runs the unattended scripts.
+
+### Synthetic speech or the microphone (Debug builds)
+
+Open **Connection** → **Recording source**. The choices are **Microphone** (the
+default) and **Synthetic speech**:
+
+- Synthetic speech renders a fixed, synthetic chest-pain dictation on the device with
+  `AVSpeechSynthesizer`. It plays through the real recorder at real-time pace, followed
+  by silence.
+- Change the source only while nothing is recording.
+- Release builds have no picker and always record from the microphone. Only the picker
+  and the source setting are Debug-only. `SyntheticAudioInput` itself is in ErNoteKit
+  in every configuration, because the Release hosted tests use it.
+
+### The recording drill: upload, transcript, release
+
+Use the [Step 3 stack](#each-session) plus the worker. Both pipelines go through the
+same server path.
+
+1. Optionally put `DEEPGRAM_API_KEY=<key>` in `.env`. It is ignored by git; never
+   commit or paste it. In dev, the worker uses Deepgram when the key is set. Without
+   it, the worker logs a loud warning and writes a canned transcript, which still
+   proves upload, assembly and release. `ANTHROPIC_KEY` works the same way for
+   summaries.
+2. Start the worker alongside the API: `cargo run -p er-server --bin er-worker`.
+3. Sign in as a synthetic clinician. The dev database needs a membership for the
+   token's subject, which must be a lowercase UUID:
+
+       SUB=$(uuidgen | tr A-Z a-z)
+       ONBOARDING_ACTION=apply \
+       ONBOARDING_REQUEST="[{\"org_id\":\"$(uuidgen | tr A-Z a-z)\",\"org_name\":\"Synthetic Org A\",\"cognito_sub\":\"$SUB\",\"display_name\":\"Synthetic Clinician A\"}]" \
+       cargo run -q -p er-server --bin er-onboard
+       scripts/dev-token.sh "$SUB"
+
+4. **Automated (synthetic speech):** run `SyncDrillTests` as in the Step 3 drill.
+   `testRecordedSpeechIsUploadedTranscribedAndReleased` does the following:
+   - records about 8 seconds of synthetic speech in 5-second chunks;
+   - pauses and connects;
+   - waits until every chunk is processed;
+   - checks that the phone deleted its audio;
+   - attaches the server's transcript to the test result.
+
+   With a Deepgram key, add `TEST_RUNNER_ER_DEV_EXPECT_SPEECH=1` to require the
+   words "chest pain" in the transcript. That is the T19 decoding check.
+5. **By hand (either source):**
+   - Choose the recording source and connect.
+   - Add a patient, choose Solo dictation (or grant consent for ambient), tap
+     **Record**, speak or let the synthetic speech play, then tap **Pause**.
+   - The header counts chunks waiting to upload, then waiting for a transcript.
+     Nothing is shown once they're processed.
+   - Uploads start after the pause, because sync waits while recording.
+
+### Kill drill (T19)
+
+While recording in the Simulator, end the app the way a crash would:
+
+    xcrun simctl terminate "$IOS_SIMULATOR_UDID" <bundle-id>
+
+Relaunch. The patient shows **Interrupted**, and the header counts one item needing
+attention: the `.partial` chunk being written. **Recover** closes the segment at the end
+of the last finished chunk. Repeat several times, and record the worst-case audio lost
+(at most one 30-second chunk). On the phone, swipe the app away while recording, then
+check the same things.
 
 ## Privacy and validation
 

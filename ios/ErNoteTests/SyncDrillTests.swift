@@ -40,12 +40,13 @@ final class SyncDrillTests: XCTestCase {
     }
 
     @MainActor
-    private func openService() async throws -> (RustDeviceService, URL) {
+    private func openService(recorder: ChunkRecorder? = nil) async throws -> (RustDeviceService, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let service = RustDeviceService(
             databaseURL: directory.appendingPathComponent("device.sqlite"),
-            accountScope: "synthetic-development"
+            accountScope: "synthetic-development",
+            recorder: recorder
         )
         try await service.load()
         return (service, directory)
@@ -122,6 +123,89 @@ final class SyncDrillTests: XCTestCase {
         try await service.endShift()
         _ = try await settle(service)
         try await service.close()
+    }
+
+    /// The Step 4 recording drill (T19 decoding): synthetic speech through the real
+    /// recorder, uploaded after the pause, transcribed by the worker, and released on the
+    /// phone once the transcript arrives. The local stack also needs the worker:
+    /// `cargo run -p er-server --bin er-worker`. With `DEEPGRAM_API_KEY` in its
+    /// environment the transcript is Deepgram's; set `TEST_RUNNER_ER_DEV_EXPECT_SPEECH=1`
+    /// to require that it contains the spoken words. Without the key the worker's
+    /// canned transcript still proves upload, assembly and release.
+    @MainActor
+    func testRecordedSpeechIsUploadedTranscribedAndReleased() async throws {
+        let drill = try drill()
+        let configuration = try await configuration(drill)
+        let input = try await SyntheticAudioInput.speech(
+            "Synthetic drill. The patient reports chest pain for two hours, worse with exertion."
+        )
+        let (service, directory) = try await openService(recorder: ChunkRecorder(input: input, chunkDuration: 5))
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let audio = directory.appendingPathComponent("device.sqlite.audio")
+
+        try await service.startShift()
+        let patient = try await service.createPatient(displayLabel: "Room 4", chiefComplaint: "Synthetic Step 4 drill")
+        try await service.selectPatient(patient)
+        try await service.setCaptureMode(.soloDictation, for: patient)
+        try await service.startRecording(for: patient)
+        try await Task.sleep(nanoseconds: 8_000_000_000)
+        try await service.pauseRecording(for: patient)
+        let chunks = service.snapshot.audio.awaitingUpload
+        XCTAssertGreaterThanOrEqual(chunks, 2, "8 s of 5 s chunks")
+        XCTAssertEqual(service.snapshot.audio.needsAttention, 0)
+
+        service.configureSync(configuration, tokens: BoundedTokenSource { _ in drill.token })
+        let deadline = Date().addingTimeInterval(240)
+        while service.snapshot.audio.processed < chunks {
+            guard Date() < deadline else {
+                return XCTFail("audio not processed; last \(service.snapshot.audio) sync \(service.snapshot.sync.status)")
+            }
+            try? await service.synchronize()
+            XCTAssertNotEqual(service.snapshot.sync.status, "authentication", "the token was refused")
+            XCTAssertNotEqual(service.snapshot.sync.status, "network_blocked", "the Simulator doesn't trust the development root")
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+        }
+        XCTAssertEqual(service.snapshot.audio.awaitingUpload, 0)
+        XCTAssertEqual(service.snapshot.audio.awaitingTranscript, 0)
+        XCTAssertEqual(service.snapshot.audio.needsAttention, 0)
+        let left = try FileManager.default.contentsOfDirectory(atPath: audio.path).filter { $0.hasSuffix(".m4a") }
+        XCTAssertEqual(left, [], "the phone keeps no audio after the transcript")
+
+        let transcripts = try await serverTranscripts(drill, patient: patient)
+        XCTAssertEqual(transcripts.count, 1, "one assembled transcript for the one segment")
+        let attachment = XCTAttachment(string: transcripts.joined(separator: "\n"))
+        attachment.name = "Synthetic transcript"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if ProcessInfo.processInfo.environment["ER_DEV_EXPECT_SPEECH"] == "1" {
+            XCTAssertTrue(transcripts.joined().lowercased().contains("chest pain"), "Deepgram transcript: \(transcripts)")
+        }
+
+        try await service.endShift()
+        _ = try await settle(service)
+        try await service.close()
+    }
+
+    /// The `TranscriptReady` texts in the patient's server history.
+    private func serverTranscripts(_ drill: Drill, patient: UUID) async throws -> [String] {
+        let path = "/v1/patients/\(patient.uuidString.lowercased())/events?since=0&limit=500"
+        var request = URLRequest(url: URL(string: drill.origin + path)!, timeoutInterval: 10)
+        request.setValue("Bearer \(drill.token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        var found: [String] = []
+        func walk(_ value: Any) {
+            if let object = value as? [String: Any] {
+                if let ready = object["TranscriptReady"] as? [String: Any], let text = ready["text"] as? String {
+                    found.append(text)
+                }
+                object.values.forEach(walk)
+            } else if let array = value as? [Any] {
+                array.forEach(walk)
+            }
+        }
+        walk(try JSONSerialization.jsonObject(with: data))
+        return found
     }
 }
 

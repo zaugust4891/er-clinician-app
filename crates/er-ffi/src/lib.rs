@@ -1,4 +1,5 @@
-//! Durable local phone boundary. Network, hardware capture and generation are later steps.
+//! Durable local phone boundary: the offline core, sync and the platform
+//! recorder's hand-off. Generation is a later step.
 //!
 //! Every handwritten export enters `ffi_guard`. Step 2 must additionally fault
 //! stateful handles on panic and require close/reopen/replay; catching unwind is
@@ -36,6 +37,16 @@ pub enum FfiError {
     Busy,
     #[error("ER_INTERNAL")]
     Internal,
+}
+
+/// A Swift callback (recorder, token source) that throws an error of another
+/// type. Without this conversion UniFFI panics on the core's command thread and
+/// faults the device; the reason text is foreign and may hold anything, so it is
+/// dropped.
+impl From<uniffi::UnexpectedUniFFICallbackError> for FfiError {
+    fn from(_: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Internal
+    }
 }
 
 /// Local configuration only. Passing this record does not open/create a store.
@@ -200,5 +211,7 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+mod capture_tests;
 mod device;
 pub use device::*;

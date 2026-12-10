@@ -7,20 +7,36 @@ private final class RustSession: @unchecked Sendable {
     let queue = DispatchQueue(label: "app.ernote.rust-service", qos: .userInitiated)
     let networkQueue = DispatchQueue(label: "app.ernote.sync-network", qos: .utility)
     let config: DeviceConfig
+    let recorder: ChunkRecorder?
     private var device: ErDevice?
     private var closed = false
 
-    init(config: DeviceConfig) { self.config = config }
+    init(config: DeviceConfig, recorder: ChunkRecorder?) {
+        self.config = config
+        self.recorder = recorder
+    }
 
     func perform<T: Sendable>(_ action: @escaping @Sendable (ErDevice) throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             queue.async { [self] in
                 do {
                     guard !closed else { throw FfiError.Closed }
-                    if device == nil { device = try ErDevice(config: config) }
+                    if device == nil {
+                        if let recorder { device = try ErDevice.withRecorder(config: config, recorder: recorder) }
+                        else { device = try ErDevice(config: config) }
+                    }
                     continuation.resume(returning: try action(device!))
                 } catch { continuation.resume(throwing: error) }
             }
+        }
+    }
+
+    /// The recorder's "a chunk is ready" nudge. Asynchronous, so the recorder never
+    /// waits on this queue; a missed nudge is caught by the next stop or launch.
+    func collectAudio() {
+        queue.async { [self] in
+            guard !closed, let device else { return }
+            _ = try? device.collectAudio()
         }
     }
 
@@ -68,7 +84,8 @@ private final class ChangeListener: DeviceChangeListener, @unchecked Sendable {
 @MainActor
 public final class RustDeviceService: DeviceService {
     public let availability = ServiceAvailability.localCore
-    public let supportsRecording = false
+    /// Recording needs a recorder; without one the core reports it unavailable.
+    public var supportsRecording: Bool { session.recorder != nil }
     public let supportsGeneration = false
     public private(set) var snapshot = DeviceSnapshot()
     public var onChange: (() -> Void)?
@@ -106,9 +123,86 @@ public final class RustDeviceService: DeviceService {
         snapshot = try await session.perform { try readSnapshot($0) }
     }
 
-    public init(databaseURL: URL, accountScope: String) {
-        session = RustSession(config: DeviceConfig(databasePath: databaseURL.path, accountScope: accountScope))
+    /// - Parameter recorder: the platform recorder; `nil` keeps recording unavailable.
+    public init(databaseURL: URL, accountScope: String, recorder: ChunkRecorder? = nil) {
+        session = RustSession(
+            config: DeviceConfig(databasePath: databaseURL.path, accountScope: accountScope),
+            recorder: recorder
+        )
+        // Both callbacks run on the recorder's queue: schedule, never wait.
+        recorder?.setCallbacks(
+            chunkReady: { [weak session = self.session] in session?.collectAudio() },
+            systemStop: { [weak self] stop in
+                Task { @MainActor [weak self] in await self?.handleSystemStop(stop) }
+            }
+        )
     }
+
+    public func startRecording(for id: UUID) async throws {
+        guard let recorder = session.recorder else { throw DeviceServiceError.unavailable }
+        // Permission is asked here, on the app's side, never from Rust's thread.
+        guard await recorder.prepare() else { throw DeviceServiceError.microphoneUnavailable }
+        try await mutate { _ = try $0.startCapture(patientId: id.uuidString, atMs: epochNow()) }
+    }
+
+    public func pauseRecording(for id: UUID) async throws {
+        try await mutate { device in
+            do {
+                try device.pause(patientId: id.uuidString, atMs: epochNow(), reason: .clinician)
+            } catch {
+                // A failed recorder stop leaves the stop pending in the core; the
+                // second call commits it. Any other refusal fails the same way again.
+                try device.pause(patientId: id.uuidString, atMs: epochNow(), reason: .clinician)
+            }
+        }
+    }
+
+    public func recoverRecording(for id: UUID) async throws {
+        try await mutate { _ = try $0.recoverInterrupted(patientId: id.uuidString) }
+    }
+
+    /// The input stopped by itself (a call, an input change, a reset, a write
+    /// failure). Pause that segment at the end of its last audio. A newer segment
+    /// (the clinician already resumed) and a segment already paused are left alone.
+    private func handleSystemStop(_ stop: ChunkRecorder.SystemStop) async {
+        let reason: PauseReason
+        switch stop.reason {
+        case .interrupted: reason = .audioInterrupted
+        case .routeChanged: reason = .audioRouteChanged
+        case .mediaServicesReset: reason = .mediaServicesReset
+        case .failed: reason = .recorderFailed
+        }
+        do {
+            snapshot = try await session.perform { device in
+                let patient = try device.snapshot().patients.first { $0.id == stop.patientID }
+                if let patient, patient.recording.segmentId == stop.segmentID {
+                    switch patient.recording.status {
+                    case .recording, .pendingStop:
+                        let at = max(stop.atMs, patient.recording.boundaryAtMs ?? 0)
+                        do { try device.pause(patientId: stop.patientID, atMs: at, reason: reason) }
+                        catch FfiError.InvalidInput {
+                            // Another control moved the clock past the audio's end.
+                            try device.pause(patientId: stop.patientID, atMs: epochNow(), reason: reason)
+                        }
+                    default: break
+                    }
+                }
+                return try readSnapshot(device)
+            }
+            onChange?()
+        } catch {
+            // The core still shows recording. The clinician's pause, or recovery at the
+            // next launch, closes the segment at the last finished chunk.
+        }
+    }
+
+    #if DEBUG
+    /// Tests only: run `body` on the service queue, where no core command is running
+    /// (used to copy the store as a crash would leave it).
+    public func withCoreIdle(_ body: @escaping @Sendable () throws -> Void) async throws {
+        try await session.perform { _ in try body() }
+    }
+    #endif
 
     public func load() async throws {
         snapshot = try await session.perform { try readSnapshot($0) }
@@ -225,11 +319,27 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         let consent: ConsentStatus
         switch patient.consent.status { case .unknown: consent = .unknown; case .granted: consent = .granted; case .declined: consent = .declined; case .revoked: consent = .revoked }
         let recorder: RecorderStatus
-        switch patient.recording.status { case .paused: recorder = .paused; case .interrupted: recorder = .interrupted; case .pendingStop: recorder = .pendingStop; default: recorder = .unavailable }
+        switch patient.recording.status {
+        case .recording: recorder = .recording
+        case .paused: recorder = .paused
+        case .interrupted: recorder = .interrupted
+        case .pendingStop: recorder = .pendingStop
+        case .ready, .unavailable: recorder = patient.recording.hardwareAvailable ? .ready : .unavailable
+        }
         return PatientView(id: id, displayLabel: patient.room ?? "Unassigned room", chiefComplaint: patient.complaint,
             consent: consent, captureMode: patient.recording.solo ? .soloDictation : .ambient, recorder: recorder,
-            context: context, note: note.manualDraft ?? "", generatedSections: [note.hpi, note.ros, note.exam, note.mdm, note.dispositionText].compactMap { $0 }, objectiveLines: note.results + note.medications + note.diagnoses)
+            context: context, note: note.manualDraft ?? "", generatedSections: [note.hpi, note.ros, note.exam, note.mdm, note.dispositionText].compactMap { $0 }, objectiveLines: note.results + note.medications + note.diagnoses,
+            canRecord: patient.recording.solo ? patient.soloEligible : patient.ambientEligible,
+            pauseReason: patient.recording.reason)
     }
+    let chunks = try device.audioStatus()
+    // While recording, the chunk being written is a `.partial` file: expected, not a problem.
+    let recording = patients.contains { $0.recorder == .recording }
+    let leftovers = recording ? chunks.unfinishedFiles - min(chunks.unfinishedFiles, 1) : chunks.unfinishedFiles
+    let audio = AudioPresentation(
+        awaitingUpload: chunks.awaitingUpload, awaitingTranscript: chunks.awaitingTranscript, processed: chunks.processed,
+        needsAttention: chunks.rejected + chunks.unclaimedFiles + leftovers + chunks.missingChunks + chunks.segmentsWithoutAudio
+    )
     let preferences = try state.definitions.filter { !$0.archived }.map { definition -> SavedPreference in
         guard let id = UUID(uuidString: definition.id) else { throw FfiError.Internal }
         let kind: PreferenceKind
@@ -237,5 +347,5 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         return SavedPreference(id: id, section: definition.name, instructions: definition.sections.first?.instructions ?? definition.instructions, isDefault: definition.isDefault, version: definition.version, kind: kind, archived: definition.archived)
     }
     let delivery = try device.syncStatus()
-    return DeviceSnapshot(sync: SyncPresentation(status: delivery.status, queued: delivery.queuedEvents, awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts), shiftID: state.shift.flatMap { UUID(uuidString: $0.id) }, selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)), patients: patients, preferences: preferences, revision: state.revision)
+    return DeviceSnapshot(sync: SyncPresentation(status: delivery.status, queued: delivery.queuedEvents, awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts), shiftID: state.shift.flatMap { UUID(uuidString: $0.id) }, selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)), patients: patients, preferences: preferences, revision: state.revision, audio: audio)
 }

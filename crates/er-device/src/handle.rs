@@ -61,7 +61,7 @@ impl DeviceHandle {
     pub fn open(config: DeviceConfig) -> Result<Self> {
         Self::open_inner(move || DeviceCore::open(config))
     }
-    #[cfg(any(test, feature = "test-support"))]
+    /// Open with the platform recorder; its callbacks run on the owner thread.
     pub fn open_with_capture(
         config: DeviceConfig,
         capture: Box<dyn crate::CaptureAdapter>,

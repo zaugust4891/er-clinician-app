@@ -39,7 +39,11 @@ All four commits below are pushed to `master`.
 | G6 | **Done (2026-12-09).** Debug-only Development connection screen; token in memory; `/v1/me` binding shown before connecting. Simulator drill: a lab reached "up to date" through the real adapter against the local HTTPS stack | `33eccea`; clean-tree drill at `b3edf1a` | Nothing for the Simulator |
 | G9 | **Done (2026-12-09).** `BoundedTokenSource`: bounded wait, refuses the main thread, typed outcome. Simulator: a 401 on every round, refreshed by an async main-actor fetch, completes | `33eccea` | Keychain accessibility class when Step 5 stores real tokens |
 | G8 | **Documented (2026-12-09).** Phone profile in `ios-development.md`: proxy on `DEV_TLS_BIND=0.0.0.0` (the API stays on loopback), presign host `<mac>.local:9443`, root profile plus full trust | `2ca6f19`, `b3edf1a` | T15: the phone drill |
-| G5, G10–G14 | Not started | — | — |
+| G10 | **Implemented (2026-12-10).** AAC-LC, 16 kHz mono `.m4a`, 30 s chunks (Zach's choice), no VAD; D8 and the Step 4 milestone updated | Uncommitted (2026-12-10) | Zach's confirmation of the codec; Deepgram decoding (G13) |
+| G11 | **Implemented; synthetic path passes in the Simulator (2026-12-10).** Interface version 4, `ChunkRecorder` (own queue, bounded waits, main thread refused, G3 QoS), microphone and synthetic inputs, typed system-stop pauses, hosted `RecorderTests`; both Apple scripts pass with no Thread Performance Checker output | Uncommitted (2026-12-10) | The real microphone hasn't run: it needs macOS microphone access for Simulator (Zach), then the opt-in test. Clean-tree evidence after the commit; device checks |
+| G12 | **Done (2026-12-10).** The Step 4 gate is split into Simulator and device checks in `phase5.md` and the Step 4 record; Simulator microphone grant documented | Uncommitted (2026-12-10) | — |
+| G13 | **Partly done (2026-12-10).** Hosted kill-and-recover test passes; recording drill (upload → transcript → release) passes on the local stack with the canned transcript; procedures documented | Uncommitted (2026-12-10) | `simctl terminate` repeats, Deepgram with a key, phone kills, battery baseline |
+| G5, G14 | Not started | — | — |
 
 **Local evidence (Xcode 27.2):**
 - `cargo test -p er-device`: 31 pass, including the new QoS test.
@@ -563,7 +567,7 @@ Also update the stale status lines:
 | Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | **Passed 2026-12-09** at `5435910` (clean): Debug 11/11, including protection class; Release 3/3. The panic test stays Simulator-only | Passed on 26.6 (run `48172796337`, after G15) and on `xcode-27`, Xcode 27.2, iPhone 17 (run `48429198390`) |
 | Step 2 persistent slice | App launched and created its store; drill not recorded | **Passed 2026-12-09:** every drill check, after a force-quit and after a minute locked | Same as Step 1 |
 | Step 3 sync | **Passed 2026-12-09** (iPhone 17, iOS 27.2, local HTTPS stack, clean tree at `b3edf1a`): a lab confirmed through the real adapter; a forced refresh after 401 completes without hanging | Open: T15 (G8 profile documented) | The drill tests skip without a server; the Rust network gate runs in Application |
-| Step 4 recording | Blocked (G10, G11) | Blocked (G11–G13) | Not covered |
+| Step 4 recording | **Hosted checks pass (2026-12-10, dirty tree):** `RecorderTests` drive the real recorder through the core; the recording drill passes on the local HTTPS stack with the canned transcript. Open: Mac microphone, `simctl terminate` repeats, Deepgram | Open: every device-only check in the Step 4 record | `RecorderTests` run in Bridge Apple; the drills skip without a server |
 
 *History:* the first local `check-apple-shell.sh` run used Xcode 26.6's `xcodebuild`. The test
 runner hung before connecting to a Simulator that Xcode 27.2 had booted, and logged "unable to

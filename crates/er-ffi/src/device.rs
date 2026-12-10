@@ -94,6 +94,7 @@ impl ErDevice {
 }
 #[uniffi::export]
 impl ErDevice {
+    /// Open without a recorder: recording stays unavailable.
     #[uniffi::constructor]
     pub fn new(config: DeviceConfig) -> Result<Arc<Self>, FfiError> {
         ffi_guard(|| {
@@ -105,6 +106,26 @@ impl ErDevice {
                 })?,
             }))
         })
+    }
+    /// Open with the platform recorder. Its callbacks run on the core's command
+    /// thread; see [`CaptureAdapter`].
+    #[uniffi::constructor]
+    pub fn with_recorder(
+        config: DeviceConfig,
+        recorder: Box<dyn CaptureAdapter>,
+    ) -> Result<Arc<Self>, FfiError> {
+        ffi_guard(AssertUnwindSafe(|| {
+            let config = super::validate_config(config)?;
+            Ok(Arc::new(Self {
+                handle: DeviceHandle::open_with_capture(
+                    er_device::DeviceConfig {
+                        database_path: config.database_path,
+                        account_scope: config.account_scope,
+                    },
+                    Box::new(RecorderAdapter(recorder)),
+                )?,
+            }))
+        }))
     }
     pub fn close(&self) -> Result<(), FfiError> {
         ffi_guard(AssertUnwindSafe(|| self.handle.close().map_err(Into::into)))
@@ -430,9 +451,10 @@ impl ErDevice {
     }
 }
 
+/// 4: the platform recorder and recording commands (Step 4).
 #[uniffi::export]
 pub fn device_interface_version() -> Result<u32, FfiError> {
-    ffi_guard(|| Ok(3))
+    ffi_guard(|| Ok(4))
 }
 
 impl From<DeviceError> for FfiError {
@@ -984,5 +1006,169 @@ impl ErDevice {
                 .poll_synchronization(config, Arc::new(TokenAdapter(tokens)))?
                 .into())
         }))
+    }
+}
+
+/// The platform recorder (Step 4). It encodes chunk files into `directory` and
+/// hands each one over by renaming it, following the rules in
+/// `er_device::audio`. Rust calls these methods on its command thread while the
+/// command that needs them is running, so an implementation must:
+/// - answer `available` from cached state, without waiting;
+/// - never call back into `ErDevice` from these methods (that waits for this
+///   same thread), and never wait on the queue or actor that is waiting for the
+///   command, including the main thread;
+/// - return from `stop` only after every chunk, including the trailing one, is
+///   renamed into place, and return success from `stop` when nothing is recording.
+#[uniffi::export(callback_interface)]
+pub trait CaptureAdapter: Send + Sync {
+    fn available(&self) -> bool;
+    fn start(
+        &self,
+        patient_id: String,
+        segment_id: String,
+        solo: bool,
+        directory: String,
+    ) -> Result<(), FfiError>;
+    fn stop(&self) -> Result<(), FfiError>;
+}
+struct RecorderAdapter(Box<dyn CaptureAdapter>);
+impl er_device::CaptureAdapter for RecorderAdapter {
+    fn available(&self) -> bool {
+        self.0.available()
+    }
+    fn start(
+        &mut self,
+        patient: Uuid,
+        segment: Uuid,
+        solo: bool,
+        directory: &std::path::Path,
+    ) -> er_device::Result<()> {
+        let directory = directory.to_str().ok_or(DeviceError::Storage)?.to_owned();
+        self.0
+            .start(patient.to_string(), segment.to_string(), solo, directory)
+            .map_err(recorder_error)
+    }
+    fn stop(&mut self) -> er_device::Result<()> {
+        self.0.stop().map_err(recorder_error)
+    }
+}
+/// A recorder failure keeps its category where the caller can act on it (try
+/// again, free storage); anything else means the recorder couldn't do it.
+fn recorder_error(error: FfiError) -> DeviceError {
+    match error {
+        FfiError::Busy => DeviceError::Busy,
+        FfiError::Storage => DeviceError::Storage,
+        FfiError::Internal => DeviceError::Internal,
+        _ => DeviceError::InvalidState,
+    }
+}
+
+/// Why a recording stopped. Fixed codes only: the reason is stored and shown,
+/// so it never carries free text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PauseReason {
+    /// The clinician paused or stopped.
+    Clinician,
+    /// The system took the microphone (a call, Siri, another app's session).
+    AudioInterrupted,
+    /// The audio input changed or the recorder's engine was reconfigured.
+    AudioRouteChanged,
+    /// The system's media services restarted.
+    MediaServicesReset,
+    /// The recorder failed on its own (for example, a file could not be written).
+    RecorderFailed,
+}
+impl PauseReason {
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::Clinician => "clinician_pause",
+            Self::AudioInterrupted => "audio_interrupted",
+            Self::AudioRouteChanged => "audio_route_changed",
+            Self::MediaServicesReset => "media_services_reset",
+            Self::RecorderFailed => "recorder_failed",
+        }
+    }
+}
+
+/// Where the phone's audio chunks are. Counts only: no audio, paths or URLs.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AudioStatusDto {
+    /// Owned by the core, waiting for the network.
+    pub awaiting_upload: u64,
+    /// Accepted by the server; the file stays until its transcript arrives.
+    pub awaiting_transcript: u64,
+    /// Transcribed by the server; the local file is deleted.
+    pub processed: u64,
+    /// Refused locally or by the server. Kept on disk; needs attention.
+    pub rejected: u64,
+    /// Finished files waiting behind an earlier chunk that hasn't arrived yet.
+    pub not_yet_collected: u64,
+    /// Files that belong to no known segment. Left untouched.
+    pub unclaimed_files: u64,
+    /// Temporary files left by a recorder that stopped mid-chunk. Never uploaded.
+    pub unfinished_files: u64,
+    /// Positions that never arrived in a stopped segment.
+    pub missing_chunks: u64,
+    /// Stopped segments with no usable audio.
+    pub segments_without_audio: u64,
+}
+impl From<er_device::AudioView> for AudioStatusDto {
+    fn from(v: er_device::AudioView) -> Self {
+        Self {
+            awaiting_upload: v.awaiting_upload,
+            awaiting_transcript: v.awaiting_transcript,
+            processed: v.processed,
+            rejected: v.rejected,
+            not_yet_collected: v.not_yet_collected,
+            unclaimed_files: v.unclaimed_files,
+            unfinished_files: v.unfinished_files,
+            missing_chunks: v.missing_chunks,
+            segments_without_audio: v.segments_without_audio,
+        }
+    }
+}
+
+#[uniffi::export]
+impl ErDevice {
+    /// Start a new segment for the selected patient and return its ID. Ambient
+    /// needs granted consent; solo does not. The recorder's `start` has run, and
+    /// succeeded, before this returns. Resuming after a pause is another call:
+    /// a new segment, with chunk positions from 0.
+    pub fn start_capture(&self, patient_id: String, at_ms: i64) -> Result<String, FfiError> {
+        self.call(true, move |c| {
+            c.start_capture(er_device::core::id(&patient_id)?, at_ms)
+        })
+    }
+    /// Stop the patient's recording at `at_ms`, after the recorder has renamed
+    /// its last chunk, then seal the segment. A failed recorder stop leaves the
+    /// patient pending-stop; calling again finishes it.
+    pub fn pause(
+        &self,
+        patient_id: String,
+        at_ms: i64,
+        reason: PauseReason,
+    ) -> Result<(), FfiError> {
+        self.call(true, move |c| {
+            c.pause(
+                er_device::core::id(&patient_id)?,
+                at_ms,
+                reason.code().into(),
+            )
+        })
+    }
+    /// The recorder's "a chunk is ready" nudge: take ownership of finished
+    /// chunks. Carries no data, so a late or repeated nudge is harmless.
+    pub fn collect_audio(&self) -> Result<AudioStatusDto, FfiError> {
+        self.call(true, |c| Ok(c.collect_audio()?.into()))
+    }
+    pub fn audio_status(&self) -> Result<AudioStatusDto, FfiError> {
+        self.call(false, |c| Ok(c.audio_status()?.into()))
+    }
+    /// Close a segment the app was killed in, at the end of the last chunk the
+    /// recorder finished, and return that time. Never restarts the microphone.
+    pub fn recover_interrupted(&self, patient_id: String) -> Result<i64, FfiError> {
+        self.call(true, move |c| {
+            c.recover_interrupted(er_device::core::id(&patient_id)?)
+        })
     }
 }

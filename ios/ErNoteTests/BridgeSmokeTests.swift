@@ -39,7 +39,7 @@ final class BridgeSmokeTests: XCTestCase {
         XCTAssertFalse(reopened.supportsRecording)
         XCTAssertFalse(reopened.supportsGeneration)
         try await reopened.close()
-        XCTAssertEqual(try deviceInterfaceVersion(), 3)
+        XCTAssertEqual(try deviceInterfaceVersion(), 4)
     }
     func testProductionBridgeAndConfigRoundTrip() throws {
         XCTAssertEqual(try ping(), "pong")

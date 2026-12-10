@@ -609,9 +609,17 @@ public protocol ErDeviceProtocol: AnyObject, Sendable {
 
     func addPatient(complaint: String, room: String?, atMs: Int64) throws  -> String
 
+    func audioStatus() throws  -> AudioStatusDto
+
     func chartContext(patientId: String) throws  -> [ChartContextDto]
 
     func close() throws
+
+    /**
+     * The recorder's "a chunk is ready" nudge: take ownership of finished
+     * chunks. Carries no data, so a late or repeated nudge is harmless.
+     */
+    func collectAudio() throws  -> AudioStatusDto
 
     func definitionVersions(definitionId: String) throws  -> [DefinitionDto]
 
@@ -625,6 +633,13 @@ public protocol ErDeviceProtocol: AnyObject, Sendable {
 
     func note(patientId: String) throws  -> NoteDto
 
+    /**
+     * Stop the patient's recording at `at_ms`, after the recorder has renamed
+     * its last chunk, then seal the segment. A failed recorder stop leaves the
+     * patient pending-stop; calling again finishes it.
+     */
+    func pause(patientId: String, atMs: Int64, reason: PauseReason) throws
+
     func pollSync(config: SyncConfigDto, tokens: AccessTokenSource) throws  -> SyncStatusDto
 
     func recordDataReviewed(patientId: String, text: String, atMs: Int64) throws
@@ -634,6 +649,12 @@ public protocol ErDeviceProtocol: AnyObject, Sendable {
     func recordMedication(patientId: String, input: MedicationInput, atMs: Int64) throws
 
     func recordObjective(patientId: String, input: ObjectiveInput, atMs: Int64) throws
+
+    /**
+     * Close a segment the app was killed in, at the end of the last chunk the
+     * recorder finished, and return that time. Never restarts the microphone.
+     */
+    func recoverInterrupted(patientId: String) throws  -> Int64
 
     func restoreDefinition(definitionId: String, version: UInt64, expectedVersion: UInt64) throws
 
@@ -660,6 +681,14 @@ public protocol ErDeviceProtocol: AnyObject, Sendable {
     func sign(patientId: String, atMs: Int64) throws
 
     func snapshot() throws  -> DeviceSnapshotDto
+
+    /**
+     * Start a new segment for the selected patient and return its ID. Ambient
+     * needs granted consent; solo does not. The recorder's `start` has run, and
+     * succeeded, before this returns. Resuming after a pause is another call:
+     * a new segment, with chunk positions from 0.
+     */
+    func startCapture(patientId: String, atMs: Int64) throws  -> String
 
     func startShift(atMs: Int64) throws  -> String
 
@@ -709,6 +738,9 @@ open class ErDevice: ErDeviceProtocol, @unchecked Sendable {
     public func uniffiCloneHandle() -> UInt64 {
         return try! rustCall { uniffi_er_ffi_fn_clone_erdevice(self.handle, $0) }
     }
+    /**
+     * Open without a recorder: recording stays unavailable.
+     */
 public convenience init(config: DeviceConfig)throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeFfiError_lift) {
@@ -730,6 +762,20 @@ public convenience init(config: DeviceConfig)throws  {
     }
 
 
+    /**
+     * Open with the platform recorder. Its callbacks run on the core's command
+     * thread; see [`CaptureAdapter`].
+     */
+public static func withRecorder(config: DeviceConfig, recorder: CaptureAdapter)throws  -> ErDevice  {
+    return try  FfiConverterTypeErDevice_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_er_ffi_fn_constructor_erdevice_with_recorder(
+        FfiConverterTypeDeviceConfig_lower(config),
+        FfiConverterCallbackInterfaceCaptureAdapter_lower(recorder),uniffiCallStatus
+    )
+})
+}
+
 
 
 open func addPatient(complaint: String, room: String?, atMs: Int64)throws  -> String  {
@@ -740,6 +786,15 @@ open func addPatient(complaint: String, room: String?, atMs: Int64)throws  -> St
         FfiConverterString.lower(complaint),
         FfiConverterOptionString.lower(room),
         FfiConverterInt64.lower(atMs),uniffiCallStatus
+    )
+})
+}
+
+open func audioStatus()throws  -> AudioStatusDto  {
+    return try  FfiConverterTypeAudioStatusDto_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_er_ffi_fn_method_erdevice_audio_status(
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -760,6 +815,19 @@ open func close()throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) 
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+
+    /**
+     * The recorder's "a chunk is ready" nudge: take ownership of finished
+     * chunks. Carries no data, so a late or repeated nudge is harmless.
+     */
+open func collectAudio()throws  -> AudioStatusDto  {
+    return try  FfiConverterTypeAudioStatusDto_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_er_ffi_fn_method_erdevice_collect_audio(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
 
 open func definitionVersions(definitionId: String)throws  -> [DefinitionDto]  {
@@ -822,6 +890,22 @@ open func note(patientId: String)throws  -> NoteDto  {
 })
 }
 
+    /**
+     * Stop the patient's recording at `at_ms`, after the recorder has renamed
+     * its last chunk, then seal the segment. A failed recorder stop leaves the
+     * patient pending-stop; calling again finishes it.
+     */
+open func pause(patientId: String, atMs: Int64, reason: PauseReason)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_er_ffi_fn_method_erdevice_pause(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(patientId),
+        FfiConverterInt64.lower(atMs),
+        FfiConverterTypePauseReason_lower(reason),uniffiCallStatus
+    )
+}
+}
+
 open func pollSync(config: SyncConfigDto, tokens: AccessTokenSource)throws  -> SyncStatusDto  {
     return try  FfiConverterTypeSyncStatusDto_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
         uniffiCallStatus in
@@ -877,6 +961,20 @@ open func recordObjective(patientId: String, input: ObjectiveInput, atMs: Int64)
         FfiConverterInt64.lower(atMs),uniffiCallStatus
     )
 }
+}
+
+    /**
+     * Close a segment the app was killed in, at the end of the last chunk the
+     * recorder finished, and return that time. Never restarts the microphone.
+     */
+open func recoverInterrupted(patientId: String)throws  -> Int64  {
+    return try  FfiConverterInt64.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_er_ffi_fn_method_erdevice_recover_interrupted(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(patientId),uniffiCallStatus
+    )
+})
 }
 
 open func restoreDefinition(definitionId: String, version: UInt64, expectedVersion: UInt64)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
@@ -1014,6 +1112,23 @@ open func snapshot()throws  -> DeviceSnapshotDto  {
 })
 }
 
+    /**
+     * Start a new segment for the selected patient and return its ID. Ambient
+     * needs granted consent; solo does not. The recorder's `start` has run, and
+     * succeeded, before this returns. Resuming after a pause is another call:
+     * a new segment, with chunk positions from 0.
+     */
+open func startCapture(patientId: String, atMs: Int64)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_er_ffi_fn_method_erdevice_start_capture(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(patientId),
+        FfiConverterInt64.lower(atMs),uniffiCallStatus
+    )
+})
+}
+
 open func startShift(atMs: Int64)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
         uniffiCallStatus in
@@ -1100,6 +1215,145 @@ public func FfiConverterTypeErDevice_lower(_ value: ErDevice) -> UInt64 {
 }
 
 
+
+
+/**
+ * Where the phone's audio chunks are. Counts only: no audio, paths or URLs.
+ */
+public struct AudioStatusDto: Equatable, Hashable {
+    /**
+     * Owned by the core, waiting for the network.
+     */
+    public let awaitingUpload: UInt64
+    /**
+     * Accepted by the server; the file stays until its transcript arrives.
+     */
+    public let awaitingTranscript: UInt64
+    /**
+     * Transcribed by the server; the local file is deleted.
+     */
+    public let processed: UInt64
+    /**
+     * Refused locally or by the server. Kept on disk; needs attention.
+     */
+    public let rejected: UInt64
+    /**
+     * Finished files waiting behind an earlier chunk that hasn't arrived yet.
+     */
+    public let notYetCollected: UInt64
+    /**
+     * Files that belong to no known segment. Left untouched.
+     */
+    public let unclaimedFiles: UInt64
+    /**
+     * Temporary files left by a recorder that stopped mid-chunk. Never uploaded.
+     */
+    public let unfinishedFiles: UInt64
+    /**
+     * Positions that never arrived in a stopped segment.
+     */
+    public let missingChunks: UInt64
+    /**
+     * Stopped segments with no usable audio.
+     */
+    public let segmentsWithoutAudio: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Owned by the core, waiting for the network.
+         */awaitingUpload: UInt64,
+        /**
+         * Accepted by the server; the file stays until its transcript arrives.
+         */awaitingTranscript: UInt64,
+        /**
+         * Transcribed by the server; the local file is deleted.
+         */processed: UInt64,
+        /**
+         * Refused locally or by the server. Kept on disk; needs attention.
+         */rejected: UInt64,
+        /**
+         * Finished files waiting behind an earlier chunk that hasn't arrived yet.
+         */notYetCollected: UInt64,
+        /**
+         * Files that belong to no known segment. Left untouched.
+         */unclaimedFiles: UInt64,
+        /**
+         * Temporary files left by a recorder that stopped mid-chunk. Never uploaded.
+         */unfinishedFiles: UInt64,
+        /**
+         * Positions that never arrived in a stopped segment.
+         */missingChunks: UInt64,
+        /**
+         * Stopped segments with no usable audio.
+         */segmentsWithoutAudio: UInt64) {
+        self.awaitingUpload = awaitingUpload
+        self.awaitingTranscript = awaitingTranscript
+        self.processed = processed
+        self.rejected = rejected
+        self.notYetCollected = notYetCollected
+        self.unclaimedFiles = unclaimedFiles
+        self.unfinishedFiles = unfinishedFiles
+        self.missingChunks = missingChunks
+        self.segmentsWithoutAudio = segmentsWithoutAudio
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AudioStatusDto: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAudioStatusDto: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AudioStatusDto {
+        return
+            try AudioStatusDto(
+                awaitingUpload: FfiConverterUInt64.read(from: &buf),
+                awaitingTranscript: FfiConverterUInt64.read(from: &buf),
+                processed: FfiConverterUInt64.read(from: &buf),
+                rejected: FfiConverterUInt64.read(from: &buf),
+                notYetCollected: FfiConverterUInt64.read(from: &buf),
+                unclaimedFiles: FfiConverterUInt64.read(from: &buf),
+                unfinishedFiles: FfiConverterUInt64.read(from: &buf),
+                missingChunks: FfiConverterUInt64.read(from: &buf),
+                segmentsWithoutAudio: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AudioStatusDto, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.awaitingUpload, into: &buf)
+        FfiConverterUInt64.write(value.awaitingTranscript, into: &buf)
+        FfiConverterUInt64.write(value.processed, into: &buf)
+        FfiConverterUInt64.write(value.rejected, into: &buf)
+        FfiConverterUInt64.write(value.notYetCollected, into: &buf)
+        FfiConverterUInt64.write(value.unclaimedFiles, into: &buf)
+        FfiConverterUInt64.write(value.unfinishedFiles, into: &buf)
+        FfiConverterUInt64.write(value.missingChunks, into: &buf)
+        FfiConverterUInt64.write(value.segmentsWithoutAudio, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAudioStatusDto_lift(_ buf: RustBuffer) throws -> AudioStatusDto {
+    return try FfiConverterTypeAudioStatusDto.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAudioStatusDto_lower(_ value: AudioStatusDto) -> RustBuffer {
+    return FfiConverterTypeAudioStatusDto.lower(value)
+}
 
 
 public struct ChartContextDto: Equatable, Hashable {
@@ -2907,6 +3161,112 @@ public func FfiConverterTypeObjectiveInput_lower(_ value: ObjectiveInput) -> Rus
 
 
 
+/**
+ * Why a recording stopped. Fixed codes only: the reason is stored and shown,
+ * so it never carries free text.
+ */
+
+public enum PauseReason: Equatable, Hashable {
+
+    /**
+     * The clinician paused or stopped.
+     */
+    case clinician
+    /**
+     * The system took the microphone (a call, Siri, another app's session).
+     */
+    case audioInterrupted
+    /**
+     * The audio input changed or the recorder's engine was reconfigured.
+     */
+    case audioRouteChanged
+    /**
+     * The system's media services restarted.
+     */
+    case mediaServicesReset
+    /**
+     * The recorder failed on its own (for example, a file could not be written).
+     */
+    case recorderFailed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PauseReason: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePauseReason: FfiConverterRustBuffer {
+    typealias SwiftType = PauseReason
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PauseReason {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        case 1: return .clinician
+
+        case 2: return .audioInterrupted
+
+        case 3: return .audioRouteChanged
+
+        case 4: return .mediaServicesReset
+
+        case 5: return .recorderFailed
+
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PauseReason, into buf: inout [UInt8]) {
+        switch value {
+
+
+        case .clinician:
+            writeInt(&buf, Int32(1))
+
+
+        case .audioInterrupted:
+            writeInt(&buf, Int32(2))
+
+
+        case .audioRouteChanged:
+            writeInt(&buf, Int32(3))
+
+
+        case .mediaServicesReset:
+            writeInt(&buf, Int32(4))
+
+
+        case .recorderFailed:
+            writeInt(&buf, Int32(5))
+
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePauseReason_lift(_ buf: RustBuffer) throws -> PauseReason {
+    return try FfiConverterTypePauseReason.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePauseReason_lower(_ value: PauseReason) -> RustBuffer {
+    return FfiConverterTypePauseReason.lower(value)
+}
+
+
+
 
 public enum RecorderPhase: Equatable, Hashable {
 
@@ -3238,6 +3598,209 @@ public func FfiConverterCallbackInterfaceAccessTokenSource_lift(_ handle: UInt64
 #endif
 public func FfiConverterCallbackInterfaceAccessTokenSource_lower(_ v: AccessTokenSource) -> UInt64 {
     return FfiConverterCallbackInterfaceAccessTokenSource.lower(v)
+}
+
+
+
+
+/**
+ * The platform recorder (Step 4). It encodes chunk files into `directory` and
+ * hands each one over by renaming it, following the rules in
+ * `er_device::audio`. Rust calls these methods on its command thread while the
+ * command that needs them is running, so an implementation must:
+ * - answer `available` from cached state, without waiting;
+ * - never call back into `ErDevice` from these methods (that waits for this
+ * same thread), and never wait on the queue or actor that is waiting for the
+ * command, including the main thread;
+ * - return from `stop` only after every chunk, including the trailing one, is
+ * renamed into place, and return success from `stop` when nothing is recording.
+ */
+public protocol CaptureAdapter: AnyObject, Sendable {
+
+    func available()  -> Bool
+
+    func start(patientId: String, segmentId: String, solo: Bool, directory: String) throws
+
+    func stop() throws
+
+}
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceCaptureAdapter {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceCaptureAdapter = UniffiVTableCallbackInterfaceCaptureAdapter(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterCallbackInterfaceCaptureAdapter.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface CaptureAdapter: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterCallbackInterfaceCaptureAdapter.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface CaptureAdapter: handle missing in uniffiClone")
+            }
+        },
+        available: { (
+            uniffiHandle: UInt64,
+            uniffiOutReturn: UnsafeMutablePointer<Int8>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Bool in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceCaptureAdapter.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.available(
+                )
+            }
+
+
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterBool.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        start: { (
+            uniffiHandle: UInt64,
+            patientId: RustBuffer,
+            segmentId: RustBuffer,
+            solo: Int8,
+            directory: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceCaptureAdapter.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.start(
+                     patientId: try FfiConverterString.lift(patientId),
+                     segmentId: try FfiConverterString.lift(segmentId),
+                     solo: try FfiConverterBool.lift(solo),
+                     directory: try FfiConverterString.lift(directory)
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeFfiError_lower
+            )
+        },
+        stop: { (
+            uniffiHandle: UInt64,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceCaptureAdapter.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.stop(
+                )
+            }
+
+
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeFfiError_lower
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceCaptureAdapter> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceCaptureAdapter>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitCaptureAdapter() {
+    uniffi_er_ffi_fn_init_callback_vtable_captureadapter(UniffiCallbackInterfaceCaptureAdapter.vtablePtr)
+}
+
+// FfiConverter protocol for callback interfaces
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterCallbackInterfaceCaptureAdapter {
+    fileprivate static let handleMap = UniffiHandleMap<CaptureAdapter>()
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+extension FfiConverterCallbackInterfaceCaptureAdapter : FfiConverter {
+    typealias SwiftType = CaptureAdapter
+    typealias FfiType = UInt64
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func lift(_ handle: UInt64) throws -> SwiftType {
+        try handleMap.get(handle: handle)
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func lower(_ v: SwiftType) -> UInt64 {
+        return handleMap.insert(obj: v)
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public static func write(_ v: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(v))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceCaptureAdapter_lift(_ handle: UInt64) throws -> CaptureAdapter {
+    return try FfiConverterCallbackInterfaceCaptureAdapter.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterCallbackInterfaceCaptureAdapter_lower(_ v: CaptureAdapter) -> UInt64 {
+    return FfiConverterCallbackInterfaceCaptureAdapter.lower(v)
 }
 
 
@@ -3688,6 +4251,9 @@ public func validateConfig(config: DeviceConfig)throws  -> DeviceConfig  {
     )
 })
 }
+/**
+ * 4: the platform recorder and recording commands (Step 4).
+ */
 public func deviceInterfaceVersion()throws  -> UInt32  {
     return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
         uniffiCallStatus in
@@ -3717,16 +4283,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_er_ffi_checksum_func_validate_config() != 62443) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_er_ffi_checksum_func_device_interface_version() != 14505) {
+    if (uniffi_er_ffi_checksum_func_device_interface_version() != 10823) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_add_patient() != 1645) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_method_erdevice_audio_status() != 48841) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_chart_context() != 12675) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_close() != 2595) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_method_erdevice_collect_audio() != 12779) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_definition_versions() != 30026) {
@@ -3747,6 +4319,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_er_ffi_checksum_method_erdevice_note() != 49484) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_er_ffi_checksum_method_erdevice_pause() != 20743) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_er_ffi_checksum_method_erdevice_poll_sync() != 23879) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3760,6 +4335,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_record_objective() != 63429) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_method_erdevice_recover_interrupted() != 9519) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_restore_definition() != 51502) {
@@ -3801,6 +4379,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_er_ffi_checksum_method_erdevice_snapshot() != 23906) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_er_ffi_checksum_method_erdevice_start_capture() != 6793) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_er_ffi_checksum_method_erdevice_start_shift() != 33229) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3813,10 +4394,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_er_ffi_checksum_method_erdevice_sync_status() != 23701) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_er_ffi_checksum_constructor_erdevice_new() != 63341) {
+    if (uniffi_er_ffi_checksum_constructor_erdevice_new() != 49963) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_constructor_erdevice_with_recorder() != 62249) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_accesstokensource_access_token() != 30654) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_method_captureadapter_available() != 22286) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_method_captureadapter_start() != 13226) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_er_ffi_checksum_method_captureadapter_stop() != 3930) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_devicechangelistener_invalidated() != 38753) {
@@ -3824,6 +4417,7 @@ private let initializationResult: InitializationResult = {
     }
 
     uniffiCallbackInitAccessTokenSource()
+    uniffiCallbackInitCaptureAdapter()
     uniffiCallbackInitDeviceChangeListener()
     return InitializationResult.ok
 }()

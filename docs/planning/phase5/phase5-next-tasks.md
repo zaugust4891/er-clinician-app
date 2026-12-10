@@ -331,7 +331,12 @@ implements.
   - Proposal: AAC-LC, 16 kHz mono, `.m4a`, with no VAD in Phase 5.
   - Update D8 and the Step 4 milestone in `phase5.md` to match the implemented Swift-encodes
     hand-off.
-- [ ] **T17 — G11 bridge exports and Swift recorder** (Claude; after T16).
+  - *2026-12-09/10:* Zach chose 30-second chunks and asked for both a synthetic and a real
+    microphone pipeline, ready for Deepgram by the end of Phase 5. The proposal is
+    implemented, and D8 and the Step 4 milestone are updated.
+  - **Open:** Zach's explicit confirmation of AAC-LC with no VAD. The Deepgram run in T19 is
+    the evidence for it.
+- [x] **T17 — G11 bridge exports and Swift recorder** (Claude; after T16).
   - Bridge: the `CaptureAdapter` callback interface; `start_capture`, `pause`, `collect_audio`,
     `audio_status` and `recover_interrupted`; interface version 4; regenerated bindings;
     production symbol checks.
@@ -340,14 +345,43 @@ implements.
     notifications, converts from the real input format and runs at G3 QoS.
   - Hosted Simulator tests drive the real adapter.
   - Recording does not need T12; upload to the local stack does.
-- [ ] **T18 — G12 split the Step 4 gate** (Claude). List the Simulator checks and the
+  - *Done 2026-12-10* (Simulator). The pieces are described in the
+    [Step 4 record](../../ops/phase5-step4-implementation.md#the-apple-half-2026-12-10):
+    - bridge interface version 4, with a typed `PauseReason`; unexpected callback errors
+      become `Internal`;
+    - `ChunkRecorder` with microphone and synthetic inputs;
+    - the record controls;
+    - a Debug recording-source picker.
+  - Test results:
+    - `RecorderTests`: 12 tests, all on synthetic input.
+    - `testRecordedSpeechIsUploadedTranscribedAndReleased` passed against the local HTTPS
+      stack.
+    - Both Apple scripts pass with no Thread Performance Checker output.
+  - Clean-tree evidence waits for the commit.
+  - **Not yet run: the real microphone (`MicrophoneInput`).** With only the iOS permission
+    granted, CoreAudio aborted the Simulator test host, because Simulator has no macOS
+    microphone access. Zach needs to grant that in System Settings, then run the
+    microphone test (`TEST_RUNNER_ER_MIC_TEST=1`) and record by hand in the app.
+- [x] **T18 — G12 split the Step 4 gate** (Claude). List the Simulator checks and the
   device-only checks separately in the plan and the Step 4 record. Grant Simulator microphone
   access in macOS Settings before the first run.
+  - *Done 2026-12-10.* The split is in the `phase5.md` Step 4 gate and in the Step 4 record's
+    gate table, which shows each check's status. The microphone grant (macOS and
+    `simctl privacy`) is under "Step 4: recording" in `ios-development.md`.
 - [ ] **T19 — G13 kill-safety, decoding and battery** (Both).
   - Kill-safety: terminate mid-chunk repeatedly in the Simulator and on the phone. Check
     `.partial` handling and `recover_interrupted`. Record the worst-case audio lost.
   - Decoding: send one phone-encoded synthetic chunk through Deepgram with a dev key.
   - Battery: an untethered, screen-locked one-hour baseline.
+  - *Partly done 2026-12-10.*
+    - The hosted kill test passes. It copies the store and folder mid-chunk, then
+      relaunches and recovers, and only the `.partial` is lost.
+    - The recording drill is automated, and the procedures are in `ios-development.md`.
+  - Still open:
+    - repeated `xcrun simctl terminate` kills, with the worst case recorded (Claude or Zach);
+    - Deepgram: add `DEEPGRAM_API_KEY` to `.env`, then run the drill with
+      `TEST_RUNNER_ER_DEV_EXPECT_SPEECH=1` (Zach);
+    - the phone kills and the battery baseline (Zach).
 
 ## F. Later, not on the near-term path
 

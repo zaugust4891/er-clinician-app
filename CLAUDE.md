@@ -74,10 +74,12 @@ live/pre-PHI gates. This update supersedes historical Step 8 deferrals below.
 
 ## What's Stubbed
 
-- No iOS platform layer (audio, FFI)
+- The iOS app (Phase 5) records through the Rust device core with interface version 4.
+  - `ChunkRecorder` encodes AAC-LC, 16 kHz mono `.m4a` in 30 s chunks, from the microphone or, in Debug, synthetic speech.
+  - Hosted Simulator tests and the local-stack recording drill pass.
+  - Device-only checks, Deepgram with a key, and the battery baseline remain (Phase 5 T19; [Step 4 record](docs/ops/phase5-step4-implementation.md)).
 - No EMR/FHIR integration
-- Local mode still uses `MockTranscriber`; real speech-to-text (Deepgram) runs only in the server worker, on audio uploaded with the CLI's `audio <path>` command in remote mode
-- Real microphone capture is not wired into the pipeline yet; Phase 2 uses `MockAudioCapture`
+- The CLI's local mode still uses `MockTranscriber` and `MockAudioCapture`. Real speech-to-text (Deepgram) runs only in the server worker, on audio uploaded by the phone or by the CLI's `audio <path>` command in remote mode
 - Transcript compaction / ephemeral mode (G7) and structured exam templates (G8) are deferred to later phases
 - Local mode still summarizes and generates the MDM **inside the CLI** (`ShiftManager` `block_on`s the `Summarizer`). Remote mode (`generation_is_remote`) leaves both to the server worker
 - No device offline queue: if the server is unreachable in remote mode, `EventBus::publish` fails and the command errors visibly (Phase 5 device work)

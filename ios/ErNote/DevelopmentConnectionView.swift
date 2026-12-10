@@ -145,6 +145,16 @@ struct DevelopmentConnectionView: View {
                     Text(model.snapshot.sync.message)
                 }
             }
+            Section("Recording source") {
+                Picker("Source", selection: Binding(
+                    get: { model.recordingSource },
+                    set: { source in Task { await model.useRecordingSource(source) } }
+                )) {
+                    ForEach(WorkspaceModel.RecordingSource.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Text("Synthetic speech plays a scripted synthetic dictation through the real recorder, encoder and upload, then silence. It never uses the microphone. Change the source only while nothing is recording.")
+                    .font(.footnote)
+            }
         }
         .navigationTitle("Development connection")
     }

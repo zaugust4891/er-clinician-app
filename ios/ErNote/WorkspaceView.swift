@@ -28,7 +28,10 @@ struct WorkspaceView: View {
                     if model.snapshot.sync.awaitingConfirmation > 0 { Text("Waiting for confirmation: \(model.snapshot.sync.awaitingConfirmation)") }
                     Text("Preferences and pasted context are saved on this device.").font(.footnote)
                     Button("Synchronize") { Task { await model.synchronize() } }.disabled(!model.supportsSync || model.isWorking)
-                    Text("Recording, generation, and EMR connections are unavailable.")
+                    if let audio = model.snapshot.audio.message { Text(audio).font(.footnote) }
+                    Text(model.supportsRecording
+                         ? "Generation and EMR connections are unavailable."
+                         : "Recording, generation, and EMR connections are unavailable.")
                         .font(.footnote)
                     if let error = model.commandError {
                         Text(error).foregroundStyle(.red)
@@ -129,6 +132,42 @@ private struct PatientWorkspace: View {
     @State private var generationPreview = "Unavailable"
     #endif
 
+    private var recorderLine: String {
+        switch patient.recorder {
+        case .unavailable:
+            return model.supportsRecording ? "Microphone unavailable" : "Recording isn't available in this build."
+        case .ready: return "Not recording"
+        case .recording:
+            return patient.captureMode == .ambient ? "● Recording (ambient)" : "● Recording (solo dictation)"
+        case .pendingStop: return "Stopping…"
+        case .interrupted: return "Recording interrupted when the app closed"
+        case .waiting: return "Waiting"
+        case .paused:
+            switch patient.pauseReason {
+            case "patient_switch": return "Stopped when you switched patients"
+            case "consent_changed": return "Stopped because consent changed"
+            case "shift_ended": return "Stopped when the shift ended"
+            case "closed": return "Stopped when the app closed"
+            case "audio_interrupted": return "Stopped by a call or another app using the microphone"
+            case "audio_route_changed": return "Stopped because the microphone input changed"
+            case "media_services_reset": return "Stopped because the phone's audio system restarted"
+            case "recorder_failed": return "Stopped: a recording file couldn't be saved"
+            case "reconciled_interruption": return "Recovered after the app closed"
+            default: return "Paused"
+            }
+        }
+    }
+
+    /// Why Record is disabled, when the reason isn't already on screen.
+    private var recordHint: String? {
+        guard model.supportsRecording, !patient.canRecord,
+              patient.recorder == .ready || patient.recorder == .paused else { return nil }
+        if patient.captureMode == .ambient && patient.consent != .granted {
+            return "Ambient recording needs granted consent. Solo dictation doesn't."
+        }
+        return "Recording isn't available for this note now."
+    }
+
     var body: some View {
         Section(patient.displayLabel) {
             Picker("Workspace", selection: $page) {
@@ -160,14 +199,28 @@ private struct PatientWorkspace: View {
                 }
                 Text("Solo dictation means clinician-only narration.")
                     .font(.footnote)
-                Text("Recorder: \(patient.recorder.rawValue)")
-                Text("Microphone access is not requested in this build.")
+                Text(recorderLine)
+                    .accessibilityIdentifier("recorderStatus")
+                if let hint = recordHint { Text(hint).font(.footnote).foregroundStyle(.secondary) }
                 HStack {
-                    Button("Record") {}
-                    Button("Pause") {}
-                    Button("Resume") {}
+                    Button(patient.recorder == .paused ? "Resume" : "Record") {
+                        Task { await model.startRecording(for: patient.id) }
+                    }
+                    .disabled(!patient.canRecord || model.isWorking)
+                    Button("Pause") { Task { await model.pauseRecording(for: patient.id) } }
+                        .disabled(patient.recorder != .recording && patient.recorder != .pendingStop)
                 }
-                .disabled(true)
+                // Separate tap targets: a Form row would otherwise fire both buttons.
+                .buttonStyle(.bordered)
+                if patient.recorder == .paused {
+                    Text("Resume starts a new segment on the same visit.").font(.footnote)
+                }
+                if patient.recorder == .interrupted {
+                    Text("The app closed while recording. Recovery keeps every finished chunk and never restarts the microphone.")
+                        .font(.footnote)
+                    Button("Recover recording") { Task { await model.recoverRecording(for: patient.id) } }
+                        .disabled(model.isWorking)
+                }
             }
         case "Chart":
             Section("Chart context") {

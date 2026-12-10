@@ -22,9 +22,16 @@ pub struct DeviceConfig {
     pub account_scope: String,
 }
 
-/// The platform recorder. Rust-only until the Swift adapter is exported; the
-/// file hand-off contract is documented in [`crate::audio`].
+/// The platform recorder: Swift's AVFoundation recorder on iPhone (through the
+/// `er-ffi` callback interface), a file-writing test adapter on Linux. The file
+/// hand-off contract is documented in [`crate::audio`].
+///
+/// Every method runs on the core's command thread while a command is in
+/// progress. An implementation must not call back into the device handle from
+/// here (that waits for this very thread), and must not wait on the thread that
+/// is waiting for this command.
 pub trait CaptureAdapter: Send {
+    /// Called for every patient in every view: answer from cached state.
     fn available(&self) -> bool;
     /// Begin a new segment. Write its chunk files into `directory`, named for
     /// `segment`, and nowhere else.
@@ -132,7 +139,7 @@ impl DeviceCore {
     pub fn open(config: DeviceConfig) -> Result<Self> {
         Self::open_inner(config, Box::new(UnavailableCapture))
     }
-    #[cfg(any(test, feature = "test-support"))]
+    /// Open with the platform recorder. Without one, recording is unavailable.
     pub fn open_with_capture(
         config: DeviceConfig,
         capture: Box<dyn CaptureAdapter>,
