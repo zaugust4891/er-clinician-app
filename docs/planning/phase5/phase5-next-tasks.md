@@ -311,7 +311,9 @@ implements.
       through an async main-actor fetch.
     - The full hosted suite passed: 17 tests, with the usual device-only skip. That
       included `BoundedTokenSourceTests` (4 tests).
-  - Evidence from a dirty tree. Re-run from a clean tree after committing.
+  - Re-run from a clean tree at `b3edf1a` (manifest `source_dirty: false`): the drill passed
+    2 of 2, `check-bridge-apple.sh` and `check-apple-shell.sh` passed, and the tree stayed
+    clean. Recorded under *Simulator evidence* in `ios-development.md`.
 - [ ] **T15 — G8 physical-device network profile** (Both; after T10 and T12). Bind to the LAN
   address, use a phone-resolvable `S3_ENDPOINT_URL`, allow the firewall prompt and check
   local-network privacy. Use a private hotspot; data stays synthetic.
