@@ -12,6 +12,16 @@ Rebuild matching interface-version-3 artifacts before Mac simulator/device tests
 Production packaging requires HTTPS; `er-device/development-http` is limited to
 explicit local Rust test/development builds and rejected by production checks.
 
+**G7 decision (T12, 2026-12-09): option B, platform trust.** The phone's Rust client
+checks certificates with iOS trust (`rustls-platform-verifier`), not a bundled root
+list, so a hospital root that iOS trusts works. A certificate the phone doesn't trust,
+a redirect, or a web page where the API should answer shows as its own status
+(`network_blocked`) instead of "Waiting for a connection". The Apple deps check fails
+if bundled or native-file roots reach the device graph. Development uses the same
+single HTTPS artifact through a local TLS proxy; see
+[Step 3: sync against the local HTTPS stack](#step-3-sync-against-the-local-https-stack).
+Why, for each possible hospital network: [hospital-network-paths.md](hospital-network-paths.md).
+
 
 Step 1/2 bridge sources, the durable local core, real Swift adapter, generated bindings, packaging, and CI wiring are implemented. See the [Step 2 implementation record](phase5-step2-implementation.md) for durable commands, decisions, Linux evidence, and the Step 3 handoff. See the [Step 1 implementation record](phase5-step1-implementation.md)
 for the API, build commands, verified Linux results, and outstanding Apple gates.
@@ -262,6 +272,91 @@ Run the app (scheme **ErNote**, the phone as destination) and use only synthetic
 
 Record the device model, iOS version, date and outcome of each check. A failure in
 step 6 or 7 is a Step 2 defect, not a signing problem.
+
+## Step 3: sync against the local HTTPS stack
+
+The app accepts only HTTPS and checks certificates with iOS trust (G7 option B). The
+local stack therefore runs behind a TLS proxy (Caddy in Docker) whose certificate
+chains to a development root that you install into the Simulator, or into the phone
+for T15. Installing that root is the same procedure a TLS-inspecting hospital network
+needs for its own root ([rows 5–8](hospital-network-paths.md#the-eight-paths)), so the
+development loop rehearses it.
+
+| Port | Behind the proxy | Who uses it |
+| --- | --- | --- |
+| `https://localhost:8443` | The API on `127.0.0.1:8080` (`cargo run -p er-server`) | The app's sync, and the Development connection screen's account check |
+| `https://localhost:9443` | RustFS on `:9000` | Presigned audio uploads. The server signs them for this host when `S3_PRESIGN_ENDPOINT_URL` is set; its own S3 calls stay on `S3_ENDPOINT_URL` |
+
+### One-time setup
+
+    scripts/dev-tls.sh                                    # root + server certificate in dev/tls/ (ignored)
+    xcrun simctl keychain "$IOS_SIMULATOR_UDID" add-root-cert dev/tls/dev-root.pem
+
+- The root is name-constrained to `localhost`, `*.local` and `127.0.0.1`, so a device
+  that trusts it still can't be fooled about any real site.
+- Erasing the Simulator removes the root; run the `simctl` line again afterwards.
+- Re-running `dev-tls.sh` keeps the root and issues a fresh server certificate. To
+  remove the root from a phone, delete its profile in Settings → General → VPN &
+  Device Management.
+
+### Each session
+
+    docker compose --profile tls up -d                    # Postgres, RustFS, ElasticMQ and the TLS proxy
+    set -a && . ./.env && set +a
+    cargo run -q -p er-server --bin er-migrate
+    S3_PRESIGN_ENDPOINT_URL=https://localhost:9443 cargo run -p er-server
+    scripts/dev-token.sh <cognito_sub>                    # a 24-hour development token
+
+The proxy listens on loopback only unless `DEV_TLS_BIND=0.0.0.0` is set (T15).
+
+### The drill in the Simulator (T14)
+
+Automated, through the real Rust adapter. Both tests skip unless the two variables
+are set; `xcodebuild` passes `TEST_RUNNER_`-prefixed variables to the test process and
+nothing writes them to disk:
+
+    TEST_RUNNER_ER_DEV_SERVER=https://localhost:8443 \
+    TEST_RUNNER_ER_DEV_TOKEN="$(scripts/dev-token.sh <cognito_sub>)" \
+    xcodebuild -project ios/ErNote.xcodeproj -scheme ErNoteSmoke -configuration Debug \
+      -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" \
+      -derivedDataPath ios/DerivedData EXCLUDED_ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO \
+      -only-testing:ErNoteTests/SyncDrillTests test
+
+- `testALabReachesConfirmedThroughTheRealAdapter`: a lab saved offline reaches
+  "Clinical records are up to date" with nothing queued or awaiting confirmation.
+- `testAnExpiredTokenIsRefreshedOnceWithoutHanging`: every round starts with a token
+  the server refuses (401). The forced refresh is async and hops to the main actor,
+  as Amplify's will, and the round completes (G9).
+- Both end their shift so the development server keeps no open shift.
+
+By hand, in a Debug build: open **Connection** (top right), keep
+`https://localhost:8443`, paste the token, tap **Check account**, compare the
+organization and clinician, then **Connect with this account**. Add a patient and a
+lab; the status line should reach "Clinical records are up to date". Leave the root
+out of a fresh Simulator to see the network-blocked status instead.
+
+The token stays in memory, so relaunching the app means connecting again. The app's
+store is bound to the first account that syncs into it; to switch development
+accounts, delete the app or erase the Simulator. Release builds compile none of the
+Connection screen.
+
+### The phone (T15)
+
+The same stack, reachable from the phone over a private hotspot or another trusted
+network (the development JWT key is public, so anyone on the network could mint
+tokens):
+
+1. `DEV_TLS_BIND=0.0.0.0 docker compose --profile tls up -d`, and run the API with
+   `S3_PRESIGN_ENDPOINT_URL=https://<mac>.local:9443`. `scutil --get LocalHostName`
+   gives the name; `dev-tls.sh` already put it in the certificate. Allow the macOS
+   firewall prompt for Docker if it appears.
+2. AirDrop `dev/tls/dev-root.cer` to the phone, install the profile, then turn on
+   full trust under Settings → General → About → Certificate Trust Settings. This is
+   the hospital-root procedure for a personal phone (row 5).
+3. In the app's Connection screen use `https://<mac>.local:8443`.
+4. Check whether iOS asks for local-network access. If it does and the Rust sockets
+   are refused, add `NSLocalNetworkUsageDescription` to the Debug Info.plist.
+5. *Done when:* the phone completes a sync round and one chunk upload against the Mac.
 
 ## Privacy and validation
 

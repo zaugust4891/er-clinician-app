@@ -31,11 +31,15 @@ All four commits below are pushed to `master`.
 | Gap | Status | Commits | What's left |
 |---|---|---|---|
 | G1 | **Done.** Simulator assertion guarded; new device-only test covers every storage sibling. It passed on the iPhone 13 Pro on 2026-12-09 | `cb66a5f` | Recheck chunk files once Step 4 records audio |
-| G2 | **Mostly done (2026-12-08).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image; checked-in 26.6 claims updated; clean-tree Simulator evidence recorded (`source_dirty: false` at `493e4da`) | `59c3057`, `493e4da` | `sudo xcode-select` to 27.2; first CI run on `xcode-27` |
+| G2 | **Done (2026-12-09).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image and passed there (run `48429198390`, iPhone 17); checked-in 26.6 claims updated; clean-tree Simulator evidence recorded (`source_dirty: false` at `493e4da`) | `59c3057`, `493e4da` | `sudo xcode-select` to 27.2 |
 | G3 | **Done in CI.** Rust command and notification threads run at user-initiated QoS; `check-bridge-apple.sh` fails on Thread Performance Checker output; new Apple-only Rust test | `48c9aa8` | Nothing |
 | G4 | **Done (2026-12-09).** iPhone 13 Pro, iOS 27.2.1: device smoke passed (Debug 11/11, Release 3/3) from a clean tree at `5435910`; Step 2 drill passed every check | `630eb63` | Nothing for Steps 1–2. Production bundle IDs wait for the organization team |
 | G15 | **Done.** `EXCLUDED_ARCHS=x86_64` on the Simulator command lines | `2d8a482` | Nothing; Bridge Apple passed in run `48172796337` |
-| G5–G14 | Not started | — | — |
+| G7 | **Done (2026-12-09): option B, platform trust.** Device TLS uses iOS trust; `network_blocked` status for untrusted certificates, redirects, 511 and non-JSON bodies; deps check bans bundled/native-file roots; HTTPS local stack (dev root, Caddy proxy, `S3_PRESIGN_ENDPOINT_URL`). Planned against every hospital-network combination in `hospital-network-paths.md` | uncommitted | The on-site check (T11) |
+| G6 | **Done (2026-12-09).** Debug-only Development connection screen; token in memory; `/v1/me` binding shown before connecting. Simulator drill: a lab reached "up to date" through the real adapter against the local HTTPS stack | uncommitted | Nothing for the Simulator |
+| G9 | **Done (2026-12-09).** `BoundedTokenSource`: bounded wait, refuses the main thread, typed outcome. Simulator: a 401 on every round, refreshed by an async main-actor fetch, completes | uncommitted | Keychain accessibility class when Step 5 stores real tokens |
+| G8 | **Documented (2026-12-09).** Phone profile in `ios-development.md`: proxy on `DEV_TLS_BIND=0.0.0.0` (the API stays on loopback), presign host `<mac>.local:9443`, root profile plus full trust | uncommitted | T15: the phone drill |
+| G5, G10–G14 | Not started | — | — |
 
 **Local evidence (Xcode 27.2):**
 - `cargo test -p er-device`: 31 pass, including the new QoS test.
@@ -357,6 +361,10 @@ handled.
     (re-run `check-device-deps.sh`) and adds local proxy setup.
   - **Recommendation:** A now for Steps 3–4. Record B as a separate decision before the
     pilot-site network assessment.
+  - **Decided 2026-12-09: B.** Four of the eight hospital-network combinations need platform
+    trust anyway ([hospital-network-paths.md](../../ops/hospital-network-paths.md)), and A's
+    second artifact would have to be swapped per configuration under one fixed SwiftPM
+    `binaryTarget`, which the packaging checks exist to prevent.
 
   Either way: Rust sockets don't go through App Transport Security (ATS), so no ATS exception is
   needed for the core. Anything later built on `URLSession` (Amplify) does go through ATS.
@@ -551,10 +559,10 @@ Also update the stale status lines:
 
 | Gate | Simulator | Physical device | Hosted CI |
 |---|---|---|---|
-| Part 0 shells build | Clean tree, Xcode 27.2, 2026-12-08: all 6 phone/watch/widget Debug/Release builds succeed | **Passed 2026-12-09:** signed phone install on the iPhone 13 Pro, iOS 27.2.1 | Passed on 26.6 (run `48172796337`); first `xcode-27` run pending |
-| Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | **Passed 2026-12-09** at `5435910` (clean): Debug 11/11, including protection class; Release 3/3. The panic test stays Simulator-only | Passed on 26.6 (run `48172796337`, after G15); first `xcode-27` run pending |
+| Part 0 shells build | Clean tree, Xcode 27.2, 2026-12-08: all 6 phone/watch/widget Debug/Release builds succeed | **Passed 2026-12-09:** signed phone install on the iPhone 13 Pro, iOS 27.2.1 | Passed on 26.6 (run `48172796337`) and on `xcode-27` (run `48429198390`) |
+| Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | **Passed 2026-12-09** at `5435910` (clean): Debug 11/11, including protection class; Release 3/3. The panic test stays Simulator-only | Passed on 26.6 (run `48172796337`, after G15) and on `xcode-27`, Xcode 27.2, iPhone 17 (run `48429198390`) |
 | Step 2 persistent slice | App launched and created its store; drill not recorded | **Passed 2026-12-09:** every drill check, after a force-quit and after a minute locked | Same as Step 1 |
-| Step 3 sync | Blocked (G6, G7, G9) | Blocked (G8) | Not covered |
+| Step 3 sync | **Passed 2026-12-09** (iPhone 17, iOS 27.2, local HTTPS stack): a lab confirmed through the real adapter; a forced refresh after 401 completes without hanging | Open: T15 (G8 profile documented) | The drill tests skip without a server; the Rust network gate runs in Application |
 | Step 4 recording | Blocked (G10, G11) | Blocked (G11–G13) | Not covered |
 
 *History:* the first local `check-apple-shell.sh` run used Xcode 26.6's `xcodebuild`. The test
@@ -569,10 +577,12 @@ separate Simulator/test-host defect.
 1. ~~G1 and G3~~ — done 2026-12-06 and confirmed in CI Debug.
 2. ~~G15~~ — done (`2d8a482`); Bridge Apple green in run `48172796337`.
 3. G2 — Xcode 27.2 everywhere: local settings, then CI. Re-run both Apple scripts from a clean
-   tree and record the results (§4). *Done 2026-12-08, apart from the first `xcode-27` CI run.*
+   tree and record the results (§4). *Done 2026-12-08; the first `xcode-27` CI run passed
+   2026-12-09 (`48429198390`).*
 4. ~~G4~~ — done 2026-12-09 on the iPhone 13 Pro (Step 1 smoke, Step 2 drill).
 5. G5 — symbol audit and manifest, while the API surface is still small.
-6. Decide G7, then G6 and G9 — the Step 3 Simulator drill; then G8 for the phone.
+6. ~~Decide G7, then G6 and G9 — the Step 3 Simulator drill~~ — done 2026-12-09 (option B);
+   then G8 for the phone (T15).
 7. G10, then G11–G13 — the Step 4 Apple half.
 
 G14 runs alongside all of these.

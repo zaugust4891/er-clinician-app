@@ -2,6 +2,20 @@
 
 Implementation record, 2026-11-17. This follows the [Step 1 bridge](phase5-step1-implementation.md) and [Step 2 device core](phase5-step2-implementation.md). The explanation starts with what a clinician sees, then follows one saved change through the code. The diagrams use Mermaid, which GitHub renders inside Markdown.
 
+> **Update 2026-12-09 (Mac, T11–T14).** Three things below have changed:
+>
+> - **Certificate trust.** The phone no longer trusts only bundled public roots. It checks
+>   certificates with iOS trust (G7 option B), so a hospital root that iOS trusts is
+>   accepted. [hospital-network-paths.md](hospital-network-paths.md) plans every
+>   combination of TLS inspection, captive portal and MDM.
+> - **A new status.** The failure table gains `network_blocked`: an untrusted certificate,
+>   a redirect, HTTP 511 or a web page where the API answers JSON. It backs off like
+>   offline, but the screen names the network as the problem.
+> - **Configuration exists.** A Debug-only Development connection screen and the G9
+>   `BoundedTokenSource` now supply `SyncConfigDto` and the token, and the Simulator drill
+>   runs against a local HTTPS stack. See
+>   [ios-development.md](ios-development.md#step-3-sync-against-the-local-https-stack).
+
 ## What this step adds
 
 In Step 2, the phone could save its own work. In Step 3, it can deliver that work to the server, receive work back, and remember where it left off when the connection disappears or the app closes.
@@ -220,6 +234,7 @@ Templates, saved prompts, pasted context, and scratch drafts are not added to th
 | What happened | What the phone does |
 |---|---|
 | No usable response, or a server failure | Keeps the same durable work and waits before retrying |
+| The network answered instead of the server: a certificate the phone doesn't trust, a redirect, HTTP 511, or a non-JSON success body (added 2026-12-09) | Same wait as offline, but reports `network_blocked` so the clinician knows the Wi-Fi is the problem |
 | Expired access token: HTTP 401 | Asks the platform to refresh once, then verifies membership before continuing |
 | Membership denied: HTTP 403 | Shows an authentication problem; does not treat this as ordinary offline operation |
 | Patient or mapped resource missing: HTTP 404 | Shows that the record was not found; does not invent a replacement patient ID |
@@ -230,7 +245,7 @@ Templates, saved prompts, pasted context, and scratch drafts are not added to th
 
 Ordinary failures increase the waiting period, up to one minute. A server-requested longer wait takes precedence. Waiting periods and recent request times are saved in SQLite, so closing and reopening the app does not reset the limits.
 
-The network client has bounded connection/request waits and does not follow redirects. Production device builds use HTTPS and the Rust TLS transport instead of the old default native-TLS/OpenSSL dependency path. The separate `development-http` feature allows local test servers; production packaging rejects that feature. No App Transport Security exception was added to the phone app. Actual Apple networking/linking remains an Apple acceptance check.
+The network client has bounded connection/request waits and does not follow redirects. Production device builds use HTTPS and the Rust TLS transport instead of the old default native-TLS/OpenSSL dependency path; since 2026-12-09 that transport checks certificates with iOS trust rather than a bundled root list. The separate `development-http` feature allows local test servers; production packaging rejects that feature. No App Transport Security exception was added to the phone app. Actual Apple networking/linking remains an Apple acceptance check.
 
 ## Polling without overwhelming the server
 

@@ -185,7 +185,9 @@ implements.
       on a device-specific runtime (`iOS-27-2-iPhone19-4`). That was reproduced locally, and
       the image lists the same runtime. The step now skips device-specific runtimes and
       prefers the iPhone 17. Locally it picks the iPhone 17 on iOS 27.2.
-    - *Pending:* the first Bridge Apple run on `xcode-27`, at Zach's next push.
+    - *Confirmed 2026-12-09:* CI run `48429198390` at `56f4264` passed every job. Bridge
+      Apple ran Xcode 27.2 from `/Applications/Xcode_27.2.app` and picked `Simulator:
+      iPhone 17`.
 - [x] **T6 — Update the remaining 26.6 references** (Claude; the PDF is Zach's).
   - Update the Step 1 record's CI note and `ios-development.md`'s toolchain table.
   - Record the Mac gaps §4 values in `ios-development.md`.
@@ -271,22 +273,55 @@ implements.
 - [ ] **T11 — Hospital network facts** (Zach). Ask Dr. Joey or hospital IT: does the hospital
   Wi-Fi inspect TLS? Is there a captive portal? Is the phone managed by MDM? The answers decide
   T12, and they are R14.
-- [ ] **T12 — G7 transport decision** (Zach decides, Claude implements).
+  - *2026-12-09: no longer blocks T12.* All eight answer combinations are planned in
+    [hospital-network-paths.md](../../ops/hospital-network-paths.md). One build covers every
+    row; the answers only pick the on-site setup and checks. Still to do: ask the three
+    questions, then run that page's site check on the hospital Wi-Fi.
+- [x] **T12 — G7 transport decision** (Zach decides, Claude implements).
   - **Option A:** an isolated `development-http` Debug artifact.
   - **Option B:** platform trust with a local TLS proxy. B is what survives TLS inspection.
   - Document the choice in `ios-development.md` and enforce it in the packaging checks.
-- [ ] **T13 — G6 + G9: development connection and token bridge** (Claude; after T12).
+  - *Decided 2026-12-09: B.* Implemented:
+    - The device client checks certificates with iOS trust (`ServerApi::with_platform_trust`).
+      The workspace `reqwest` has no bundled roots; server, AI, STT and CLI crates add them.
+    - A certificate the phone doesn't trust, a redirect, HTTP 511 or a non-JSON success body
+      becomes the `network_blocked` sync status, not "offline" (`device_network_gate.rs`).
+    - `check-device-deps.sh` fails if `webpki-roots`, `webpki-root-certs` or
+      `rustls-native-certs` reach either iOS graph, or if the platform verifier is missing.
+    - Local HTTPS: `scripts/dev-tls.sh` (a name-constrained development root), a Caddy proxy
+      under `docker compose --profile tls`, and the dev-only `S3_PRESIGN_ENDPOINT_URL`.
+- [x] **T13 — G6 + G9: development connection and token bridge** (Claude; after T12).
   - Add a Debug-only "Development connection" screen: server URL plus a pasted dev token held
     in memory or the Keychain, never in a plist, `UserDefaults` or a scheme.
   - Give the token source the G9 shape: a bounded wait off the main actor, a typed timeout
     failure and no re-entry into the device service.
-- [ ] **T14 — Step 3 Simulator drill** (Claude).
+  - *Done 2026-12-09:* `DevelopmentConnectionView.swift` (`#if DEBUG`; token in memory only;
+    shows the `/v1/me` account binding before connecting) and `BoundedTokenSource` in
+    ErNoteKit (bounded wait, refuses the main thread, typed outcome; Step 5's Amplify source
+    reuses it). `BoundedTokenSourceTests` cover the main-actor hop, the timeout, failures
+    and the main-thread refusal.
+- [x] **T14 — Step 3 Simulator drill** (Claude).
   *Done when:* a lab reaches "confirmed" through the real adapter, and a forced-refresh (401)
   test passes without hanging.
+  - *Done 2026-12-09* on the iPhone 17 Simulator (iOS 27.2, Xcode 27.2), against the local
+    HTTPS stack with the development root in the Simulator's trust store:
+    - `SyncDrillTests` passed. The lab arrived on the server as one `ResultReceived` event,
+      and both drill shifts ended.
+    - The refresh test refused the first token every round (401 on `/v1/me`) and refreshed
+      through an async main-actor fetch.
+    - The full hosted suite passed: 17 tests, with the usual device-only skip. That
+      included `BoundedTokenSourceTests` (4 tests).
+  - Evidence from a dirty tree. Re-run from a clean tree after committing.
 - [ ] **T15 — G8 physical-device network profile** (Both; after T10 and T12). Bind to the LAN
   address, use a phone-resolvable `S3_ENDPOINT_URL`, allow the firewall prompt and check
   local-network privacy. Use a private hotspot; data stays synthetic.
   *Done when:* the phone completes a sync round and one chunk upload against the Mac.
+  - *Ready 2026-12-09.* The procedure is under "The phone (T15)" in `ios-development.md`:
+    - Only the TLS proxy is exposed (`DEV_TLS_BIND=0.0.0.0`); the API stays on loopback.
+    - Presigned uploads name `<mac>.local:9443`.
+    - Installing the development root with full trust rehearses hospital row 5.
+  - The chunk upload needs a phone-recorded chunk, which is Step 4 work (T17). Until then,
+    the sync round is the phone check.
 
 ## E. Step 4 — Swift recorder (G10–G13)
 
