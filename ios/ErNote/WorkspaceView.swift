@@ -7,6 +7,9 @@ struct WorkspaceView: View {
     @ObservedObject var model: WorkspaceModel
     @State private var patientLabel = ""
     @State private var complaint = ""
+    #if DEBUG
+    @StateObject private var connection = DevelopmentConnection()
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -105,6 +108,11 @@ struct WorkspaceView: View {
                 NavigationLink("Preferences") {
                     PreferencesView(model: model)
                 }
+                #if DEBUG
+                NavigationLink("Connection") {
+                    DevelopmentConnectionView(connection: connection, model: model)
+                }
+                #endif
             }
         }
     }

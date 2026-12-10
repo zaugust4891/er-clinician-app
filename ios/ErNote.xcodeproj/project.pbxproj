@@ -20,12 +20,12 @@
 		000000000000000000000012 /* ProtectedStorage */ = { isa = "PBXFileReference"; lastKnownFileType = "sourcecode.swift"; path = "ProtectedStorage.swift"; sourceTree = "<group>"; };
 		000000000000000000000013 /* ProtectedStorage build */ = { isa = "PBXBuildFile"; fileRef = "000000000000000000000012"; };
 		000000000000000000000014 /* ErNote info */ = { isa = "PBXFileReference"; lastKnownFileType = "text.plist.xml"; path = "Info.plist"; sourceTree = "<group>"; };
-		000000000000000000000015 /* ErNote group */ = { isa = "PBXGroup"; children = ("000000000000000000000008", "00000000000000000000000A", "00000000000000000000000C", "00000000000000000000000E", "000000000000000000000010", "000000000000000000000012", "000000000000000000000014"); path = "ErNote"; sourceTree = "<group>"; };
+		000000000000000000000015 /* ErNote group */ = { isa = "PBXGroup"; children = ("000000000000000000000008", "00000000000000000000000A", "00000000000000000000000C", "00000000000000000000000E", "000000000000000000000010", "000000000000000000000012", "000000000000000000000059", "000000000000000000000014"); path = "ErNote"; sourceTree = "<group>"; };
 		000000000000000000000016 /* ErNote product */ = { isa = "PBXFileReference"; explicitFileType = "wrapper.application"; includeInIndex = "0"; path = "ErNote.app"; sourceTree = "BUILT_PRODUCTS_DIR"; };
 		000000000000000000000017 /* ErNote package */ = { isa = "XCSwiftPackageProductDependency"; package = "000000000000000000000006"; productName = "ErNoteKit"; };
 		000000000000000000000018 /* ErNote package build */ = { isa = "PBXBuildFile"; productRef = "000000000000000000000017"; };
 		000000000000000000000019 /* ErNote privacy build */ = { isa = "PBXBuildFile"; fileRef = "000000000000000000000005"; };
-		00000000000000000000001A /* ErNote sources */ = { isa = "PBXSourcesBuildPhase"; buildActionMask = "2147483647"; files = ("000000000000000000000009", "00000000000000000000000B", "00000000000000000000000D", "00000000000000000000000F", "000000000000000000000011", "000000000000000000000013"); runOnlyForDeploymentPostprocessing = "0"; };
+		00000000000000000000001A /* ErNote sources */ = { isa = "PBXSourcesBuildPhase"; buildActionMask = "2147483647"; files = ("000000000000000000000009", "00000000000000000000000B", "00000000000000000000000D", "00000000000000000000000F", "000000000000000000000011", "000000000000000000000013", "00000000000000000000005A"); runOnlyForDeploymentPostprocessing = "0"; };
 		00000000000000000000001B /* ErNote frameworks */ = { isa = "PBXFrameworksBuildPhase"; buildActionMask = "2147483647"; files = ("000000000000000000000018"); runOnlyForDeploymentPostprocessing = "0"; };
 		00000000000000000000001C /* ErNote resources */ = { isa = "PBXResourcesBuildPhase"; buildActionMask = "2147483647"; files = ("000000000000000000000019"); runOnlyForDeploymentPostprocessing = "0"; };
 		00000000000000000000001E /* ErNote ErNoteWatch proxy */ = { isa = "PBXContainerItemProxy"; containerPortal = "000000000000000000000001"; proxyType = "1"; remoteGlobalIDString = "00000000000000000000001D"; remoteInfo = "ErNoteWatch"; };
@@ -63,11 +63,11 @@
 		00000000000000000000003C /* ErNoteWidget configs */ = { isa = "XCConfigurationList"; buildConfigurations = ("00000000000000000000003A", "00000000000000000000003B"); defaultConfigurationIsVisible = "0"; defaultConfigurationName = "Release"; };
 		00000000000000000000003E /* WorkspaceModelTests */ = { isa = "PBXFileReference"; lastKnownFileType = "sourcecode.swift"; path = "WorkspaceModelTests.swift"; sourceTree = "<group>"; };
 		00000000000000000000003F /* WorkspaceModelTests build */ = { isa = "PBXBuildFile"; fileRef = "00000000000000000000003E"; };
-		000000000000000000000040 /* ErNoteTests group */ = { isa = "PBXGroup"; children = ("00000000000000000000003E", "000000000000000000000055", "000000000000000000000057"); path = "ErNoteTests"; sourceTree = "<group>"; };
+		000000000000000000000040 /* ErNoteTests group */ = { isa = "PBXGroup"; children = ("00000000000000000000003E", "000000000000000000000055", "000000000000000000000057", "00000000000000000000005B", "00000000000000000000005D"); path = "ErNoteTests"; sourceTree = "<group>"; };
 		000000000000000000000041 /* ErNoteTests product */ = { isa = "PBXFileReference"; explicitFileType = "wrapper.cfbundle"; includeInIndex = "0"; path = "ErNoteTests.xctest"; sourceTree = "BUILT_PRODUCTS_DIR"; };
 		000000000000000000000042 /* ErNoteTests package */ = { isa = "XCSwiftPackageProductDependency"; package = "000000000000000000000006"; productName = "ErNoteKit"; };
 		000000000000000000000043 /* ErNoteTests package build */ = { isa = "PBXBuildFile"; productRef = "000000000000000000000042"; };
-		000000000000000000000044 /* ErNoteTests sources */ = { isa = "PBXSourcesBuildPhase"; buildActionMask = "2147483647"; files = ("00000000000000000000003F", "000000000000000000000056", "000000000000000000000058"); runOnlyForDeploymentPostprocessing = "0"; };
+		000000000000000000000044 /* ErNoteTests sources */ = { isa = "PBXSourcesBuildPhase"; buildActionMask = "2147483647"; files = ("00000000000000000000003F", "000000000000000000000056", "000000000000000000000058", "00000000000000000000005C", "00000000000000000000005E"); runOnlyForDeploymentPostprocessing = "0"; };
 		000000000000000000000045 /* ErNoteTests frameworks */ = { isa = "PBXFrameworksBuildPhase"; buildActionMask = "2147483647"; files = ("000000000000000000000043"); runOnlyForDeploymentPostprocessing = "0"; };
 		000000000000000000000046 /* ErNoteTests resources */ = { isa = "PBXResourcesBuildPhase"; buildActionMask = "2147483647"; files = (); runOnlyForDeploymentPostprocessing = "0"; };
 		000000000000000000000047 /* ErNoteTests ErNote proxy */ = { isa = "PBXContainerItemProxy"; containerPortal = "000000000000000000000001"; proxyType = "1"; remoteGlobalIDString = "000000000000000000000007"; remoteInfo = "ErNote"; };
@@ -92,6 +92,12 @@
 		000000000000000000000056 /* BridgeSmokeTests build */ = { isa = "PBXBuildFile"; fileRef = "000000000000000000000055"; };
 		000000000000000000000057 /* FixtureDeviceServiceTests */ = { isa = "PBXFileReference"; lastKnownFileType = "sourcecode.swift"; path = "../ErNoteKit/Tests/ErNoteKitTests/FixtureDeviceServiceTests.swift"; sourceTree = "<group>"; };
 		000000000000000000000058 /* FixtureDeviceServiceTests build */ = { isa = "PBXBuildFile"; fileRef = "000000000000000000000057"; };
+		000000000000000000000059 /* DevelopmentConnectionView */ = { isa = "PBXFileReference"; lastKnownFileType = "sourcecode.swift"; path = "DevelopmentConnectionView.swift"; sourceTree = "<group>"; };
+		00000000000000000000005A /* DevelopmentConnectionView build */ = { isa = "PBXBuildFile"; fileRef = "000000000000000000000059"; };
+		00000000000000000000005B /* BoundedTokenSourceTests */ = { isa = "PBXFileReference"; lastKnownFileType = "sourcecode.swift"; path = "../ErNoteKit/Tests/ErNoteKitTests/BoundedTokenSourceTests.swift"; sourceTree = "<group>"; };
+		00000000000000000000005C /* BoundedTokenSourceTests build */ = { isa = "PBXBuildFile"; fileRef = "00000000000000000000005B"; };
+		00000000000000000000005D /* SyncDrillTests */ = { isa = "PBXFileReference"; lastKnownFileType = "sourcecode.swift"; path = "SyncDrillTests.swift"; sourceTree = "<group>"; };
+		00000000000000000000005E /* SyncDrillTests build */ = { isa = "PBXBuildFile"; fileRef = "00000000000000000000005D"; };
 	};
 	rootObject = 000000000000000000000001;
 }

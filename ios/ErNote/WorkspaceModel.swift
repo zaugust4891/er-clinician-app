@@ -21,6 +21,10 @@ final class WorkspaceModel: ObservableObject {
     var availability: ServiceAvailability { service.availability }
     var supportsSync: Bool { service.supportsSync }
     func synchronize() async { await perform { try await service.synchronize() } }
+    func configureSync(_ configuration: SyncConfigDto, tokens: any AccessTokenSource) {
+        service.configureSync(configuration, tokens: tokens)
+        objectWillChange.send() // supportsSync is computed, not published
+    }
     var supportsRecording: Bool { service.supportsRecording }
     var supportsGeneration: Bool { service.supportsGeneration }
 

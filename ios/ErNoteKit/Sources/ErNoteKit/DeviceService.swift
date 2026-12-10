@@ -129,6 +129,7 @@ public struct SyncPresentation: Equatable, Sendable {
         case "authentication": return "Sign in to continue synchronization"
         case "conflict": return "A pending change needs review"
         case "offline": return "Waiting for a connection"
+        case "network_blocked": return "This network is blocking the secure connection. Your work is saved on this phone; sign in to the Wi-Fi or use cellular."
         case "budget_wait", "rate_limited": return "Waiting before the next connection attempt"
         case "missing_on_server": return "A record could not be found on the server"
         case "rejected": return "The server could not accept a pending change"
@@ -171,6 +172,8 @@ public protocol DeviceService: AnyObject {
     var supportsRecording: Bool { get }
     var supportsSync: Bool { get }
     func synchronize() async throws
+    /// Sign-in supplies the server-verified membership and a token source.
+    func configureSync(_ configuration: SyncConfigDto, tokens: any AccessTokenSource)
     var supportsGeneration: Bool { get }
     var snapshot: DeviceSnapshot { get }
 
@@ -196,6 +199,8 @@ public protocol DeviceService: AnyObject {
 public extension DeviceService {
     var supportsSync: Bool { false }
     func synchronize() async throws { throw DeviceServiceError.unavailable }
+    /// Services without a local core have nothing to synchronize; sync stays off.
+    func configureSync(_ configuration: SyncConfigDto, tokens: any AccessTokenSource) {}
     var onChange: (() -> Void)? { get { nil } set {} }
     func load() async throws {}
     func close() async throws {}
