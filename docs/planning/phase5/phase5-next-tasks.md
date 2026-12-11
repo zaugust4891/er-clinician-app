@@ -357,7 +357,11 @@ implements.
     - `testRecordedSpeechIsUploadedTranscribedAndReleased` passed against the local HTTPS
       stack.
     - Both Apple scripts pass with no Thread Performance Checker output.
-  - Clean-tree evidence waits for the commit.
+  - Clean-tree evidence, recorded 2026-12-10 at `96cb24b` (manifest
+    `source_dirty: false`):
+    - both Apple scripts pass;
+    - all three drills pass on the local stack;
+    - the tree stayed clean.
   - **Not yet run: the real microphone (`MicrophoneInput`).** With only the iOS permission
     granted, CoreAudio aborted the Simulator test host, because Simulator has no macOS
     microphone access. Zach needs to grant that in System Settings, then run the

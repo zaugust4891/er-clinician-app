@@ -239,6 +239,8 @@ After any of them, the recorder renames the last chunk and reports the stop. The
 
 T18/G12 split the gate. The Simulator records from the Mac's microphone and can't reproduce calls, Bluetooth routes, locking or battery, so those checks need the phone.
 
+Every **Passed** row below was re-run from a clean tree at `96cb24b` (XCFramework manifest `source_dirty: false`). The details are under *Simulator evidence* in [ios-development.md](ios-development.md#simulator-evidence-xcode-272).
+
 | Check | Where | Status (2026-12-10) |
 |---|---|---|
 | Chunks are 16 kHz mono AAC, ordered from 0, contiguous, playable, with the expected signal level | Simulator, hosted | **Passed** (`RecorderTests`) |
