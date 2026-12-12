@@ -7,7 +7,8 @@ let package = Package(
     products: [.library(name: "ErNoteKit", targets: ["ErNoteKit"])],
     targets: [
         .binaryTarget(name: "RustCoreFFI", path: "Artifacts/RustCore.xcframework"),
-        .target(name: "ErNoteKit", dependencies: ["RustCoreFFI"]),
+        // The privacy manifest covers ErNoteKit and the Rust core it links (G5).
+        .target(name: "ErNoteKit", dependencies: ["RustCoreFFI"], resources: [.process("PrivacyInfo.xcprivacy")]),
         .testTarget(name: "ErNoteKitTests", dependencies: ["ErNoteKit"])
     ]
 )

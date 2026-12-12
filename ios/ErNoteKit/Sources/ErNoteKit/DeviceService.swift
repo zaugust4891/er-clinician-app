@@ -201,6 +201,8 @@ public enum DeviceServiceError: Error, Equatable {
     case unknownPatient
     /// Microphone permission was refused, or the phone has no audio input now.
     case microphoneUnavailable
+    /// The phone is nearly full, so recording didn't start (`StorageCheck`).
+    case storageLow
 }
 
 /// SwiftUI consumes views and commands through this boundary.

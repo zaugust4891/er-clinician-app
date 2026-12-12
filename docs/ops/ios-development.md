@@ -176,6 +176,7 @@ Results from the M1. A run counts as gate evidence only if the XCFramework's
 | 2026-12-09 | iPhone 17, iOS 27.2 | Clean tree at `b3edf1a` (Step 3: platform trust, Development connection, token bridge). `check-bridge-apple.sh`: production Debug 14 passed, 3 skipped (the two drill tests without a server, the device-only test); Release 7 passed, 2 skipped (the drill tests); optimized panic 5 passed. `check-apple-shell.sh`: all 6 Debug/Release builds, so Release compiles the Connection screen out; ErNoteSmoke 14 passed, 3 skipped. **Step 3 drill** against the local HTTPS stack, with the development root in the Simulator: `SyncDrillTests` 2 of 2 passed. The server held the lab as one `ResultReceived` event, both drill shifts ended, and no shift stayed open. No Thread Performance Checker output; tree clean afterwards | **Yes:** `source_dirty: false`, `commit` `b3edf1a`, `features: []` |
 | 2026-12-10 | iPhone 17, iOS 27.2 | Step 4 Apple half, uncommitted on `44f58c1`. Skips are the microphone test, the drills without a server and the device-only test. `check-bridge-apple.sh`: production Debug 30 passed, 5 skipped; Release 21 passed, 4 skipped; optimized panic 5 passed. `check-apple-shell.sh`: all 6 Debug/Release builds; ErNoteSmoke 30 passed, 5 skipped. `check-bridge-linux.sh` and workspace clippy pass. Against the local HTTPS stack (canned transcript, no Deepgram key), `SyncDrillTests` passed 3 of 3, including the recording drill. After the last test edits, `RecorderTests` were re-run: Debug 11 passed, 1 skipped; Release 10 passed, 1 skipped. No Thread Performance Checker output. **The real microphone did not run:** CoreAudio aborted without macOS microphone access for Simulator | No: dirty tree (`source_dirty: true`) |
 | 2026-12-10 | iPhone 17, iOS 27.2 | Clean tree at `96cb24b` (Step 4 Apple half), XCFramework rebuilt from it. Skips are the microphone test, the drills without a server and the device-only test. `check-bridge-apple.sh`: production Debug 30 passed, 5 skipped; Release 21 passed, 4 skipped; optimized panic 5 passed. `check-apple-shell.sh`: all 6 Debug/Release builds; ErNoteSmoke 30 passed, 5 skipped. Against the local HTTPS stack (canned transcript), `SyncDrillTests` passed 3 of 3, including `testRecordedSpeechIsUploadedTranscribedAndReleased` (14 s). No Thread Performance Checker output or private sentinel; tree clean afterwards. The real microphone and Deepgram remain open | **Yes:** `source_dirty: false`, `commit` `96cb24b`, `features: []` |
+| 2026-12-11 | iPhone 17, iOS 27.2 | Kill drill, low-storage guard and privacy manifests (G5), uncommitted on `a4d6b08`. **`sim-kill-drill.py`** (XCFramework from `96cb24b`): 5 real `simctl terminate` kills, each relaunch checked and recovered. Worst loss 30.5 s with 30 s chunks, 5.4 s with 5 s chunks ([Step 4 record](phase5-step4-implementation.md#the-kill-drill-2026-12-11)). **`check-bridge-apple.sh`:** production Debug 32 passed, 6 skipped (the new `testKillDrill` skips without the script); Release 22 passed, 4 skipped; optimized panic 5 passed. The required-reason audit passed on the Rust device library and on the built Release app: file timestamp `C617.1`, disk space `E174.1`. **`check-apple-shell.sh`:** all 6 Debug/Release builds; ErNoteSmoke 32 passed, 6 skipped. **`check-bridge-linux.sh`** passes. An unsigned device `build-for-testing` (generic iOS) compiled the device-only protection test, which now records first; it hasn't run on the phone. No Thread Performance Checker output or private sentinel | No: dirty tree (`source_dirty: true`) |
 
 ## Device evidence
 
@@ -390,6 +391,10 @@ The app records with `ChunkRecorder`, which the Rust core drives through the
   (see below).
 - `testKillMidChunkIsRecoveredFromTheFiles` is Debug-only, because it copies the store
   from the service's queue.
+- `testKillDrill` is also Debug-only, and skips unless `scripts/sim-kill-drill.py` runs it
+  (see [Kill drill](#kill-drill-t19)).
+- `testRecordingDoesNotStartOnANearlyFullPhone` covers the low-storage refusal behind the
+  privacy manifest's disk-space reason (see [Privacy manifests](#privacy-manifests-g5)).
 
 ### Microphone in the Simulator
 
@@ -475,22 +480,112 @@ same server path.
 
 ### Kill drill (T19)
 
-While recording in the Simulator, end the app the way a crash would:
+**In the Simulator, scripted:**
 
-    xcrun simctl terminate "$IOS_SIMULATOR_UDID" <bundle-id>
+    set -a; . ~/.ernote-apple-env; set +a
+    python3 scripts/sim-kill-drill.py [--repeat N]
 
-Relaunch. The patient shows **Interrupted**, and the header counts one item needing
-attention: the `.partial` chunk being written. **Recover** closes the segment at the end
-of the last finished chunk. Repeat several times, and record the worst-case audio lost
-(at most one 30-second chunk). On the phone, swipe the app away while recording, then
-check the same things.
+The script needs the XCFramework built, and takes about five minutes. It works like this:
+
+- It runs `RecorderTests/testKillDrill` inside the app's own process, recording a
+  synthetic tone into `Application Support/KillDrill`.
+- It watches that audio folder from the Mac, and ends the app with `xcrun simctl
+  terminate` at a chosen point in a chunk. The points are just after a chunk opens,
+  mid-chunk, just before the boundary, and as a chunk is renamed, all with 5-second
+  chunks. A last kill uses a shipped 30-second chunk, just before its boundary.
+- xcodebuild reports each recording run as crashed. That is the kill, not a failure.
+- After each kill it checks:
+  - the finished chunks are positions 0…n-1;
+  - each has its index (`moov`);
+  - at most one `.partial` file is left, and it is the next position.
+- The next launch checks it again from the app side, then recovers before recording
+  again. It checks that:
+  - the patient is **Interrupted**;
+  - every finished chunk opens as AAC-LC, 16 kHz mono, as long as its name says;
+  - recovery accepts every finished chunk;
+  - each `.partial` is counted as needing attention.
+- A last launch only recovers.
+- Results go to `target/apple-run/kill-drill/<time>/results.json`. The loss is measured
+  from the end of the last finished chunk to the moment `simctl terminate` returned,
+  so it is an upper bound. The bundle ID is read from the build and never printed.
+
+**By hand (the Simulator or the phone):** while recording, end the app the way a crash
+would (`xcrun simctl terminate "$IOS_SIMULATOR_UDID" <bundle-id>`, or swipe the app away
+on the phone). Relaunch. The patient shows **Interrupted**, and the header counts one
+item needing attention: the `.partial` chunk being written. **Recover** closes the
+segment at the end of the last finished chunk. At most one 30-second chunk is lost.
+
+On the phone, `scripts/check-device-apple.sh` also rechecks the protection class with
+chunk files present. `testEveryStorageSiblingHasProtectionClassOnDevice` now records a
+synthetic tone first, so it checks a finished `.m4a` and a `.partial` as well (G1).
 
 ## Privacy and validation
 
-The current shells contain no tracking, network collection, or declared
-required-reason API use. Re-audit the manifests when Rust dependencies,
-storage, capture, authentication, or telemetry are integrated. The final
-Apple build and privacy report remain verification gates.
+The app does no tracking. It does send clinical data to the service: since Step 3
+it syncs events, and since Step 4 it uploads recorded audio. Both manifests still
+declare no collected data types (`NSPrivacyCollectedDataTypes` is empty). Declaring
+what is collected (audio, health data and so on) is open for Step 10, and is Zach's
+to decide; it is separate from the required-reason APIs below. Re-audit the
+manifests when Rust dependencies, storage, capture, authentication or telemetry
+change. The final Apple build and Xcode's privacy report remain verification gates.
+
+### Privacy manifests (G5)
+
+Two manifests ship:
+
+| Manifest | Covers | Required-reason declarations |
+| --- | --- | --- |
+| `ios/Config/PrivacyInfo.xcprivacy` (the app's) | The app target's own code | None: the app executable imports no listed API |
+| `ios/ErNoteKit/Sources/ErNoteKit/PrivacyInfo.xcprivacy`, a package resource | ErNoteKit and the Rust core it links, however Xcode links the package | File timestamp `C617.1`; disk space `E174.1` |
+
+The call sites behind each declaration (checked 2026-12-11):
+
+- **File timestamp, `C617.1`** (metadata of files inside the app container):
+  - the bundled SQLite calls `stat`, `fstat` and `lstat` on the store, its WAL and journal;
+  - Rust `std` (`fstat`, `fstatat`, `lstat`, `stat`) reads metadata as the core scans the
+    audio folder and the chunk files;
+  - tokio uses `fstat`.
+- **Disk space, `E174.1`** (check for enough space to write files, with behavior the user
+  can observe):
+  - `StorageCheck` reads `volumeAvailableCapacityForImportantUsage` before every start.
+    On a phone with less than 500 MB free, recording doesn't start, and the app says
+    "iPhone storage is almost full…". The 500 MB floor is a default awaiting Zach's
+    review;
+  - the bundled SQLite calls `fstatfs` and `statfs` on every open, to read the file
+    system type. No compile option removes those calls on Apple platforms. None of Apple's
+    disk-space reasons describes them exactly, so Zach chose `E174.1` together with the
+    low-storage check (2026-12-11). Realm's manifest declares the same reason.
+- **Not used:**
+  - system boot time (`mach_absolute_time` isn't imported; Rust's clock is
+    `clock_gettime`, which isn't listed);
+  - user defaults;
+  - active keyboards.
+
+The audit (`scripts/apple_bridge.py`) maps the symbols a binary imports to Apple's
+categories. The map and the approved reasons were copied from Apple's
+`NSPrivacyAccessedAPIType` and `NSPrivacyAccessedAPITypeReasons` pages on 2026-12-11.
+It fails when:
+
+- a category is used but no manifest declares it;
+- a manifest names an unknown category or a reason that isn't approved for it.
+
+It runs in two places:
+
+- `build-xcframework.sh` checks the Rust device library against ErNoteKit's manifest;
+- `check-bridge-apple.sh` checks every binary in the built Release app (test bundles
+  excluded) against the manifests inside that app. That also proves Xcode packaged
+  ErNoteKit's manifest. In the 2026-12-11 build, Xcode put it in
+  `ErNoteKit_ErNoteKit.bundle`, at the app's root and again inside the ErNoteKit
+  framework.
+
+`test_apple_bridge.py` pins the committed declarations, so changing one means changing
+the test as part of its review.
+
+APIs reached only through an Objective-C selector import no symbol, so the audit can't
+see them. They are `ProcessInfo.systemUptime`, `UITextInputMode.activeInputModes` and
+`UIDocument`'s `fileModificationDate`. None is used today, and Xcode's privacy report on
+the first archive is the check for them. Update the tables from Apple's pages, never from
+memory, when Apple revises the list.
 
 Linux checks do not establish Swift compilation or test success.
 On the Mac, run the app-hosted simulator checks; these include the package

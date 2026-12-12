@@ -185,6 +185,8 @@ final class WorkspaceModel: ObservableObject {
             switch error {
             case DeviceServiceError.microphoneUnavailable:
                 commandError = "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone, then try again."
+            case DeviceServiceError.storageLow:
+                commandError = "iPhone storage is almost full, so recording didn't start. Free up space in Settings → General → iPhone Storage, then try again."
             case FfiError.Conflict: commandError = "This item changed. Reopen the editor and review the current version."
             case FfiError.Recovery: commandError = "The local store or an unfinished segment needs recovery before this action."
             case FfiError.Scope: commandError = "This local store belongs to a different account scope."

@@ -239,9 +239,9 @@ After any of them, the recorder renames the last chunk and reports the stop. The
 
 T18/G12 split the gate. The Simulator records from the Mac's microphone and can't reproduce calls, Bluetooth routes, locking or battery, so those checks need the phone.
 
-Every **Passed** row below was re-run from a clean tree at `96cb24b` (XCFramework manifest `source_dirty: false`). The details are under *Simulator evidence* in [ios-development.md](ios-development.md#simulator-evidence-xcode-272).
+Every **Passed** row dated 2026-12-10 was re-run from a clean tree at `96cb24b` (XCFramework manifest `source_dirty: false`). The rows dated 2026-12-11 ran on uncommitted changes on top of `a4d6b08`. The details are under *Simulator evidence* in [ios-development.md](ios-development.md#simulator-evidence-xcode-272).
 
-| Check | Where | Status (2026-12-10) |
+| Check | Where | Status (2026-12-10, updated 2026-12-11) |
 |---|---|---|
 | Chunks are 16 kHz mono AAC, ordered from 0, contiguous, playable, with the expected signal level | Simulator, hosted | **Passed** (`RecorderTests`) |
 | No chunk crosses a pause, a resume, a patient switch or a consent revocation; each stop has its own reason | Simulator, hosted | **Passed** |
@@ -252,14 +252,49 @@ Every **Passed** row below was re-run from a clean tree at `96cb24b` (XCFramewor
 | A kill mid-chunk: the store and folder copied while recording reopen as interrupted, and recovery collects every finished chunk, leaving only the `.partial` | Simulator, hosted | **Passed** |
 | Synthetic speech reaches the chunks as audible audio | Simulator, hosted | **Passed** |
 | Microphone permission paths and recording from the Mac's microphone | Simulator, after granting access | **Open: `MicrophoneInput` has not yet recorded anywhere.** On 2026-12-10, with only the iOS permission granted (`simctl`), CoreAudio aborted the test host inside `AVAudioEngine.inputNode` (`RPC timeout`) because Simulator lacks macOS microphone access. That grant needs Zach at the Mac. The test is now opt-in in the Simulator (`TEST_RUNNER_ER_MIC_TEST=1`) |
-| Kill mid-chunk with `xcrun simctl terminate`, repeated, worst-case loss recorded | Simulator, by hand (T19) | Open |
+| Kill mid-chunk with `xcrun simctl terminate`, repeated, worst-case loss recorded | Simulator, `scripts/sim-kill-drill.py` (T19) | **Passed 2026-12-11:** five real kills of the recording app, each relaunch checked and recovered. Worst loss 30.5 s with the shipped 30 s chunks, and 5.4 s with 5 s chunks: about one chunk, as designed. See [the kill drill](#the-kill-drill-2026-12-11) |
+| Recording doesn't start on a nearly full phone, and says why | Simulator, hosted | **Passed 2026-12-11** (`testRecordingDoesNotStartOnANearlyFullPhone`) |
 | Upload through the local HTTPS stack, then transcript, then local files deleted | Simulator, local stack | **Passed** with the worker's canned transcript (`testRecordedSpeechIsUploadedTranscribedAndReleased`): 8 s of synthetic speech in 5 s chunks, one assembled transcript, no audio left on the phone |
 | A phone-encoded chunk transcribed by Deepgram | Local stack with `DEEPGRAM_API_KEY` (T19) | Open (Zach) |
 | An hour-long recording, ordered and playable | Device | Open |
 | Locking and backgrounding while recording | Device | Open |
 | An incoming call; AirPods and other route changes; a media-services reset | Device | Open |
-| Kills on the phone; protection class on chunk files (G1 recheck) | Device | Open |
+| Kills on the phone; protection class on chunk files (G1 recheck) | Device | Open. Since 2026-12-11 the device-only protection test records a synthetic tone first, so `check-device-apple.sh` checks a finished `.m4a` and a `.partial` as well |
 | Thermal state and an untethered, screen-locked battery baseline | Device (T19) | Open (Zach) |
+
+### The kill drill (2026-12-11)
+
+`scripts/sim-kill-drill.py` ran on the iPhone 17 Simulator (iOS 27.2, Xcode 27.2), with the XCFramework from `96cb24b`. The test code was uncommitted. Each round:
+
+- records a synthetic tone inside the app's own process;
+- is ended with `xcrun simctl terminate` at a chosen point after a chunk boundary.
+
+The next launch checks the files and recovers, then records again. The procedure is in [ios-development.md](ios-development.md#kill-drill-t19).
+
+| Kill point after the last boundary | Chunk | Finished chunks in the segment | Unfinished files | Audio lost |
+|---|---|---|---|---|
+| 0.5 s (just after a chunk opens) | 5 s | 1 | 1 | 0.5–1.1 s |
+| 2.5 s (mid-chunk) | 5 s | 1 | 1 | 2.5–3.2 s |
+| 4.8 s (just before the boundary) | 5 s | 1 | 1 | 4.8–5.4 s |
+| 5.03 s (as the chunk is renamed) | 5 s | 2 | 1 | 0–1.0 s: the rename landed before the process died |
+| 29.5 s (shipped length, just before the boundary) | 30 s | 1 | 1 | 29.5–30.5 s |
+
+The loss runs from the end of the last renamed chunk to the kill. The lower figure is when `terminate` was called, the upper when it returned, about 0.5–1 s later. In every round:
+
+- every renamed chunk had its index and opened as AAC-LC, 16 kHz mono, as long as its name says;
+- the only leftover was the one `.partial` at the next position, with no index;
+- recovery accepted every finished chunk: 6 awaiting upload at the end, none refused;
+- it counted each `.partial` as needing attention: 5.
+
+The worst case is therefore the chunk length plus the time the kill takes. The phone kills remain open.
+
+### Low storage and the privacy manifest (2026-12-11)
+
+- **G5 found the manifest incomplete.** The Rust core imports Apple required-reason APIs: `stat`, `fstat`, `fstatat` and `lstat` (file timestamps), and `fstatfs` and `statfs` (disk space). The disk-space calls come from the bundled SQLite.
+- **ErNoteKit now ships its own manifest** as a package resource, declaring `C617.1` and `E174.1`.
+- **The disk-space reason is backed by real behavior.** Zach chose `E174.1` with a low-storage guard. `StorageCheck` refuses to start recording with less than 500 MB free, and the app says "iPhone storage is almost full…". 500 MB is Claude's default, for Zach to review; it is over 15 hours of audio at about 30 MB an hour.
+- **The audit runs in two places:** `apple_bridge.py` against the Rust library, and `check-bridge-apple.sh` against the built app.
+- The call sites and the audit are described in [ios-development.md](ios-development.md#privacy-manifests-g5).
 
 **Measured size.** Apple's encoder at its default bitrate wrote about 42 KB per 5 seconds of synthetic speech, roughly 68 kbps. That makes a 30-second chunk about 250 KB and a recorded hour about 30 MB, well under the 16 MiB per-chunk limit. Setting the encoder to 32 kbps would roughly halve uploads; do that only if the Deepgram check and the battery run favor it.
 
@@ -270,7 +305,8 @@ Every **Passed** row below was re-run from a clean tree at `96cb24b` (XCFramewor
   - If the core is busy for more than the two-second slack between those moments, the last chunk is refused as `outside_segment` and counted as needing attention.
   - It hasn't been seen in testing. The fix would be for the core to cap the boundary at the recorder's real stop time.
 - **A resume followed at once by a pause** leaves a segment with no audio. It is counted, and still needs the server-side decision described below.
-- **Leftover `.partial` files** from a kill are counted, kept and never uploaded, as before. Step 9's cleanup removes them.
+- **Leftover `.partial` files** from a kill are counted, kept and never uploaded, as before. Step 9's cleanup removes them. The kill drill left exactly one per kill.
+- **Storage is checked only at the start.** A phone that fills up mid-recording still ends the segment as a write failure, which pauses the patient with "Stopped: a recording file couldn't be saved". A separate low-storage pause reason would need a bridge change.
 
 ## Files
 
@@ -293,6 +329,13 @@ Every **Passed** row below was re-run from a clean tree at `96cb24b` (XCFramewor
 | [DeviceService.swift](../../ios/ErNoteKit/Sources/ErNoteKit/DeviceService.swift), [RustDeviceService.swift](../../ios/ErNoteKit/Sources/ErNoteKit/RustDeviceService.swift) | Record, pause and recover; system stops become typed pauses; recorder and audio status in the snapshot. |
 | [ios/ErNote/](../../ios/ErNote/) `ErNoteApp`, `WorkspaceModel`, `WorkspaceView`, `DevelopmentConnectionView` | The real recorder in the app; record controls; the Debug recording-source picker. |
 | [ios/ErNoteTests/RecorderTests.swift](../../ios/ErNoteTests/RecorderTests.swift) — new | Hosted Simulator tests that drive the real recorder through the core. |
+| *Kill drill, low storage and the privacy manifest (2026-12-11)* | |
+| [scripts/sim-kill-drill.py](../../scripts/sim-kill-drill.py) — new | Ends the recording app with `simctl terminate` at chosen points in a chunk, checks what each kill left, and records the loss. |
+| [RecorderTests.swift](../../ios/ErNoteTests/RecorderTests.swift) | `testKillDrill`, which the script drives, and the low-storage refusal test. |
+| [WorkspaceModelTests.swift](../../ios/ErNoteTests/WorkspaceModelTests.swift) | The device-only protection test records first, so chunk files are checked too (G1 recheck). |
+| [StorageCheck.swift](../../ios/ErNoteKit/Sources/ErNoteKit/StorageCheck.swift) — new, [ChunkRecorder.swift](../../ios/ErNoteKit/Sources/ErNoteKit/ChunkRecorder.swift), [RustDeviceService.swift](../../ios/ErNoteKit/Sources/ErNoteKit/RustDeviceService.swift), [DeviceService.swift](../../ios/ErNoteKit/Sources/ErNoteKit/DeviceService.swift), [WorkspaceModel.swift](../../ios/ErNote/WorkspaceModel.swift) | The free-space floor, checked before every start; `DeviceServiceError.storageLow` and its message. |
+| [ErNoteKit PrivacyInfo.xcprivacy](../../ios/ErNoteKit/Sources/ErNoteKit/PrivacyInfo.xcprivacy) — new, [Package.swift](../../ios/ErNoteKit/Package.swift) | ErNoteKit's privacy manifest (file timestamp `C617.1`, disk space `E174.1`), shipped as a package resource. |
+| [scripts/apple_bridge.py](../../scripts/apple_bridge.py), [test_apple_bridge.py](../../scripts/test_apple_bridge.py), [check-bridge-apple.sh](../../scripts/check-bridge-apple.sh) | The required-reason symbol audit (G5): the Rust library in the XCFramework build, and the built Release app in the Apple check. |
 
 ## Tests: what was actually exercised
 

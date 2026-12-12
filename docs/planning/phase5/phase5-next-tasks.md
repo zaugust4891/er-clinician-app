@@ -381,17 +381,43 @@ implements.
     - The hosted kill test passes. It copies the store and folder mid-chunk, then
       relaunches and recovers, and only the `.partial` is lost.
     - The recording drill is automated, and the procedures are in `ios-development.md`.
+  - *Simulator kills done 2026-12-11 (uncommitted).*
+    - `scripts/sim-kill-drill.py` made five real `xcrun simctl terminate` kills of the
+      recording app: at 0.5, 2.5 and 4.8 s into a 5 s chunk, as a chunk was renamed, and
+      29.5 s into a shipped 30 s chunk.
+    - Every relaunch checked the files and recovered. No renamed chunk lacked its index,
+      each kill left one `.partial`, and recovery accepted every finished chunk.
+    - Worst loss: 30.5 s with 30 s chunks, and 5.4 s with 5 s chunks. Results are in the
+      Step 4 record.
+    - The device-only protection test now records first, so the phone run also rechecks
+      chunk files (G1).
   - Still open:
-    - repeated `xcrun simctl terminate` kills, with the worst case recorded (Claude or Zach);
     - Deepgram: add `DEEPGRAM_API_KEY` to `.env`, then run the drill with
       `TEST_RUNNER_ER_DEV_EXPECT_SPEECH=1` (Zach);
-    - the phone kills and the battery baseline (Zach).
+    - the phone kills, the chunk-file protection recheck (`check-device-apple.sh`) and the
+      battery baseline (Zach).
 
 ## F. Later, not on the near-term path
 
 - [ ] **T20 — G5 privacy manifest symbol audit** (Claude). Add an undefined-symbol → required-reason
   audit to `apple_bridge.py` and declare the matching manifest entries. Use Apple's current
   list. Repeat after T17. This blocks TestFlight (Step 10), not the Simulator.
+  - *Implemented 2026-12-11 (uncommitted), after T17.*
+    - The device library imports file-timestamp (`stat` family) and disk-space (`fstatfs`,
+      `statfs`) APIs. The disk-space calls come from the bundled SQLite, which reads the
+      file system type.
+    - ErNoteKit now ships a privacy manifest as a package resource, declaring `C617.1` and
+      `E174.1`.
+    - **Decided 2026-12-11 (Zach):** `E174.1`, backed by a low-storage guard. Recording
+      doesn't start on a nearly full phone, and the app says why. The 500 MB floor is
+      Claude's default.
+    - The audit runs in the XCFramework build and, in `check-bridge-apple.sh` (which
+      Bridge Apple CI runs), on the built Release app. Call sites are in
+      `ios-development.md` → Privacy manifests.
+  - **Open:**
+    - Zach's review, before commit, of the two declarations and the 500 MB floor.
+    - Step 10: the collected-data declaration (both manifests leave it empty) and Xcode's
+      privacy report on the first archive.
 - [ ] **T21 — G14 build-machine capacity** (Zach). After T5, delete the 26.5 Simulator runtimes
   and `Xcode_26.6.app`. Prune `target/apple-smoke` and old DerivedData between gate runs. Keep
   Docker at 2–3 GB.

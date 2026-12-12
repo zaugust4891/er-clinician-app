@@ -42,6 +42,8 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
     /// G10/T16: AAC-LC, 16 kHz, mono.
     public static let sampleRate: Double = 16_000
 
+    /// Checked by the device service before every start (G5).
+    public let storage: StorageCheck
     private let queue = DispatchQueue(label: "app.ernote.recorder", qos: .userInitiated)
     private let queueKey = DispatchSpecificKey<Void>()
     private let chunkFrames: AVAudioFramePosition
@@ -67,16 +69,19 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
     ///   - startTimeout: how long Rust's thread waits for the input to start. A start
     ///     that finishes later is undone, so the microphone is never left on.
     ///   - stopTimeout: how long Rust's thread waits for the last chunk to be renamed.
+    ///   - storage: the free-space floor below which recording doesn't start.
     public init(
         input: AudioInput,
         chunkDuration: TimeInterval = ChunkRecorder.defaultChunkDuration,
         startTimeout: TimeInterval = 10,
-        stopTimeout: TimeInterval = 15
+        stopTimeout: TimeInterval = 15,
+        storage: StorageCheck = StorageCheck()
     ) {
         self.input = input
         chunkFrames = AVAudioFramePosition(max(chunkDuration, 0.1) * Self.sampleRate)
         self.startTimeout = startTimeout
         self.stopTimeout = stopTimeout
+        self.storage = storage
         queue.setSpecific(key: queueKey, value: ())
     }
 

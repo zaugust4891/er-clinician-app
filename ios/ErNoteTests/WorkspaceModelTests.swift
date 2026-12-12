@@ -93,6 +93,8 @@ final class WorkspaceModelTests: XCTestCase {
     /// Device only: opens a real store in an isolated protected directory and
     /// checks the protection class of the directory and every sibling the core
     /// creates (database, WAL, SHM, ownership lock, audio folder and its contents).
+    /// It records a synthetic tone first, so the audio folder holds a finished
+    /// `.m4a` chunk and the `.partial` being written (the G1 recheck for Step 4).
     @MainActor
     func testEveryStorageSiblingHasProtectionClassOnDevice() async throws {
         #if targetEnvironment(simulator)
@@ -105,12 +107,21 @@ final class WorkspaceModelTests: XCTestCase {
         let directory = database.deletingLastPathComponent()
         defer { try? manager.removeItem(at: directory) }
 
-        let service = RustDeviceService(databaseURL: database, accountScope: "synthetic-protection")
+        let recorder = ChunkRecorder(input: SyntheticAudioInput(), chunkDuration: 4)
+        let service = RustDeviceService(
+            databaseURL: database, accountScope: "synthetic-protection", recorder: recorder
+        )
         try await service.load()
         try await service.startShift()
-        _ = try await service.createPatient(
+        let patient = try await service.createPatient(
             displayLabel: "Room 1", chiefComplaint: "Synthetic protection check"
         )
+        try await service.selectPatient(patient)
+        try await service.setCaptureMode(.soloDictation, for: patient)
+        try await service.startRecording(for: patient)
+        // One 4-second chunk finished, the next one being written until about 8 s,
+        // so the `.partial` can't be renamed while it is inspected.
+        try await Task.sleep(nanoseconds: 5_000_000_000)
 
         // Inspect while the core is open: SQLite may remove WAL/SHM on close.
         let name = database.lastPathComponent
@@ -131,10 +142,14 @@ final class WorkspaceModelTests: XCTestCase {
                 "Wrong protection class on \(item.lastPathComponent)"
             )
         }
+        let names = checked.map(\.lastPathComponent)
+        XCTAssertTrue(names.contains { $0.hasSuffix(".m4a") }, "No finished chunk was checked")
+        XCTAssertTrue(names.contains { $0.hasSuffix(".partial") }, "No chunk being written was checked")
         XCTAssertEqual(
             try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup,
             true
         )
+        try await service.pauseRecording(for: patient)
         try await service.close()
         #endif
     }

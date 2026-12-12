@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -21,6 +22,36 @@ GENERATED = {
     "RustCoreFFI.h": "Generated/RustCoreFFI.h",
     "RustCoreFFI.modulemap": "Generated/module.modulemap",
 }
+APP_MANIFEST = ROOT / "ios/Config/PrivacyInfo.xcprivacy"
+PACKAGE_MANIFEST = PACKAGE / "Sources/ErNoteKit/PrivacyInfo.xcprivacy"
+
+# G5: Apple's required-reason APIs that a binary can import as symbols, by category, and
+# the approved reasons for each. Checked 2026-12-11 against Apple's NSPrivacyAccessedAPIType
+# and NSPrivacyAccessedAPITypeReasons pages; update both tables from those pages, never
+# from memory. APIs reached only through an Objective-C selector import no symbol
+# (ProcessInfo.systemUptime, UITextInputMode.activeInputModes, UIDocument's
+# fileModificationDate); Xcode's privacy report covers those.
+REQUIRED_REASON_APIS = {
+    "NSPrivacyAccessedAPICategoryFileTimestamp": {
+        "getattrlist", "getattrlistbulk", "fgetattrlist", "getattrlistat", "stat", "fstat", "fstatat", "lstat",
+        "NSFileCreationDate", "NSFileModificationDate", "NSURLContentModificationDateKey", "NSURLCreationDateKey"},
+    "NSPrivacyAccessedAPICategorySystemBootTime": {"mach_absolute_time"},
+    "NSPrivacyAccessedAPICategoryDiskSpace": {
+        "statfs", "statvfs", "fstatfs", "fstatvfs", "getattrlist", "fgetattrlist", "getattrlistat",
+        "NSURLVolumeAvailableCapacityKey", "NSURLVolumeAvailableCapacityForImportantUsageKey",
+        "NSURLVolumeAvailableCapacityForOpportunisticUsageKey", "NSURLVolumeTotalCapacityKey",
+        "NSFileSystemFreeSize", "NSFileSystemSize"},
+    "NSPrivacyAccessedAPICategoryActiveKeyboards": set(),
+    "NSPrivacyAccessedAPICategoryUserDefaults": {"OBJC_CLASS_$_NSUserDefaults"},
+}
+APPROVED_REASONS = {
+    "NSPrivacyAccessedAPICategoryFileTimestamp": {"DDA9.1", "C617.1", "3B52.1", "0A2A.1"},
+    "NSPrivacyAccessedAPICategorySystemBootTime": {"35F9.1", "8FFB.1", "3D61.1"},
+    "NSPrivacyAccessedAPICategoryDiskSpace": {"85F4.1", "E174.1", "7D9E.1", "B728.1"},
+    "NSPrivacyAccessedAPICategoryActiveKeyboards": {"3EC4.1", "54BD.1"},
+    "NSPrivacyAccessedAPICategoryUserDefaults": {"CA92.1", "1C8F.1", "C56D.1", "AC6B.1"},
+}
+MACHO_MAGIC = {b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"}
 
 
 def run(*args, capture=False):
@@ -121,6 +152,85 @@ def assert_production(generated, libraries):
             raise SystemExit("Test capture support found in production library")
 
 
+def imported_symbols(nm_output):
+    """What a binary needs from outside itself, from `nm -g` output: names undefined
+    somewhere and defined nowhere (an archive's members also refer to each other).
+    Mach-O's leading underscore and the `$INODE64` variant suffix are dropped."""
+    defined, undefined = set(), set()
+    for line in nm_output.splitlines():
+        fields = line.split()
+        if len(fields) == 2:
+            undefined.add(fields[1])
+        elif len(fields) == 3:
+            defined.add(fields[2])
+    return {name.removeprefix("_").removesuffix("$INODE64") for name in undefined - defined}
+
+
+def required_reason_use(symbols):
+    used = {}
+    for category, apis in REQUIRED_REASON_APIS.items():
+        if hits := sorted(apis & symbols):
+            used[category] = hits
+    return used
+
+
+def declared_reasons(manifests):
+    declared = {}
+    for manifest in manifests:
+        with Path(manifest).open("rb") as source:
+            entries = plistlib.load(source).get("NSPrivacyAccessedAPITypes", [])
+        for entry in entries:
+            category = entry.get("NSPrivacyAccessedAPIType")
+            reasons = entry.get("NSPrivacyAccessedAPITypeReasons") or []
+            if category not in APPROVED_REASONS:
+                raise SystemExit(f"{manifest}: unknown required-reason category {category!r}")
+            if not reasons or any(reason not in APPROVED_REASONS[category] for reason in reasons):
+                raise SystemExit(f"{manifest}: {category} needs one or more of "
+                                 f"{', '.join(sorted(APPROVED_REASONS[category]))}")
+            declared.setdefault(category, set()).update(reasons)
+    return declared
+
+
+def check_required_reasons(used, declared, what):
+    if missing := [category for category in used if category not in declared]:
+        detail = "; ".join(f"{category} ({', '.join(used[category])})" for category in missing)
+        raise SystemExit(f"{what} uses required-reason APIs no privacy manifest declares: {detail}")
+    for category in sorted(used):
+        print(f"Declared {category} {sorted(declared[category])}: {what} imports {', '.join(used[category])}")
+    for category in sorted(set(declared) - set(used)):
+        print(f"Declared {category} {sorted(declared[category])}: no imported symbol in {what}")
+
+
+def audit_required_reasons(binaries, manifests, what):
+    symbols = set()
+    for binary in binaries:
+        symbols |= imported_symbols(exported_symbols(binary))
+    check_required_reasons(required_reason_use(symbols), declared_reasons(manifests), what)
+
+
+def shipped_contents(app):
+    """The Mach-O files and privacy manifests in a built .app, leaving out test bundles."""
+    binaries, manifests = [], []
+    for path in sorted(Path(app).rglob("*")):
+        if path.is_symlink() or not path.is_file() or any(
+                part.endswith(".xctest") for part in path.relative_to(app).parts):
+            continue
+        if path.name == "PrivacyInfo.xcprivacy":
+            manifests.append(path)
+        else:
+            with path.open("rb") as source:
+                if source.read(4) in MACHO_MAGIC:
+                    binaries.append(path)
+    return binaries, manifests
+
+
+def audit_app(app):
+    if not (app / "PrivacyInfo.xcprivacy").is_file():
+        raise SystemExit(f"{app.name} has no privacy manifest at its root")
+    binaries, manifests = shipped_contents(app)
+    audit_required_reasons(binaries, manifests, app.name)
+
+
 def dependencies():
     # Certificates are checked by iOS trust (G7 option B), so a hospital root that
     # MDM installs or the user trusts works. A bundled root list would silently
@@ -195,12 +305,20 @@ def publish_directory(staged, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("bindings", "build", "deps"))
+    parser.add_argument("command", choices=("bindings", "build", "deps", "privacy"))
     parser.add_argument("--write", action="store_true", help="Regenerate checked-in production sources")
     parser.add_argument("--check", action="store_true", help="Fail on checked-in source drift (default)")
     parser.add_argument("--panic-test", action="store_true", help="Isolated test package only")
     parser.add_argument("--output", type=Path, help="New isolated panic-test package directory")
+    parser.add_argument("--app", type=Path, help="privacy: the built .app to audit against its manifests")
     args = parser.parse_args()
+    if (args.command == "privacy") != (args.app is not None):
+        parser.error("privacy requires --app, and --app is only for privacy")
+    if args.command == "privacy":
+        if not args.app.is_dir():
+            parser.error(f"Not a built app: {args.app}")
+        audit_app(args.app.resolve())  # nm runs from the repository root
+        return
     if args.write and (args.check or args.command != "bindings" or args.panic_test):
         parser.error("--write is only for production bindings")
     if args.panic_test != (args.output is not None) or (args.panic_test and args.command != "build"):
@@ -247,6 +365,8 @@ def main():
                     raise SystemExit(f"Host/Apple public API mismatch: {target}/{name}")
         if not args.panic_test:
             assert_production(generated, libraries)
+            # G5: ErNoteKit links this library, so ErNoteKit's manifest declares its use.
+            audit_required_reasons([libraries[0]], [PACKAGE_MANIFEST], f"The Rust device library ({TARGETS[0]})")
         headers = stage / "headers"
         headers.mkdir()
         shutil.copy2(generated / "RustCoreFFI.h", headers)

@@ -5,6 +5,7 @@ Python/host FFI evidence supplements, never replaces, the iOS Swift smoke tests.
 """
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -91,6 +92,12 @@ class PackagingTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "Test declarations"):
                     bridge.assert_production(generated, [library])
 
+    def test_bridge_command_line_keeps_privacy_separate(self):
+        for argv in (["privacy"], ["build", "--app", "ErNote.app"]):
+            with self.subTest(argv=argv), patch.object(sys, "argv", ["apple_bridge.py", *argv]), \
+                    patch("sys.stderr"), self.assertRaises(SystemExit):
+                bridge.main()
+
     def test_profile_overrides_are_rejected(self):
         for key, value in (("RUSTFLAGS", "-C panic=abort"),
                            ("CARGO_ENCODED_RUSTFLAGS", "-C\x1fpanic=abort"),
@@ -98,6 +105,93 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(key=key), patch.dict(os.environ, {key: value}):
                 with self.assertRaises(SystemExit):
                     bridge.validate_environment()
+
+
+FILE_TIMESTAMP = "NSPrivacyAccessedAPICategoryFileTimestamp"
+DISK_SPACE = "NSPrivacyAccessedAPICategoryDiskSpace"
+USER_DEFAULTS = "NSPrivacyAccessedAPICategoryUserDefaults"
+
+
+class PrivacyAuditTests(unittest.TestCase):
+    """G5: required-reason symbols in a binary against its privacy manifests."""
+    NM = """lib.a(sqlite3.o):
+0000000000000000 T _sqlite3_open
+                 U _fstatfs
+                 U _stat
+lib.a(std.o):
+0000000000000100 T _rust_helper
+                 U _sqlite3_open
+                 U _clock_gettime
+                 U _lstat$INODE64
+"""
+
+    def manifest(self, directory, entries, name="PrivacyInfo.xcprivacy"):
+        path = Path(directory) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as target:
+            plistlib.dump({"NSPrivacyTracking": False, "NSPrivacyTrackingDomains": [],
+                           "NSPrivacyCollectedDataTypes": [], "NSPrivacyAccessedAPITypes": [
+                               {"NSPrivacyAccessedAPIType": category, "NSPrivacyAccessedAPITypeReasons": reasons}
+                               for category, reasons in entries]}, target)
+        return path
+
+    def test_imports_leave_out_what_the_archive_defines(self):
+        self.assertEqual(bridge.imported_symbols(self.NM), {"fstatfs", "stat", "clock_gettime", "lstat"})
+
+    def test_listed_imports_map_to_every_category_that_lists_them(self):
+        used = bridge.required_reason_use({"fstatfs", "stat", "clock_gettime", "getattrlist",
+                                           "OBJC_CLASS_$_NSUserDefaults"})
+        self.assertEqual(used, {FILE_TIMESTAMP: ["getattrlist", "stat"], DISK_SPACE: ["fstatfs", "getattrlist"],
+                                USER_DEFAULTS: ["OBJC_CLASS_$_NSUserDefaults"]})
+
+    def test_an_undeclared_category_fails(self):
+        used = bridge.required_reason_use(bridge.imported_symbols(self.NM))
+        with tempfile.TemporaryDirectory() as directory:
+            partial = self.manifest(directory, [(FILE_TIMESTAMP, ["C617.1"])])
+            with self.assertRaisesRegex(SystemExit, "DiskSpace \\(fstatfs\\)"):
+                bridge.check_required_reasons(used, bridge.declared_reasons([partial]), "lib.a")
+            complete = self.manifest(directory, [(FILE_TIMESTAMP, ["C617.1"]), (DISK_SPACE, ["E174.1"])])
+            with patch("builtins.print"):
+                bridge.check_required_reasons(used, bridge.declared_reasons([complete]), "lib.a")
+
+    def test_unknown_categories_and_unapproved_reasons_are_rejected(self):
+        for entries in ([("NSPrivacyAccessedAPICategoryDiskspace", ["E174.1"])],
+                        [(DISK_SPACE, ["C617.1"])], [(DISK_SPACE, [])]):
+            with self.subTest(entries=entries), tempfile.TemporaryDirectory() as directory:
+                with self.assertRaises(SystemExit):
+                    bridge.declared_reasons([self.manifest(directory, entries)])
+
+    def test_committed_manifests_declare_the_reviewed_reasons(self):
+        # Changing a declaration is a statement to Apple: update this with its review.
+        self.assertEqual(bridge.declared_reasons([bridge.APP_MANIFEST]), {})
+        self.assertEqual(bridge.declared_reasons([bridge.PACKAGE_MANIFEST]),
+                         {FILE_TIMESTAMP: {"C617.1"}, DISK_SPACE: {"E174.1"}})
+
+    def test_the_app_audit_reads_shipped_bundles_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "ErNote.app"
+            for relative in ("ErNote", "Frameworks/Kit.framework/Kit", "PlugIns/ErNoteTests.xctest/ErNoteTests"):
+                (app / relative).parent.mkdir(parents=True, exist_ok=True)
+                (app / relative).write_bytes(b"\xcf\xfa\xed\xfe" + bytes(28))
+            (app / "Info.plist").write_bytes(b"<?xml")
+            self.manifest(app, [])
+            self.manifest(app, [(DISK_SPACE, ["E174.1"])], "Kit_Kit.bundle/PrivacyInfo.xcprivacy")
+            self.manifest(app, [(USER_DEFAULTS, ["CA92.1"])], "PlugIns/ErNoteTests.xctest/PrivacyInfo.xcprivacy")
+            binaries, manifests = bridge.shipped_contents(app)
+            self.assertEqual([p.relative_to(app).as_posix() for p in binaries],
+                             ["ErNote", "Frameworks/Kit.framework/Kit"])
+            self.assertEqual([p.relative_to(app).as_posix() for p in manifests],
+                             ["Kit_Kit.bundle/PrivacyInfo.xcprivacy", "PrivacyInfo.xcprivacy"])
+            nm = {app / "ErNote": "                 U _fstatfs\n", app / "Frameworks/Kit.framework/Kit": ""}
+            with patch.object(bridge, "exported_symbols", side_effect=lambda path: nm[path]), \
+                    patch("builtins.print"):
+                bridge.audit_app(app)
+                (app / "Kit_Kit.bundle/PrivacyInfo.xcprivacy").unlink()
+                with self.assertRaisesRegex(SystemExit, "DiskSpace"):
+                    bridge.audit_app(app)
+            (app / "PrivacyInfo.xcprivacy").unlink()
+            with self.assertRaisesRegex(SystemExit, "no privacy manifest"):
+                bridge.audit_app(app)
 
 
 def foreign_smoke():

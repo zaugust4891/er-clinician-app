@@ -43,9 +43,10 @@ final class RecorderTests: XCTestCase {
 
     @MainActor
     private func open(
-        _ input: AudioInput, database: URL, chunk: TimeInterval = 0.5, startTimeout: TimeInterval = 10
+        _ input: AudioInput, database: URL, chunk: TimeInterval = 0.5, startTimeout: TimeInterval = 10,
+        storage: StorageCheck = StorageCheck()
     ) async throws -> (RustDeviceService, ChunkRecorder) {
-        let recorder = ChunkRecorder(input: input, chunkDuration: chunk, startTimeout: startTimeout)
+        let recorder = ChunkRecorder(input: input, chunkDuration: chunk, startTimeout: startTimeout, storage: storage)
         let service = RustDeviceService(databaseURL: database, accountScope: "synthetic-recorder", recorder: recorder)
         try await service.load()
         return (service, recorder)
@@ -379,6 +380,32 @@ final class RecorderTests: XCTestCase {
         try await service.close()
     }
 
+    /// G5 (the disk-space reason E174.1): on a nearly full phone recording doesn't
+    /// start, the clinician is told why, and the input is never opened.
+    @MainActor
+    func testRecordingDoesNotStartOnANearlyFullPhone() async throws {
+        let database = try makeDirectory().appendingPathComponent("device.sqlite")
+        let input = SyntheticAudioInput()
+        let full = StorageCheck(minimumFreeBytes: 500_000_000) { _ in 10_000_000 }
+        let (service, recorder) = try await open(input, database: database, storage: full)
+        let id = try await patient(service)
+        do {
+            try await service.startRecording(for: id)
+            XCTFail("Expected storageLow")
+        } catch DeviceServiceError.storageLow {
+        } catch {
+            XCTFail("Expected storageLow, got \(error)")
+        }
+        XCTAssertEqual(input.startCount, 0)
+        XCTAssertFalse(recorder.isRecording)
+        XCTAssertEqual(try view(service, id).recorder, .ready)
+        try await service.close()
+
+        // Unknown free space doesn't block recording, and the real figure is readable.
+        XCTAssertTrue(StorageCheck(available: { _ in nil }).hasRoom(at: database))
+        XCTAssertNotNil(StorageCheck.importantUsageCapacity(database.deletingLastPathComponent()))
+    }
+
     // MARK: The recorder's own contract
 
     /// Waiting on the main thread could hang the UI, so the recorder refuses it.
@@ -538,6 +565,68 @@ final class RecorderTests: XCTestCase {
         // Only the lost chunk's leftover needs attention.
         XCTAssertEqual(relaunched.snapshot.audio.needsAttention, UInt64(partials))
         try await relaunched.close()
+    }
+
+    /// T19: a real kill. `scripts/sim-kill-drill.py` runs this in the app process and ends
+    /// that process with `xcrun simctl terminate` at a chosen point in a chunk, so
+    /// xcodebuild reports the recording runs as crashed. Skipped unless `ER_KILL_DRILL`
+    /// is set (`TEST_RUNNER_ER_KILL_DRILL` on the xcodebuild line):
+    /// - `start`: a fresh store in Application Support/KillDrill; record until killed.
+    /// - `resume`: check and recover the last kill, then record again until killed.
+    /// - `recover`: check and recover the last kill, then stop.
+    /// `ER_KILL_DRILL_CHUNK` sets the chunk length in seconds (default 30, as shipped).
+    @MainActor
+    func testKillDrill() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let mode = environment["ER_KILL_DRILL"] else {
+            throw XCTSkip("Kill drill only: run scripts/sim-kill-drill.py")
+        }
+        // A failed check must end the run before recording, or the kill would hide it.
+        continueAfterFailure = false
+        XCTAssertTrue(["start", "resume", "recover"].contains(mode), "Unknown ER_KILL_DRILL mode \(mode)")
+        let chunkLength = TimeInterval(environment["ER_KILL_DRILL_CHUNK"] ?? "") ?? 30
+        let manager = FileManager.default
+        let directory = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("KillDrill", isDirectory: true)
+        if mode == "start", manager.fileExists(atPath: directory.path) {
+            try manager.removeItem(at: directory)
+        }
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let database = directory.appendingPathComponent("device.sqlite")
+        let folder = audioFolder(database)
+        let (service, _) = try await open(SyntheticAudioInput(), database: database, chunk: chunkLength)
+
+        let id: UUID
+        if mode == "start" {
+            id = try await patient(service)
+        } else {
+            let killed = try XCTUnwrap(service.snapshot.patients.first, "No drill patient: run the start mode first")
+            id = killed.id
+            XCTAssertEqual(killed.recorder, .interrupted)
+            // A kill never leaves a renamed file without its index: every finished chunk
+            // opens, is AAC-LC 16 kHz mono, and holds as much audio as its name says.
+            let finished = try chunks(in: folder)
+            XCTAssertFalse(finished.isEmpty)
+            for segment in Dictionary(grouping: finished, by: \.segment).values {
+                assertContiguous(segment)
+            }
+            for chunk in finished { try assertChunkFormat(chunk) }
+            try await service.recoverRecording(for: id)
+            let recovered = try view(service, id)
+            XCTAssertEqual(recovered.recorder, .paused)
+            XCTAssertEqual(recovered.pauseReason, "reconciled_interruption")
+            // Every finished chunk is accepted, none refused as outside its segment, and
+            // each kill's unfinished file is counted, never uploaded.
+            XCTAssertEqual(service.snapshot.audio.awaitingUpload, UInt64(finished.count))
+            XCTAssertEqual(service.snapshot.audio.needsAttention, UInt64(try files(in: folder, extension: ".partial").count))
+        }
+        guard mode != "recover" else { return try await service.close() }
+
+        try await service.startRecording(for: id)
+        XCTAssertEqual(try view(service, id).recorder, .recording)
+        // The script watches the audio folder and ends the app at its chosen point.
+        try await sleep(600)
+        XCTFail("The kill drill expected the app to be terminated while recording")
     }
     #endif
 }

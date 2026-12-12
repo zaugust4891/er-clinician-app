@@ -140,6 +140,13 @@ public final class RustDeviceService: DeviceService {
 
     public func startRecording(for id: UUID) async throws {
         guard let recorder = session.recorder else { throw DeviceServiceError.unavailable }
+        // G5 (disk-space reason E174.1): on a nearly full phone, say so before starting
+        // rather than fail mid-chunk. The audio folder sits beside the store. Off the
+        // main actor: the free-space figure can take a moment.
+        let storage = recorder.storage
+        let folder = URL(fileURLWithPath: session.config.databasePath).deletingLastPathComponent()
+        let hasRoom = await Task.detached(priority: .userInitiated) { storage.hasRoom(at: folder) }.value
+        guard hasRoom else { throw DeviceServiceError.storageLow }
         // Permission is asked here, on the app's side, never from Rust's thread.
         guard await recorder.prepare() else { throw DeviceServiceError.microphoneUnavailable }
         try await mutate { _ = try $0.startCapture(patientId: id.uuidString, atMs: epochNow()) }

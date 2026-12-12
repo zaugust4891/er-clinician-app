@@ -30,7 +30,7 @@ All four commits below are pushed to `master`.
 
 | Gap | Status | Commits | What's left |
 |---|---|---|---|
-| G1 | **Done.** Simulator assertion guarded; new device-only test covers every storage sibling. It passed on the iPhone 13 Pro on 2026-12-09 | `cb66a5f` | Recheck chunk files once Step 4 records audio |
+| G1 | **Done.** Simulator assertion guarded; new device-only test covers every storage sibling. It passed on the iPhone 13 Pro on 2026-12-09. *2026-12-11 (uncommitted):* the test now records a synthetic tone first, so it also checks a finished `.m4a` and a `.partial` | `cb66a5f` | Run `check-device-apple.sh` on the phone for the chunk-file recheck |
 | G2 | **Done (2026-12-09).** Xcode 27.2 selected; schemes and workspace file normalized once; `~/.ernote-apple-env` on 27.2; CI moved to the `xcode-27` image and passed there (run `48429198390`, iPhone 17); checked-in 26.6 claims updated; clean-tree Simulator evidence recorded (`source_dirty: false` at `493e4da`) | `59c3057`, `493e4da` | `sudo xcode-select` to 27.2 |
 | G3 | **Done in CI.** Rust command and notification threads run at user-initiated QoS; `check-bridge-apple.sh` fails on Thread Performance Checker output; new Apple-only Rust test | `48c9aa8` | Nothing |
 | G4 | **Done (2026-12-09).** iPhone 13 Pro, iOS 27.2.1: device smoke passed (Debug 11/11, Release 3/3) from a clean tree at `5435910`; Step 2 drill passed every check | `630eb63` | Nothing for Steps 1–2. Production bundle IDs wait for the organization team |
@@ -42,8 +42,9 @@ All four commits below are pushed to `master`.
 | G10 | **Implemented (2026-12-10).** AAC-LC, 16 kHz mono `.m4a`, 30 s chunks (Zach's choice), no VAD; D8 and the Step 4 milestone updated | `96cb24b` | Zach's confirmation of the codec; Deepgram decoding (G13) |
 | G11 | **Implemented; synthetic path passes in the Simulator (2026-12-10).** Interface version 4, `ChunkRecorder` (own queue, bounded waits, main thread refused, G3 QoS), microphone and synthetic inputs, typed system-stop pauses, hosted `RecorderTests`; both Apple scripts pass from a clean tree at `96cb24b` with no Thread Performance Checker output | `96cb24b` | The real microphone hasn't run: it needs macOS microphone access for Simulator (Zach), then the opt-in test. Device checks |
 | G12 | **Done (2026-12-10).** The Step 4 gate is split into Simulator and device checks in `phase5.md` and the Step 4 record; Simulator microphone grant documented | `96cb24b` | — |
-| G13 | **Partly done (2026-12-10).** Hosted kill-and-recover test passes; recording drill (upload → transcript → release) passes on the local stack with the canned transcript, from a clean tree at `96cb24b`; procedures documented | `96cb24b` | `simctl terminate` repeats, Deepgram with a key, phone kills, battery baseline |
-| G5, G14 | Not started | — | — |
+| G13 | **Partly done (2026-12-10).** Hosted kill-and-recover test passes; recording drill (upload → transcript → release) passes on the local stack with the canned transcript, from a clean tree at `96cb24b`; procedures documented. *2026-12-11 (uncommitted):* `scripts/sim-kill-drill.py` made five real `simctl terminate` kills, each recovered. Worst loss 30.5 s with 30 s chunks; only the `.partial` is lost | `96cb24b` | Deepgram with a key, phone kills, battery baseline |
+| G5 | **Implemented (2026-12-11, uncommitted).** The Rust core imports file-timestamp (`stat` family) and disk-space (`fstatfs`, `statfs`, from the bundled SQLite) APIs. ErNoteKit ships a manifest declaring `C617.1` and `E174.1`; Zach chose `E174.1` with a low-storage guard (`StorageCheck`; its 500 MB floor is Claude's default). The symbol audit runs in the XCFramework build and against the built Release app (Bridge Apple runs `check-bridge-apple.sh`) | — | Zach's review of the two declarations and the 500 MB floor; the collected-data declaration and Xcode's privacy report on the first archive (Step 10) |
+| G14 | Not started | — | — |
 
 **Local evidence (Xcode 27.2):**
 - `cargo test -p er-device`: 31 pass, including the new QoS test.
@@ -312,6 +313,26 @@ handled.
   4. Repeat after G11 adds the Swift audio code, and generate Xcode's privacy report once an
      archive can be built.
 - **Done when.** The audit runs in Bridge Apple, and the manifest matches its output.
+- **Status (2026-12-11, uncommitted).** Implemented after G11.
+  - Apple's lists were read from the `NSPrivacyAccessedAPIType` and
+    `NSPrivacyAccessedAPITypeReasons` documentation that day.
+  - The device library imports `stat`, `fstat`, `fstatat` and `lstat` (file timestamps)
+    and `fstatfs` and `statfs` (disk space).
+  - `clock_gettime` and `sysctlbyname` aren't on Apple's list, and `mach_absolute_time`
+    isn't imported.
+  - The disk-space calls come from the bundled SQLite, which reads the file system type
+    on every open; no compile option removes them on Apple platforms.
+  - **Placement.** In the hosted-test build, Xcode links ErNoteKit as a dynamic framework
+    inside the app. So the declarations live in ErNoteKit's own manifest, a package
+    resource, which Apple documents for Swift packages. The app's manifest stays empty.
+  - **Disk-space reason.** Zach chose `E174.1` with a real low-storage guard: recording
+    doesn't start on a nearly full phone, and the app says why. The 500 MB floor is
+    Claude's default, for Zach to review.
+  - **The audit.** `apple_bridge.py` runs it in the XCFramework build and, via
+    `check-bridge-apple.sh`, on the built Release app. It found the same two undeclared
+    categories in the Release app built at `96cb24b`.
+  - Details are in [ios-development.md](../../ops/ios-development.md#privacy-manifests-g5).
+  - Action 4's privacy report waits for the first archive.
 
 ### Step 3: sync from the app
 
@@ -567,7 +588,7 @@ Also update the stale status lines:
 | Step 1 bridge + optimized panic test | Clean tree, Xcode 27.2, iPhone 17 on iOS 27.2, 2026-12-08: production Debug 11 tests (1 device-only skip); Release 3; optimized panic test 5; no Thread Performance Checker output | **Passed 2026-12-09** at `5435910` (clean): Debug 11/11, including protection class; Release 3/3. The panic test stays Simulator-only | Passed on 26.6 (run `48172796337`, after G15) and on `xcode-27`, Xcode 27.2, iPhone 17 (run `48429198390`) |
 | Step 2 persistent slice | App launched and created its store; drill not recorded | **Passed 2026-12-09:** every drill check, after a force-quit and after a minute locked | Same as Step 1 |
 | Step 3 sync | **Passed 2026-12-09** (iPhone 17, iOS 27.2, local HTTPS stack, clean tree at `b3edf1a`): a lab confirmed through the real adapter; a forced refresh after 401 completes without hanging | Open: T15 (G8 profile documented) | The drill tests skip without a server; the Rust network gate runs in Application |
-| Step 4 recording | **Hosted checks pass (2026-12-10, clean tree at `96cb24b`):** `RecorderTests` drive the real recorder through the core; the recording drill passes on the local HTTPS stack with the canned transcript. Open: Mac microphone, `simctl terminate` repeats, Deepgram | Open: every device-only check in the Step 4 record | `RecorderTests` run in Bridge Apple; the drills skip without a server |
+| Step 4 recording | **Hosted checks pass (2026-12-10, clean tree at `96cb24b`):** `RecorderTests` drive the real recorder through the core; the recording drill passes on the local HTTPS stack with the canned transcript. *2026-12-11:* the `simctl terminate` drill passed (5 kills, worst loss 30.5 s with 30 s chunks). Open: Mac microphone, Deepgram | Open: every device-only check in the Step 4 record | `RecorderTests` run in Bridge Apple; the drills skip without a server |
 
 *History:* the first local `check-apple-shell.sh` run used Xcode 26.6's `xcodebuild`. The test
 runner hung before connecting to a Simulator that Xcode 27.2 had booted, and logged "unable to
@@ -584,7 +605,8 @@ separate Simulator/test-host defect.
    tree and record the results (§4). *Done 2026-12-08; the first `xcode-27` CI run passed
    2026-12-09 (`48429198390`).*
 4. ~~G4~~ — done 2026-12-09 on the iPhone 13 Pro (Step 1 smoke, Step 2 drill).
-5. G5 — symbol audit and manifest, while the API surface is still small.
+5. G5 — symbol audit and manifest, while the API surface is still small. *Implemented
+   2026-12-11, after G11.*
 6. ~~Decide G7, then G6 and G9 — the Step 3 Simulator drill~~ — done 2026-12-09 (option B);
    then G8 for the phone (T15).
 7. G10, then G11–G13 — the Step 4 Apple half.

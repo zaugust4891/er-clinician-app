@@ -39,6 +39,10 @@ for configuration in Debug Release; do
         -derivedDataPath "$repo_root/target/apple-smoke/production-$configuration" \
         "${simulator_settings[@]}" CODE_SIGNING_ALLOWED=NO test
 done
+# G5: every required-reason API that the shipped binaries import is declared by a
+# privacy manifest inside the built app (the app's own, and ErNoteKit's).
+python3 scripts/apple_bridge.py privacy \
+    --app "$repo_root/target/apple-smoke/production-Release/Build/Products/Release-iphonesimulator/ErNote.app"
 
 # The panic API never replaces the production package, even temporarily.
 test_root="$(mktemp -d "$repo_root/target/apple-panic-smoke.XXXXXXXX")"
