@@ -381,7 +381,8 @@ implements.
     - The hosted kill test passes. It copies the store and folder mid-chunk, then
       relaunches and recovers, and only the `.partial` is lost.
     - The recording drill is automated, and the procedures are in `ios-development.md`.
-  - *Simulator kills done 2026-12-11 (uncommitted).*
+  - *Simulator kills done 2026-12-11* (`5f53221`; repeated from that clean tree, worst
+    30.7 s with 30 s chunks).
     - `scripts/sim-kill-drill.py` made five real `xcrun simctl terminate` kills of the
       recording app: at 0.5, 2.5 and 4.8 s into a 5 s chunk, as a chunk was renamed, and
       29.5 s into a shipped 30 s chunk.
@@ -402,7 +403,9 @@ implements.
 - [ ] **T20 — G5 privacy manifest symbol audit** (Claude). Add an undefined-symbol → required-reason
   audit to `apple_bridge.py` and declare the matching manifest entries. Use Apple's current
   list. Repeat after T17. This blocks TestFlight (Step 10), not the Simulator.
-  - *Implemented 2026-12-11 (uncommitted), after T17.*
+  - *Implemented 2026-12-11 in `5f53221`, after T17.* Both audits pass from that clean
+    tree, along with both Apple scripts, the kill drill and the three local-stack drills
+    (`ios-development.md` → Simulator evidence).
     - The device library imports file-timestamp (`stat` family) and disk-space (`fstatfs`,
       `statfs`) APIs. The disk-space calls come from the bundled SQLite, which reads the
       file system type.

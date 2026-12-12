@@ -239,7 +239,7 @@ After any of them, the recorder renames the last chunk and reports the stop. The
 
 T18/G12 split the gate. The Simulator records from the Mac's microphone and can't reproduce calls, Bluetooth routes, locking or battery, so those checks need the phone.
 
-Every **Passed** row dated 2026-12-10 was re-run from a clean tree at `96cb24b` (XCFramework manifest `source_dirty: false`). The rows dated 2026-12-11 ran on uncommitted changes on top of `a4d6b08`. The details are under *Simulator evidence* in [ios-development.md](ios-development.md#simulator-evidence-xcode-272).
+Every **Passed** row was re-run from a clean tree at `5f53221` on 2026-12-11 (XCFramework manifest `source_dirty: false`), after the first clean pass at `96cb24b`. The details are under *Simulator evidence* in [ios-development.md](ios-development.md#simulator-evidence-xcode-272).
 
 | Check | Where | Status (2026-12-10, updated 2026-12-11) |
 |---|---|---|
@@ -252,7 +252,7 @@ Every **Passed** row dated 2026-12-10 was re-run from a clean tree at `96cb24b` 
 | A kill mid-chunk: the store and folder copied while recording reopen as interrupted, and recovery collects every finished chunk, leaving only the `.partial` | Simulator, hosted | **Passed** |
 | Synthetic speech reaches the chunks as audible audio | Simulator, hosted | **Passed** |
 | Microphone permission paths and recording from the Mac's microphone | Simulator, after granting access | **Open: `MicrophoneInput` has not yet recorded anywhere.** On 2026-12-10, with only the iOS permission granted (`simctl`), CoreAudio aborted the test host inside `AVAudioEngine.inputNode` (`RPC timeout`) because Simulator lacks macOS microphone access. That grant needs Zach at the Mac. The test is now opt-in in the Simulator (`TEST_RUNNER_ER_MIC_TEST=1`) |
-| Kill mid-chunk with `xcrun simctl terminate`, repeated, worst-case loss recorded | Simulator, `scripts/sim-kill-drill.py` (T19) | **Passed 2026-12-11:** five real kills of the recording app, each relaunch checked and recovered. Worst loss 30.5 s with the shipped 30 s chunks, and 5.4 s with 5 s chunks: about one chunk, as designed. See [the kill drill](#the-kill-drill-2026-12-11) |
+| Kill mid-chunk with `xcrun simctl terminate`, repeated, worst-case loss recorded | Simulator, `scripts/sim-kill-drill.py` (T19) | **Passed 2026-12-11** (twice, the second from the clean tree at `5f53221`): five real kills of the recording app per run, each relaunch checked and recovered. Worst loss 30.7 s with the shipped 30 s chunks, and 5.4 s with 5 s chunks: about one chunk, as designed. See [the kill drill](#the-kill-drill-2026-12-11) |
 | Recording doesn't start on a nearly full phone, and says why | Simulator, hosted | **Passed 2026-12-11** (`testRecordingDoesNotStartOnANearlyFullPhone`) |
 | Upload through the local HTTPS stack, then transcript, then local files deleted | Simulator, local stack | **Passed** with the worker's canned transcript (`testRecordedSpeechIsUploadedTranscribedAndReleased`): 8 s of synthetic speech in 5 s chunks, one assembled transcript, no audio left on the phone |
 | A phone-encoded chunk transcribed by Deepgram | Local stack with `DEEPGRAM_API_KEY` (T19) | Open (Zach) |
@@ -264,27 +264,27 @@ Every **Passed** row dated 2026-12-10 was re-run from a clean tree at `96cb24b` 
 
 ### The kill drill (2026-12-11)
 
-`scripts/sim-kill-drill.py` ran on the iPhone 17 Simulator (iOS 27.2, Xcode 27.2), with the XCFramework from `96cb24b`. The test code was uncommitted. Each round:
+`scripts/sim-kill-drill.py` ran on the iPhone 17 Simulator (iOS 27.2, Xcode 27.2). The first run used the XCFramework from `96cb24b` with the test code uncommitted. The second ran from a clean tree at `5f53221`. Each round:
 
 - records a synthetic tone inside the app's own process;
 - is ended with `xcrun simctl terminate` at a chosen point after a chunk boundary.
 
 The next launch checks the files and recovers, then records again. The procedure is in [ios-development.md](ios-development.md#kill-drill-t19).
 
-| Kill point after the last boundary | Chunk | Finished chunks in the segment | Unfinished files | Audio lost |
-|---|---|---|---|---|
-| 0.5 s (just after a chunk opens) | 5 s | 1 | 1 | 0.5–1.1 s |
-| 2.5 s (mid-chunk) | 5 s | 1 | 1 | 2.5–3.2 s |
-| 4.8 s (just before the boundary) | 5 s | 1 | 1 | 4.8–5.4 s |
-| 5.03 s (as the chunk is renamed) | 5 s | 2 | 1 | 0–1.0 s: the rename landed before the process died |
-| 29.5 s (shipped length, just before the boundary) | 30 s | 1 | 1 | 29.5–30.5 s |
+| Kill point after the last boundary | Chunk | Audio lost, first run | Audio lost, clean run at `5f53221` |
+|---|---|---|---|
+| 0.5 s (just after a chunk opens) | 5 s | 0.5–1.1 s | 0.5–0.9 s |
+| 2.5 s (mid-chunk) | 5 s | 2.5–3.2 s | 2.5–3.1 s |
+| 4.8 s (just before the boundary) | 5 s | 4.8–5.4 s | 0–0.6 s: the rename landed before the process died |
+| 5.03 s (as the chunk is renamed) | 5 s | 0–1.0 s: the rename landed first | 0–0.6 s: likewise |
+| 29.5 s (shipped length, just before the boundary) | 30 s | 29.5–30.5 s | 29.5–30.7 s |
 
-The loss runs from the end of the last renamed chunk to the kill. The lower figure is when `terminate` was called, the upper when it returned, about 0.5–1 s later. In every round:
+The loss runs from the end of the last renamed chunk to the kill. The lower figure is when `terminate` was called, the upper when it returned, about 0.4–1.2 s later. Each kill left one or two finished chunks in its segment. In every round of both runs:
 
 - every renamed chunk had its index and opened as AAC-LC, 16 kHz mono, as long as its name says;
 - the only leftover was the one `.partial` at the next position, with no index;
-- recovery accepted every finished chunk: 6 awaiting upload at the end, none refused;
-- it counted each `.partial` as needing attention: 5.
+- recovery accepted every finished chunk, none refused: 6 awaiting upload at the end of the first run, 7 at the end of the second;
+- it counted each `.partial` as needing attention: 5 in each run.
 
 The worst case is therefore the chunk length plus the time the kill takes. The phone kills remain open.
 
