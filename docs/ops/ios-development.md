@@ -84,7 +84,8 @@ confirmed business team before provisioning.
 | `ios/Config/Shared.xcconfig` | Deployment, version, and placeholder signing configuration. |
 | `ios/ErNote.xcodeproj/` | Four targets, shared schemes, local package linkage, and embedded watch/widget products. |
 | `ios/ToolchainProbe/lib.rs` | Application-independent Rust static-library cross-compilation probe. |
-| `scripts/check-apple-shell.sh` | Explicit toolchain checks, two Rust probe builds, Swift package checks, simulator shell builds, and app-hosted tests. |
+| `scripts/check-apple-shell.sh` | Explicit toolchain checks, two Rust probe builds, Swift package checks, the `ErNoteDesign` package tests and watchOS build, simulator shell builds, and app-hosted tests. |
+| `scripts/check-design-literals.sh` | Phase 5 Step 5.1 gate, runs anywhere: no literal color or font size in the app, watch or widget sources outside `ios/ErNoteDesign`. Called by `check-apple-shell.sh`. |
 | Target `Info.plist` files | Phone permission/background declarations, watch companion identity, and widget extension type. |
 | `ios/Config/PrivacyInfo.xcprivacy` | Current shell privacy declarations; must be bundled into each application/extension target. |
 | `.gitignore` | Excludes Apple build output, user settings, and local signing overrides. |

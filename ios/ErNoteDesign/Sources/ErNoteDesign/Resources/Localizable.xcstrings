@@ -1,0 +1,78 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "appearance.system" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Match iPhone" } } } },
+    "appearance.light" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Light" } } } },
+    "appearance.dark" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Dark" } } } },
+
+    "phase.registered" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Registered" } } } },
+    "phase.encountering" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Encountering" } } } },
+    "phase.idle" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Idle" } } } },
+    "phase.finalizing" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Finalizing" } } } },
+    "phase.pending_sign_off" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pending sign-off" } } } },
+    "phase.signed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed" } } } },
+
+    "sync.status.up_to_date" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Clinical records are up to date" } } } },
+    "sync.status.not_connected" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cloud connection not configured" } } } },
+    "sync.status.authentication" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to continue synchronization" } } } },
+    "sync.status.conflict" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A pending change needs review" } } } },
+    "sync.status.offline" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for a connection" } } } },
+    "sync.status.network_blocked" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This network is blocking the secure connection. Your work is saved on this phone; sign in to the Wi-Fi or use cellular." } } } },
+    "sync.status.waiting" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting before the next connection attempt" } } } },
+    "sync.status.missing_on_server" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A record could not be found on the server" } } } },
+    "sync.status.rejected" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The server could not accept a pending change" } } } },
+    "sync.status.pending" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Changes are waiting for confirmation" } } } },
+
+    "audio.awaiting_upload" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : {
+      "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld audio chunk waiting to upload" } },
+      "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld audio chunks waiting to upload" } } } } } } },
+    "audio.awaiting_transcript" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld waiting for a transcript" } } } },
+    "audio.needs_attention" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : {
+      "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld audio item needs attention" } },
+      "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld audio items need attention" } } } } } } },
+
+    "failure.microphone_off" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone, then try again." } } } },
+    "failure.storage_low" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "iPhone storage is almost full, so recording didn't start. Free up space in Settings → General → iPhone Storage, then try again." } } } },
+    "failure.conflict" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This item changed. Reopen the editor and review the current version." } } } },
+    "failure.recovery" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The local store or an unfinished segment needs recovery before this action." } } } },
+    "failure.scope" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This local store belongs to a different account scope." } } } },
+    "failure.busy" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The local core or the recorder is busy. Try again." } } } },
+    "failure.invalid_input" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Check the entered fields and try again." } } } },
+    "failure.storage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The local store could not be read or saved." } } } },
+    "failure.generic" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The change could not be completed. Try again." } } } },
+    "failure.note_save" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This edit could not be saved. Your text is retained here." } } } },
+    "failure.protected_storage" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Protected storage could not be prepared. Persistent saving is unavailable." } } } },
+
+    "recorder.microphone_unavailable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Microphone unavailable" } } } },
+    "recorder.not_in_build" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording isn't available in this build." } } } },
+    "recorder.ready" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not recording" } } } },
+    "recorder.recording.ambient" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording (ambient)" } } } },
+    "recorder.recording.solo" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording (solo dictation)" } } } },
+    "recorder.stopping" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopping the recording" } } } },
+    "recorder.interrupted" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording interrupted when the app closed" } } } },
+    "recorder.waiting" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting" } } } },
+    "recorder.paused" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Paused" } } } },
+    "recorder.paused.patient_switch" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped when you switched patients" } } } },
+    "recorder.paused.consent_changed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped because consent changed" } } } },
+    "recorder.paused.shift_ended" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped when the shift ended" } } } },
+    "recorder.paused.closed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped when the app closed" } } } },
+    "recorder.paused.audio_interrupted" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped by a call or another app using the microphone" } } } },
+    "recorder.paused.audio_route_changed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped because the microphone input changed" } } } },
+    "recorder.paused.media_services_reset" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped because the phone's audio system restarted" } } } },
+    "recorder.paused.recorder_failed" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped: a recording file couldn't be saved" } } } },
+    "recorder.paused.reconciled_interruption" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recovered after the app closed" } } } },
+    "recorder.hint.consent" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ambient recording needs granted consent. Solo dictation doesn't." } } } },
+    "recorder.hint.unavailable" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording isn't available for this note now." } } } },
+
+    "status.info" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Information" } } } },
+    "status.caution" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Caution" } } } },
+    "status.critical" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Critical" } } } },
+    "status.success" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirmed" } } } },
+    "status.live" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording" } } } },
+
+    "common.cancel" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } } } },
+    "common.working" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In progress" } } } },
+    "form.missing" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Missing: %@." } } } }
+  },
+  "version" : "1.0"
+}

@@ -60,6 +60,20 @@ scripts/build-xcframework.sh --check
 
 project="$repo_root/ios/ErNote.xcodeproj"
 derived_data="$repo_root/ios/DerivedData"
+
+# ErNoteDesign (Phase 5 Step 5.1): tokens, primitives and the strings table. It has no Rust,
+# so its own tests run directly in the Simulator: contrast in light and dark, the type-size
+# floor, symbol names and the voice rules. The watchOS build proves the watch can import it.
+bash scripts/check-design-literals.sh
+(
+    cd "$repo_root/ios/ErNoteDesign"
+    xcodebuild -scheme ErNoteDesign \
+        -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" \
+        -derivedDataPath "$derived_data/ErNoteDesign" test
+    xcodebuild -scheme ErNoteDesign \
+        -destination "generic/platform=watchOS Simulator" \
+        -derivedDataPath "$derived_data/ErNoteDesign" build
+)
 # Shared.xcconfig excludes x86_64 for Simulator builds, but the local ErNoteKit
 # package target doesn't read it. Release builds every architecture and the
 # XCFramework has no x86_64 Simulator slice, so exclude it on the command line,

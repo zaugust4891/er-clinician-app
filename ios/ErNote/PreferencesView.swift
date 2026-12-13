@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ErNoteDesign
 import ErNoteKit
 
 @MainActor
@@ -74,7 +75,7 @@ private struct PreferenceEditor: View {
                 Text("Saving a prompt does not run generation or change a note.")
                     .font(.footnote)
                 if let error = model.commandError {
-                    Text(error).foregroundStyle(.red)
+                    Text(error).foregroundStyle(Tone.live.text)
                 }
             }
             .navigationTitle("Edit preference")

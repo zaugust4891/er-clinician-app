@@ -30,14 +30,7 @@ public struct AudioPresentation: Equatable, Sendable {
         self.processed = processed
         self.needsAttention = needsAttention
     }
-
-    public var message: String? {
-        var parts: [String] = []
-        if awaitingUpload > 0 { parts.append("\(awaitingUpload) audio chunk(s) waiting to upload") }
-        if awaitingTranscript > 0 { parts.append("\(awaitingTranscript) waiting for a transcript") }
-        if needsAttention > 0 { parts.append("\(needsAttention) audio item(s) need attention") }
-        return parts.isEmpty ? nil : parts.joined(separator: " • ")
-    }
+    // The words for these counts live in the strings table: ErNoteDesign `Copy.audioSummary`.
 }
 
 public enum ServiceAvailability: Sendable {
@@ -156,20 +149,7 @@ public struct SyncPresentation: Equatable, Sendable {
     public init(status: String = "not_connected", queued: UInt64 = 0, awaitingConfirmation: UInt64 = 0, conflicts: UInt64 = 0) {
         self.status = status; self.queued = queued; self.awaitingConfirmation = awaitingConfirmation; self.conflicts = conflicts
     }
-    public var message: String {
-        switch status {
-        case "up_to_date": return "Clinical records are up to date"
-        case "not_connected": return "Cloud connection not configured"
-        case "authentication": return "Sign in to continue synchronization"
-        case "conflict": return "A pending change needs review"
-        case "offline": return "Waiting for a connection"
-        case "network_blocked": return "This network is blocking the secure connection. Your work is saved on this phone; sign in to the Wi-Fi or use cellular."
-        case "budget_wait", "rate_limited": return "Waiting before the next connection attempt"
-        case "missing_on_server": return "A record could not be found on the server"
-        case "rejected": return "The server could not accept a pending change"
-        default: return "Changes are waiting for confirmation"
-        }
-    }
+    // The words for each status code live in the strings table: ErNoteDesign `Copy.syncStatus`.
 }
 
 public struct DeviceSnapshot: Equatable, Sendable {

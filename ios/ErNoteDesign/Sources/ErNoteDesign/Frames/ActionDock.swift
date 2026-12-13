@@ -1,0 +1,133 @@
+import SwiftUI
+
+/// One action in an `ActionDock`.
+public struct DockAction {
+    let title: String
+    let symbol: Symbol?
+    let kind: ActionButton.Kind
+    let isEnabled: Bool
+    let isWorking: Bool
+    let action: () -> Void
+
+    public init(
+        _ title: String,
+        symbol: Symbol? = nil,
+        kind: ActionButton.Kind = .primary,
+        isEnabled: Bool = true,
+        isWorking: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.symbol = symbol
+        self.kind = kind
+        self.isEnabled = isEnabled
+        self.isWorking = isWorking
+        self.action = action
+    }
+}
+
+/// The actions pinned at the bottom of a screen or sheet, within thumb reach: one primary
+/// action, an optional second one, and an optional caption.
+///
+/// The caption is where a disabled action explains itself. A dock whose primary action is
+/// disabled must have one.
+public struct ActionDock: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let primary: DockAction
+    private let secondary: DockAction?
+    private let caption: String?
+    private let primarySize: ActionButton.Size
+
+    /// - Parameter primarySize: `.hero` for Record and Pause.
+    public init(
+        primary: DockAction,
+        secondary: DockAction? = nil,
+        caption: String? = nil,
+        primarySize: ActionButton.Size = .regular
+    ) {
+        self.primary = primary
+        self.secondary = secondary
+        self.caption = caption
+        self.primarySize = primarySize
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+            if let caption {
+                captionView(caption)
+            }
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: Metrics.Space.sm) { buttons }
+            } else {
+                HStack(spacing: Metrics.Space.sm) { buttons }
+            }
+        }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, Metrics.Space.md)
+        .padding(.bottom, Metrics.Space.sm)
+        .frame(maxWidth: .infinity)
+        .background {
+            Palette.Surface.raised.ignoresSafeArea(edges: .bottom)
+        }
+        .overlay(alignment: .top) {
+            Rectangle().fill(Palette.Line.hairline).frame(height: Metrics.Stroke.hairline)
+        }
+    }
+
+    // MARK: Accessibility sizes
+    //
+    // At accessibility text sizes a full dock (caption, two stacked buttons) can cover most of
+    // the screen. The scaffolds then pin only the primary action and put the caption and the
+    // second action at the end of the scrolling content.
+
+    /// The dock with only its primary action, for pinning at accessibility sizes.
+    var primaryOnly: ActionDock {
+        ActionDock(primary: primary, primarySize: primarySize)
+    }
+
+    var hasOverflow: Bool {
+        caption != nil || secondary != nil
+    }
+
+    /// The caption and the second action, laid out in the scrolling content.
+    @ViewBuilder
+    var overflow: some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+            if let caption {
+                captionView(caption)
+            }
+            if let secondary {
+                button(secondary, size: .regular)
+            }
+        }
+    }
+
+    private func captionView(_ caption: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
+            Symbol.info.image.accessibilityHidden(true)
+            Text(caption)
+        }
+        .typeRole(.meta)
+        .foregroundStyle(Palette.Ink.secondary)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if let secondary {
+            button(secondary, size: primarySize)
+        }
+        button(primary, size: primarySize)
+    }
+
+    private func button(_ item: DockAction, size: ActionButton.Size) -> some View {
+        ActionButton(
+            item.title,
+            symbol: item.symbol,
+            kind: item.kind,
+            size: size,
+            isWorking: item.isWorking,
+            action: item.action
+        )
+        .disabled(!item.isEnabled)
+    }
+}

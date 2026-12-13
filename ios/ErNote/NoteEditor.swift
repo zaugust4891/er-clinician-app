@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ErNoteDesign
 
 @MainActor
 struct NoteEditor: View {
@@ -22,7 +23,7 @@ struct NoteEditor: View {
 
             if let error = model.noteErrors[patientID] {
                 Text(error)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Tone.live.text)
                     .accessibilityIdentifier("noteSaveError")
 
                 Button("Retry saving note") {

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ErNoteDesign
 import ErNoteKit
 
 @MainActor
@@ -9,6 +10,7 @@ struct WorkspaceView: View {
     @State private var complaint = ""
     #if DEBUG
     @StateObject private var connection = DevelopmentConnection()
+    @State private var showsGallery = false
     #endif
 
     var body: some View {
@@ -23,18 +25,22 @@ struct WorkspaceView: View {
                     case .localCore:
                         Text("Local core • saved on this device • synthetic data only")
                     }
-                    Text(model.snapshot.sync.message)
+                    Text(Copy.syncStatus(model.snapshot.sync.status))
                     if model.snapshot.sync.queued > 0 { Text("Waiting to send: \(model.snapshot.sync.queued)") }
                     if model.snapshot.sync.awaitingConfirmation > 0 { Text("Waiting for confirmation: \(model.snapshot.sync.awaitingConfirmation)") }
                     Text("Preferences and pasted context are saved on this device.").font(.footnote)
                     Button("Synchronize") { Task { await model.synchronize() } }.disabled(!model.supportsSync || model.isWorking)
-                    if let audio = model.snapshot.audio.message { Text(audio).font(.footnote) }
+                    if let audio = Copy.audioSummary(
+                        awaitingUpload: model.snapshot.audio.awaitingUpload,
+                        awaitingTranscript: model.snapshot.audio.awaitingTranscript,
+                        needsAttention: model.snapshot.audio.needsAttention
+                    ) { Text(audio).font(.footnote) }
                     Text(model.supportsRecording
                          ? "Generation and EMR connections are unavailable."
                          : "Recording, generation, and EMR connections are unavailable.")
                         .font(.footnote)
                     if let error = model.commandError {
-                        Text(error).foregroundStyle(.red)
+                        Text(error).foregroundStyle(Tone.live.text)
                     }
                 }
 
@@ -106,7 +112,7 @@ struct WorkspaceView: View {
                 }
             }
             .task { await model.load() }
-            .navigationTitle("ER Note")
+            .navigationTitle("E-mDm")
             .toolbar {
                 NavigationLink("Preferences") {
                     PreferencesView(model: model)
@@ -115,8 +121,14 @@ struct WorkspaceView: View {
                 NavigationLink("Connection") {
                     DevelopmentConnectionView(connection: connection, model: model)
                 }
+                Button("Components") { showsGallery = true }
                 #endif
             }
+            #if DEBUG
+            .fullScreenCover(isPresented: $showsGallery) {
+                ComponentGallery(onClose: { showsGallery = false })
+            }
+            #endif
         }
     }
 }
@@ -134,27 +146,13 @@ private struct PatientWorkspace: View {
 
     private var recorderLine: String {
         switch patient.recorder {
-        case .unavailable:
-            return model.supportsRecording ? "Microphone unavailable" : "Recording isn't available in this build."
-        case .ready: return "Not recording"
-        case .recording:
-            return patient.captureMode == .ambient ? "● Recording (ambient)" : "● Recording (solo dictation)"
-        case .pendingStop: return "Stopping…"
-        case .interrupted: return "Recording interrupted when the app closed"
-        case .waiting: return "Waiting"
-        case .paused:
-            switch patient.pauseReason {
-            case "patient_switch": return "Stopped when you switched patients"
-            case "consent_changed": return "Stopped because consent changed"
-            case "shift_ended": return "Stopped when the shift ended"
-            case "closed": return "Stopped when the app closed"
-            case "audio_interrupted": return "Stopped by a call or another app using the microphone"
-            case "audio_route_changed": return "Stopped because the microphone input changed"
-            case "media_services_reset": return "Stopped because the phone's audio system restarted"
-            case "recorder_failed": return "Stopped: a recording file couldn't be saved"
-            case "reconciled_interruption": return "Recovered after the app closed"
-            default: return "Paused"
-            }
+        case .unavailable: return Copy.Recorder.unavailable(buildSupportsRecording: model.supportsRecording)
+        case .ready: return Copy.Recorder.ready
+        case .recording: return Copy.Recorder.recording(soloDictation: patient.captureMode != .ambient)
+        case .pendingStop: return Copy.Recorder.stopping
+        case .interrupted: return Copy.Recorder.interrupted
+        case .waiting: return Copy.Recorder.waiting
+        case .paused: return Copy.Recorder.paused(reason: patient.pauseReason)
         }
     }
 
@@ -163,9 +161,9 @@ private struct PatientWorkspace: View {
         guard model.supportsRecording, !patient.canRecord,
               patient.recorder == .ready || patient.recorder == .paused else { return nil }
         if patient.captureMode == .ambient && patient.consent != .granted {
-            return "Ambient recording needs granted consent. Solo dictation doesn't."
+            return Copy.Recorder.consentHint
         }
-        return "Recording isn't available for this note now."
+        return Copy.Recorder.unavailableHint
     }
 
     var body: some View {

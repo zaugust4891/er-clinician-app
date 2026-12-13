@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import ErNoteDesign
 import ErNoteKit
 
 @MainActor
@@ -139,8 +140,7 @@ final class WorkspaceModel: ObservableObject {
             noteErrors.removeValue(forKey: id)
             if noteDrafts[id] == text { noteDrafts.removeValue(forKey: id) }
         } catch {
-            noteErrors[id] =
-                "This edit could not be saved. Your text is retained here."
+            noteErrors[id] = Copy.Failure.noteSave.message
         }
     }
 
@@ -182,19 +182,20 @@ final class WorkspaceModel: ObservableObject {
             commandError = nil
         } catch {
             // Do not expose raw backend errors or patient data in diagnostics.
+            // The words live in the strings table (ErNoteDesign `Copy`).
+            let failure: Copy.Failure
             switch error {
-            case DeviceServiceError.microphoneUnavailable:
-                commandError = "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone, then try again."
-            case DeviceServiceError.storageLow:
-                commandError = "iPhone storage is almost full, so recording didn't start. Free up space in Settings → General → iPhone Storage, then try again."
-            case FfiError.Conflict: commandError = "This item changed. Reopen the editor and review the current version."
-            case FfiError.Recovery: commandError = "The local store or an unfinished segment needs recovery before this action."
-            case FfiError.Scope: commandError = "This local store belongs to a different account scope."
-            case FfiError.Busy: commandError = "The local core or the recorder is busy. Please try again."
-            case FfiError.InvalidInput: commandError = "Check the entered fields and try again."
-            case FfiError.Storage: commandError = "The local store could not be read or saved."
-            default: commandError = "The change could not be completed. Please try again."
+            case DeviceServiceError.microphoneUnavailable: failure = .microphoneOff
+            case DeviceServiceError.storageLow: failure = .storageLow
+            case FfiError.Conflict: failure = .conflict
+            case FfiError.Recovery: failure = .recovery
+            case FfiError.Scope: failure = .scope
+            case FfiError.Busy: failure = .busy
+            case FfiError.InvalidInput: failure = .invalidInput
+            case FfiError.Storage: failure = .storage
+            default: failure = .generic
             }
+            commandError = failure.message
         }
     }
 }

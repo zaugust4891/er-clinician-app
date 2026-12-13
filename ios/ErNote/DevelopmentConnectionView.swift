@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import SwiftUI
+import ErNoteDesign
 import ErNoteKit
 
 /// Debug builds only (Phase 5 G6): connect the app to a development server with a
@@ -138,11 +139,11 @@ struct DevelopmentConnectionView: View {
                     Button("Connect with this account") { connection.connect(model) }
                 }
                 if let problem = connection.problem {
-                    Text(problem).foregroundStyle(.red)
+                    Text(problem).foregroundStyle(Tone.live.text)
                 }
                 if let origin = connection.connectedTo {
                     Text("Connected to \(origin). Sync runs every few seconds while the app is open.")
-                    Text(model.snapshot.sync.message)
+                    Text(Copy.syncStatus(model.snapshot.sync.status))
                 }
             }
             Section("Recording source") {

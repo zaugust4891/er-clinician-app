@@ -37,14 +37,14 @@ struct ErNoteWidget: Widget {
             provider: StatusProvider()
         ) { _ in
             VStack(alignment: .leading, spacing: 8) {
-                Text("ER Note").font(.headline)
+                Text("E-mDm").font(.headline)
                 Text("Open the iPhone app.")
                 Text("Patient status is unavailable.").font(.caption)
             }
             .containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("ER Note")
-        .description("Open ER Note on your iPhone.")
+        .configurationDisplayName("E-mDm")
+        .description("Open E-mDm on your iPhone.")
         .supportedFamilies([.systemSmall])
     }
 }

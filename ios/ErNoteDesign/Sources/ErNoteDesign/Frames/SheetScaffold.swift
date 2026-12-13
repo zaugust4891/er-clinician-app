@@ -1,0 +1,73 @@
+#if os(iOS)
+import SwiftUI
+
+/// The frame of every sheet: a title, Cancel, scrolling content and an `ActionDock`.
+/// A sheet is for one short job; the screen underneath stays visible behind it.
+///
+/// Present it with `.sheet`. Swipe-to-dismiss stays on; a sheet that would lose typed text
+/// should add `.interactiveDismissDisabled` itself.
+public struct SheetScaffold<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let title: String
+    private let subtitle: String?
+    private let detents: Set<PresentationDetent>
+    private let dock: ActionDock?
+    private let onCancel: () -> Void
+    private let content: Content
+
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        detents: Set<PresentationDetent> = [.large],
+        dock: ActionDock? = nil,
+        onCancel: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.detents = detents
+        self.dock = dock
+        self.onCancel = onCancel
+        self.content = content()
+    }
+
+    public var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.Space.lg) {
+                    if let subtitle {
+                        Text(subtitle)
+                            .typeRole(.body)
+                            .foregroundStyle(Palette.Ink.secondary)
+                    }
+                    content
+                    // At accessibility sizes only the primary action stays pinned.
+                    if typeSize.isAccessibilitySize, let dock, dock.hasOverflow {
+                        dock.overflow
+                    }
+                }
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.vertical, Metrics.Space.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Palette.Surface.raised)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let dock {
+                    typeSize.isAccessibilitySize ? dock.primaryOnly : dock
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(Copy.Common.cancel, action: onCancel)
+                }
+            }
+        }
+        .presentationDetents(detents)
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.Surface.raised)
+    }
+}
+#endif

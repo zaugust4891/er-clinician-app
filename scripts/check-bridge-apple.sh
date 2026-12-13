@@ -48,7 +48,7 @@ python3 scripts/apple_bridge.py privacy \
 test_root="$(mktemp -d "$repo_root/target/apple-panic-smoke.XXXXXXXX")"
 trap 'rm -rf "$test_root"' EXIT
 mkdir "$test_root/ios"
-for item in ErNote.xcodeproj Config ErNote ErNoteWatch ErNoteWidget ErNoteTests; do
+for item in ErNote.xcodeproj Config ErNote ErNoteWatch ErNoteWidget ErNoteTests ErNoteDesign; do
     cp -R "$repo_root/ios/$item" "$test_root/ios/$item"
 done
 scripts/build-xcframework.sh --panic-test --output "$test_root/ios/ErNoteKit"
