@@ -160,8 +160,6 @@ private final class FailingNoteService: DeviceService {
     let backing: FixtureDeviceService
     var failNotes = true
     let availability = ServiceAvailability.syntheticPreview
-    let supportsRecording = false
-    let supportsGeneration = false
     var snapshot: DeviceSnapshot { backing.snapshot }
 
     init(backing: FixtureDeviceService) {

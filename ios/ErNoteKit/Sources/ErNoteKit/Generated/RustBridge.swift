@@ -1703,6 +1703,84 @@ public func FfiConverterTypeDeviceSnapshotDto_lower(_ value: DeviceSnapshotDto) 
 }
 
 
+public struct EncounterDto: Equatable, Hashable {
+    public let id: String
+    public let number: UInt32
+    public let solo: Bool
+    public let startedAtMs: Int64
+    public let stoppedAtMs: Int64?
+    public let audioStatus: String
+    public let transcriptReady: Bool
+    public let summarized: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, number: UInt32, solo: Bool, startedAtMs: Int64, stoppedAtMs: Int64?, audioStatus: String, transcriptReady: Bool, summarized: Bool) {
+        self.id = id
+        self.number = number
+        self.solo = solo
+        self.startedAtMs = startedAtMs
+        self.stoppedAtMs = stoppedAtMs
+        self.audioStatus = audioStatus
+        self.transcriptReady = transcriptReady
+        self.summarized = summarized
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EncounterDto: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEncounterDto: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EncounterDto {
+        return
+            try EncounterDto(
+                id: FfiConverterString.read(from: &buf),
+                number: FfiConverterUInt32.read(from: &buf),
+                solo: FfiConverterBool.read(from: &buf),
+                startedAtMs: FfiConverterInt64.read(from: &buf),
+                stoppedAtMs: FfiConverterOptionInt64.read(from: &buf),
+                audioStatus: FfiConverterString.read(from: &buf),
+                transcriptReady: FfiConverterBool.read(from: &buf),
+                summarized: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EncounterDto, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterUInt32.write(value.number, into: &buf)
+        FfiConverterBool.write(value.solo, into: &buf)
+        FfiConverterInt64.write(value.startedAtMs, into: &buf)
+        FfiConverterOptionInt64.write(value.stoppedAtMs, into: &buf)
+        FfiConverterString.write(value.audioStatus, into: &buf)
+        FfiConverterBool.write(value.transcriptReady, into: &buf)
+        FfiConverterBool.write(value.summarized, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEncounterDto_lift(_ buf: RustBuffer) throws -> EncounterDto {
+    return try FfiConverterTypeEncounterDto.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEncounterDto_lower(_ value: EncounterDto) -> RustBuffer {
+    return FfiConverterTypeEncounterDto.lower(value)
+}
+
+
 public struct MedicationInput: Equatable, Hashable {
     public let name: String
     public let dose: String
@@ -1774,6 +1852,10 @@ public func FfiConverterTypeMedicationInput_lower(_ value: MedicationInput) -> R
 
 
 public struct NoteDto: Equatable, Hashable {
+    public let lastActivityAtMs: Int64
+    public let encounters: [EncounterDto]
+    public let sections: [NoteSectionDto]
+    public let dispositionKind: String?
     public let patientId: String
     public let phase: ClinicalPhaseDto
     public let hpi: String?
@@ -1795,7 +1877,11 @@ public struct NoteDto: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(patientId: String, phase: ClinicalPhaseDto, hpi: String?, ros: String?, exam: String?, mdm: String?, disposition: String?, dispositionText: String?, objectiveItems: [ObjectiveDto], results: [String], medications: [String], diagnoses: [String], dataReviewed: [String], encounterCount: UInt32, auditCount: UInt64, projectionVersion: UInt64, recoveryRequired: Bool, manualDraft: String?) {
+    public init(lastActivityAtMs: Int64, encounters: [EncounterDto], sections: [NoteSectionDto], dispositionKind: String?, patientId: String, phase: ClinicalPhaseDto, hpi: String?, ros: String?, exam: String?, mdm: String?, disposition: String?, dispositionText: String?, objectiveItems: [ObjectiveDto], results: [String], medications: [String], diagnoses: [String], dataReviewed: [String], encounterCount: UInt32, auditCount: UInt64, projectionVersion: UInt64, recoveryRequired: Bool, manualDraft: String?) {
+        self.lastActivityAtMs = lastActivityAtMs
+        self.encounters = encounters
+        self.sections = sections
+        self.dispositionKind = dispositionKind
         self.patientId = patientId
         self.phase = phase
         self.hpi = hpi
@@ -1832,6 +1918,10 @@ public struct FfiConverterTypeNoteDto: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NoteDto {
         return
             try NoteDto(
+                lastActivityAtMs: FfiConverterInt64.read(from: &buf),
+                encounters: FfiConverterSequenceTypeEncounterDto.read(from: &buf),
+                sections: FfiConverterSequenceTypeNoteSectionDto.read(from: &buf),
+                dispositionKind: FfiConverterOptionString.read(from: &buf),
                 patientId: FfiConverterString.read(from: &buf),
                 phase: FfiConverterTypeClinicalPhaseDto.read(from: &buf),
                 hpi: FfiConverterOptionString.read(from: &buf),
@@ -1854,6 +1944,10 @@ public struct FfiConverterTypeNoteDto: FfiConverterRustBuffer {
     }
 
     public static func write(_ value: NoteDto, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.lastActivityAtMs, into: &buf)
+        FfiConverterSequenceTypeEncounterDto.write(value.encounters, into: &buf)
+        FfiConverterSequenceTypeNoteSectionDto.write(value.sections, into: &buf)
+        FfiConverterOptionString.write(value.dispositionKind, into: &buf)
         FfiConverterString.write(value.patientId, into: &buf)
         FfiConverterTypeClinicalPhaseDto.write(value.phase, into: &buf)
         FfiConverterOptionString.write(value.hpi, into: &buf)
@@ -1891,7 +1985,76 @@ public func FfiConverterTypeNoteDto_lower(_ value: NoteDto) -> RustBuffer {
 }
 
 
+public struct NoteSectionDto: Equatable, Hashable {
+    public let section: String
+    public let content: String
+    public let version: UInt64
+    public let generatedAtMs: Int64
+    public let sourceEncounterIds: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(section: String, content: String, version: UInt64, generatedAtMs: Int64, sourceEncounterIds: [String]) {
+        self.section = section
+        self.content = content
+        self.version = version
+        self.generatedAtMs = generatedAtMs
+        self.sourceEncounterIds = sourceEncounterIds
+    }
+
+
+
+
+}
+
+#if compiler(>=6)
+extension NoteSectionDto: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeNoteSectionDto: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NoteSectionDto {
+        return
+            try NoteSectionDto(
+                section: FfiConverterString.read(from: &buf),
+                content: FfiConverterString.read(from: &buf),
+                version: FfiConverterUInt64.read(from: &buf),
+                generatedAtMs: FfiConverterInt64.read(from: &buf),
+                sourceEncounterIds: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: NoteSectionDto, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.section, into: &buf)
+        FfiConverterString.write(value.content, into: &buf)
+        FfiConverterUInt64.write(value.version, into: &buf)
+        FfiConverterInt64.write(value.generatedAtMs, into: &buf)
+        FfiConverterSequenceString.write(value.sourceEncounterIds, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNoteSectionDto_lift(_ buf: RustBuffer) throws -> NoteSectionDto {
+    return try FfiConverterTypeNoteSectionDto.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNoteSectionDto_lower(_ value: NoteSectionDto) -> RustBuffer {
+    return FfiConverterTypeNoteSectionDto.lower(value)
+}
+
+
 public struct ObjectiveDto: Equatable, Hashable {
+    public let flag: String?
+    public let value: Double?
+    public let unit: String?
     public let id: String
     public let category: ChartCategory
     public let summary: String
@@ -1900,7 +2063,10 @@ public struct ObjectiveDto: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, category: ChartCategory, summary: String, source: String, clinicalAtMs: Int64?) {
+    public init(flag: String?, value: Double?, unit: String?, id: String, category: ChartCategory, summary: String, source: String, clinicalAtMs: Int64?) {
+        self.flag = flag
+        self.value = value
+        self.unit = unit
         self.id = id
         self.category = category
         self.summary = summary
@@ -1924,6 +2090,9 @@ public struct FfiConverterTypeObjectiveDto: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ObjectiveDto {
         return
             try ObjectiveDto(
+                flag: FfiConverterOptionString.read(from: &buf),
+                value: FfiConverterOptionDouble.read(from: &buf),
+                unit: FfiConverterOptionString.read(from: &buf),
                 id: FfiConverterString.read(from: &buf),
                 category: FfiConverterTypeChartCategory.read(from: &buf),
                 summary: FfiConverterString.read(from: &buf),
@@ -1933,6 +2102,9 @@ public struct FfiConverterTypeObjectiveDto: FfiConverterRustBuffer {
     }
 
     public static func write(_ value: ObjectiveDto, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.flag, into: &buf)
+        FfiConverterOptionDouble.write(value.value, into: &buf)
+        FfiConverterOptionString.write(value.unit, into: &buf)
         FfiConverterString.write(value.id, into: &buf)
         FfiConverterTypeChartCategory.write(value.category, into: &buf)
         FfiConverterString.write(value.summary, into: &buf)
@@ -1958,6 +2130,7 @@ public func FfiConverterTypeObjectiveDto_lower(_ value: ObjectiveDto) -> RustBuf
 
 
 public struct PatientDto: Equatable, Hashable {
+    public let createdAtMs: Int64
     public let id: String
     public let complaint: String
     public let room: String?
@@ -1970,7 +2143,8 @@ public struct PatientDto: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, complaint: String, room: String?, phase: ClinicalPhaseDto, position: UInt32, ambientEligible: Bool, soloEligible: Bool, consent: ConsentDto, recording: RecordingStateDto) {
+    public init(createdAtMs: Int64, id: String, complaint: String, room: String?, phase: ClinicalPhaseDto, position: UInt32, ambientEligible: Bool, soloEligible: Bool, consent: ConsentDto, recording: RecordingStateDto) {
+        self.createdAtMs = createdAtMs
         self.id = id
         self.complaint = complaint
         self.room = room
@@ -1998,6 +2172,7 @@ public struct FfiConverterTypePatientDto: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PatientDto {
         return
             try PatientDto(
+                createdAtMs: FfiConverterInt64.read(from: &buf),
                 id: FfiConverterString.read(from: &buf),
                 complaint: FfiConverterString.read(from: &buf),
                 room: FfiConverterOptionString.read(from: &buf),
@@ -2011,6 +2186,7 @@ public struct FfiConverterTypePatientDto: FfiConverterRustBuffer {
     }
 
     public static func write(_ value: PatientDto, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.createdAtMs, into: &buf)
         FfiConverterString.write(value.id, into: &buf)
         FfiConverterString.write(value.complaint, into: &buf)
         FfiConverterOptionString.write(value.room, into: &buf)
@@ -2350,6 +2526,7 @@ public func FfiConverterTypeSyncConflictDto_lower(_ value: SyncConflictDto) -> R
 
 
 public struct SyncStatusDto: Equatable, Hashable {
+    public let lastSuccessAtMs: Int64?
     public let status: String
     public let queuedEvents: UInt64
     public let awaitingDownload: UInt64
@@ -2360,7 +2537,8 @@ public struct SyncStatusDto: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(status: String, queuedEvents: UInt64, awaitingDownload: UInt64, conflicts: UInt64, retryAtMs: Int64?, localOnlyPreferences: Bool, localOnlyContext: Bool) {
+    public init(lastSuccessAtMs: Int64?, status: String, queuedEvents: UInt64, awaitingDownload: UInt64, conflicts: UInt64, retryAtMs: Int64?, localOnlyPreferences: Bool, localOnlyContext: Bool) {
+        self.lastSuccessAtMs = lastSuccessAtMs
         self.status = status
         self.queuedEvents = queuedEvents
         self.awaitingDownload = awaitingDownload
@@ -2386,6 +2564,7 @@ public struct FfiConverterTypeSyncStatusDto: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SyncStatusDto {
         return
             try SyncStatusDto(
+                lastSuccessAtMs: FfiConverterOptionInt64.read(from: &buf),
                 status: FfiConverterString.read(from: &buf),
                 queuedEvents: FfiConverterUInt64.read(from: &buf),
                 awaitingDownload: FfiConverterUInt64.read(from: &buf),
@@ -2397,6 +2576,7 @@ public struct FfiConverterTypeSyncStatusDto: FfiConverterRustBuffer {
     }
 
     public static func write(_ value: SyncStatusDto, into buf: inout [UInt8]) {
+        FfiConverterOptionInt64.write(value.lastSuccessAtMs, into: &buf)
         FfiConverterString.write(value.status, into: &buf)
         FfiConverterUInt64.write(value.queuedEvents, into: &buf)
         FfiConverterUInt64.write(value.awaitingDownload, into: &buf)
@@ -3965,6 +4145,30 @@ fileprivate struct FfiConverterOptionInt64: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -4104,6 +4308,56 @@ fileprivate struct FfiConverterSequenceTypeDefinitionDto: FfiConverterRustBuffer
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeDefinitionDto.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEncounterDto: FfiConverterRustBuffer {
+    typealias SwiftType = [EncounterDto]
+
+    public static func write(_ value: [EncounterDto], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEncounterDto.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [EncounterDto] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [EncounterDto]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEncounterDto.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeNoteSectionDto: FfiConverterRustBuffer {
+    typealias SwiftType = [NoteSectionDto]
+
+    public static func write(_ value: [NoteSectionDto], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeNoteSectionDto.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [NoteSectionDto] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [NoteSectionDto]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeNoteSectionDto.read(from: &buf))
         }
         return seq
     }

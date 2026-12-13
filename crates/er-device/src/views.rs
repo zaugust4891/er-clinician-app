@@ -30,6 +30,7 @@ pub struct RecordingView {
 }
 #[derive(Clone, Debug)]
 pub struct PatientView {
+    pub created_at_ms: i64,
     pub id: String,
     pub complaint: String,
     pub room: Option<String>,
@@ -42,6 +43,10 @@ pub struct PatientView {
 }
 #[derive(Clone, Debug)]
 pub struct NoteView {
+    pub last_activity_at_ms: i64,
+    pub encounters: Vec<EncounterView>,
+    pub sections: Vec<NoteSectionView>,
+    pub disposition_kind: Option<String>,
     pub patient_id: String,
     pub phase: ClinicalPhase,
     pub hpi: Option<String>,
@@ -121,6 +126,9 @@ impl From<&er_domain::NotePhase> for ClinicalPhase {
 
 #[derive(Clone, Debug)]
 pub struct ObjectiveView {
+    pub flag: Option<String>,
+    pub value: Option<f64>,
+    pub unit: Option<String>,
     pub id: String,
     pub category: ContextCategory,
     pub summary: String,
@@ -151,4 +159,25 @@ pub struct AudioView {
     pub missing_chunks: u64,
     /// Stopped segments with no usable audio at all.
     pub segments_without_audio: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct EncounterView {
+    pub id: String,
+    pub number: u32,
+    pub solo: bool,
+    pub started_at_ms: i64,
+    pub stopped_at_ms: Option<i64>,
+    pub audio_status: String,
+    pub transcript_ready: bool,
+    pub summarized: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct NoteSectionView {
+    pub section: String,
+    pub content: String,
+    pub version: u64,
+    pub generated_at_ms: i64,
+    pub source_encounter_ids: Vec<String>,
 }

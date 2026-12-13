@@ -27,15 +27,12 @@ private struct DesignRoot: ViewModifier {
     func body(content: Content) -> some View {
         content
             .tint(Palette.Accent.fill)
-            // Text may grow with the reader's setting but never shrinks below the default
-            // size. This is what keeps the smallest role at 13 pt.
-            .dynamicTypeSize(DynamicTypeSize.large...)
             .preferredColorScheme(appearance.colorScheme)
     }
 }
 
 public extension View {
-    /// Apply once at the root of every scene. Sets the accent tint, the text-size floor and
+    /// Apply once at the root of every scene. Sets the accent tint and
     /// the light or dark choice.
     func designRoot(appearance: AppearancePreference = .system) -> some View {
         modifier(DesignRoot(appearance: appearance))

@@ -8,11 +8,11 @@ struct NoteEditor: View {
     let patientID: UUID
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Manual draft")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: Metrics.Space.md) {
+            Text("Scratch note")
+                .typeRole(.headline)
 
-            Text("Saved locally, separate from generated sections and export until the note-edit sync contract is added.").font(.footnote)
+            Text("Saved on this device. Excluded from the exported note.").typeRole(.meta)
             TextEditor(text: Binding(
                 get: { model.noteText(for: patientID) },
                 set: { value in model.editNote(value, for: patientID) }
@@ -22,8 +22,7 @@ struct NoteEditor: View {
             .accessibilityIdentifier("patientNoteEditor")
 
             if let error = model.noteErrors[patientID] {
-                Text(error)
-                    .foregroundStyle(Tone.live.text)
+                StatusBanner(.critical, title: error)
                     .accessibilityIdentifier("noteSaveError")
 
                 Button("Retry saving note") {

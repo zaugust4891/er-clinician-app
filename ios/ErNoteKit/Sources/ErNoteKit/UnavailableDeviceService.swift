@@ -4,8 +4,6 @@ import Foundation
 @MainActor
 public final class UnavailableDeviceService: DeviceService {
     public let availability = ServiceAvailability.coreUnavailable
-    public let supportsRecording = false
-    public let supportsGeneration = false
     public let snapshot = DeviceSnapshot()
 
     public init() {}

@@ -35,6 +35,8 @@ pub enum SyncFormat {
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SyncLedger {
+    #[serde(default)]
+    pub last_success_at_ms: Option<i64>,
     pub format: SyncFormat,
     pub binding: Option<SyncBinding>,
     pub patients: BTreeMap<Uuid, PatientSync>,

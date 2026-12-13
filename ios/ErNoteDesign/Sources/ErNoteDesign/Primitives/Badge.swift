@@ -23,21 +23,28 @@ public struct Badge: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Metrics.Radius.chip, style: .continuous)
         HStack(spacing: Metrics.Space.xs) {
             if let symbol {
                 symbol.image.accessibilityHidden(true)
             }
             Text(title)
         }
-        .typeRole(.label)
-        .foregroundStyle(style == .solid ? Palette.Ink.onAccent : tone.text)
-        .padding(.horizontal, Metrics.Space.sm)
-        .padding(.vertical, Metrics.Space.xs)
-        .background(style == .solid ? tone.fill : tone.soft, in: shape)
-        .overlay {
-            shape.strokeBorder(style == .solid ? Color.clear : tone.border, lineWidth: Metrics.Stroke.hairline)
-        }
+        .badgeSurface(tone, style: style)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    func badgeSurface(_ tone: Tone, style: Badge.Style) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.Radius.chip, style: .continuous)
+        return self
+            .typeRole(.label)
+            .foregroundStyle(style == .solid ? Palette.Ink.onAccent : tone.text)
+            .padding(.horizontal, Metrics.Space.sm)
+            .padding(.vertical, Metrics.Space.xs)
+            .background(style == .solid ? tone.fill : tone.soft, in: shape)
+            .overlay {
+                shape.strokeBorder(style == .solid ? Color.clear : tone.border, lineWidth: Metrics.Stroke.hairline)
+            }
     }
 }

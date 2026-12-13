@@ -1,0 +1,124 @@
+import SwiftUI
+import ErNoteDesign
+import ErNoteKit
+
+struct WorkspaceView: View {
+    @ObservedObject var model: WorkspaceModel
+    @StateObject private var router = Router()
+    #if DEBUG
+    @StateObject private var connection = DevelopmentConnection()
+    #endif
+
+    var body: some View {
+        NavigationStack(path: $router.path) {
+            Group {
+                if model.availability == .coreUnavailable {
+                    StatusBanner(.critical, title: Copy.Failure.protectedStorage.message)
+                        .padding(Metrics.gutter)
+                        .accessibilityIdentifier("storageBootstrapError")
+                } else if model.loaded {
+                    BoardView(model: model, router: router)
+                } else if let error = model.errors[.load] {
+                    StatusBanner(.critical, title: error, primaryAction: .init("Try again") {
+                        Task { await model.load() }
+                    }).padding(Metrics.gutter)
+                } else {
+                    ProgressView("Opening shift")
+                }
+            }
+            .navigationDestination(for: Router.Route.self) { route in
+                destination(route).safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
+            }
+        }
+        .task {
+            if !model.loaded && model.availability != .coreUnavailable { await model.load() }
+        }
+        .sheet(item: $router.sheet) { sheet in
+            Group {
+                switch sheet {
+                case .addPatient: AddPatientSheet(model: model)
+                case .preference(let item): PreferenceEditor(model: model, preference: item)
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
+        }
+        #if DEBUG
+        .fullScreenCover(item: $router.cover) { _ in
+            ComponentGallery(onClose: { router.cover = nil })
+                .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
+        }
+        #endif
+        .overlay { privacyCover }
+    }
+
+    // Step 9 owns the scene privacy cover.
+    private var privacyCover: some View { EmptyView() }
+
+    @ViewBuilder private func destination(_ route: Router.Route) -> some View {
+        switch route {
+        case .patient(let id):
+            if let patient = model.snapshot.patients.first(where: { $0.id == id }),
+               let row = RosterRow.rows(model.snapshot).first(where: { $0.id == id }) {
+                Form {
+                    PatientWorkspace(model: model, patient: patient)
+                }
+                .id(id)
+                .navigationTitle(row.label)
+                .navigationBarTitleDisplayMode(.inline)
+            } else {
+                EmptyState(title: "Patient unavailable", message: "Return to the shift board.")
+            }
+        case .preferences:
+            PreferencesView(model: model, router: router)
+        #if DEBUG
+        case .connection:
+            DevelopmentConnectionView(connection: connection, model: model)
+        #endif
+        }
+    }
+}
+
+struct LiveStrip: View {
+    @ObservedObject var model: WorkspaceModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let live = RecorderPresentation.current(model.snapshot) {
+                StatusBanner(.live, title: "Recording \(live.label)", placement: .pinned)
+                    .accessibilityIdentifier("liveRecording")
+            }
+        }
+    }
+}
+
+struct ActionErrors: View {
+    @ObservedObject var model: WorkspaceModel
+    let actions: [WorkspaceModel.Action]
+
+    var body: some View {
+        ForEach(actions, id: \.self) { action in
+            if let error = model.errors[action] {
+                StatusBanner(.critical, title: error)
+                    .onAppear { AccessibilityNotification.Announcement(error).post() }
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Storage unavailable") {
+    WorkspaceView(model: WorkspaceModel(service: UnavailableDeviceService())).designRoot()
+}
+#Preview("No shift") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService())).designRoot()
+}
+#Preview("Five patients") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))).designRoot()
+}
+#Preview("Empty shift") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .emptyShift))).designRoot()
+}
+#Preview("Offline") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .offlineQueue))).designRoot()
+}
+#endif

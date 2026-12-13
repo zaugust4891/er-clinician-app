@@ -86,8 +86,8 @@ final class DevelopmentConnection: ObservableObject {
             // pasted now, so pasting a new token and reconnecting recovers from a 401.
             tokens: BoundedTokenSource { _ in try store.current() }
         )
-        connectedTo = model.supportsSync ? origin : nil
-        if !model.supportsSync { problem = "This build has no local core to synchronize." }
+        connectedTo = model.capabilities.sync ? origin : nil
+        if !model.capabilities.sync { problem = "This build has no local core to synchronize." }
     }
 
     private static let trustFailures: Set<URLError.Code> = [
@@ -117,7 +117,7 @@ struct DevelopmentConnectionView: View {
         Form {
             Section {
                 Text("Debug builds only. Synthetic data only. The token stays in memory until the app quits.")
-                    .font(.footnote)
+                    .typeRole(.meta)
             }
             Section("Server") {
                 TextField("https://localhost:8443", text: $connection.server)
@@ -139,7 +139,7 @@ struct DevelopmentConnectionView: View {
                     Button("Connect with this account") { connection.connect(model) }
                 }
                 if let problem = connection.problem {
-                    Text(problem).foregroundStyle(Tone.live.text)
+                    StatusBanner(.critical, title: problem)
                 }
                 if let origin = connection.connectedTo {
                     Text("Connected to \(origin). Sync runs every few seconds while the app is open.")
@@ -147,6 +147,7 @@ struct DevelopmentConnectionView: View {
                 }
             }
             Section("Recording source") {
+                ActionErrors(model: model, actions: [.source])
                 Picker("Source", selection: Binding(
                     get: { model.recordingSource },
                     set: { source in Task { await model.useRecordingSource(source) } }
@@ -154,7 +155,7 @@ struct DevelopmentConnectionView: View {
                     ForEach(WorkspaceModel.RecordingSource.allCases) { Text($0.rawValue).tag($0) }
                 }
                 Text("Synthetic speech plays a scripted synthetic dictation through the real recorder, encoder and upload, then silence. It never uses the microphone. Change the source only while nothing is recording.")
-                    .font(.footnote)
+                    .typeRole(.meta)
             }
         }
         .navigationTitle("Development connection")

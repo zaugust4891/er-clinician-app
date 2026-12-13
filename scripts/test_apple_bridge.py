@@ -163,7 +163,7 @@ lib.a(std.o):
 
     def test_committed_manifests_declare_the_reviewed_reasons(self):
         # Changing a declaration is a statement to Apple: update this with its review.
-        self.assertEqual(bridge.declared_reasons([bridge.APP_MANIFEST]), {})
+        self.assertEqual(bridge.declared_reasons([bridge.APP_MANIFEST]), {USER_DEFAULTS: {"CA92.1"}})
         self.assertEqual(bridge.declared_reasons([bridge.PACKAGE_MANIFEST]),
                          {FILE_TIMESTAMP: {"C617.1"}, DISK_SPACE: {"E174.1"}})
 
@@ -277,7 +277,7 @@ with tempfile.TemporaryDirectory() as directory:
     device = er_ffi.ErDevice(config)
     assert device.snapshot().shift.id == shift
     device.close()
-assert er_ffi.device_interface_version() == 4
+assert er_ffi.device_interface_version() == 5
 print("Optimized generated FFI lifecycle smoke passed")
 '''
         result = subprocess.run([sys.executable, "-c", script], cwd=output,

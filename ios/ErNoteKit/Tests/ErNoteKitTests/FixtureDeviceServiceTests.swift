@@ -23,8 +23,8 @@ final class FixtureDeviceServiceTests: XCTestCase {
         XCTAssertEqual(service.snapshot.patients[1].id, second)
         XCTAssertEqual(service.snapshot.patients[1].consent, .unknown)
         XCTAssertEqual(service.snapshot.patients[1].recorder, .unavailable)
-        XCTAssertFalse(service.supportsRecording)
-        XCTAssertFalse(service.supportsGeneration)
+        XCTAssertFalse(service.capabilities.recording)
+        XCTAssertFalse(service.capabilities.mdmRequest)
     }
 
     @MainActor

@@ -36,11 +36,22 @@ struct ButtonGalleryPage: View {
 }
 
 struct BadgeGalleryPage: View {
+    @Environment(\.dynamicTypeSize) private var size
+
     var body: some View {
         ScreenScaffold(title: "Cards and badges") {
             GallerySection("Note phases") {
+                let pair = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.Space.sm))
+                    : AnyLayout(HStackLayout(spacing: Metrics.Space.md))
                 ForEach(NotePhaseToken.allCases, id: \.self) { phase in
-                    Badge(phase.title, symbol: phase.symbol, tone: phase.tone)
+                    pair {
+                        PhaseBadge(phase)
+                            .accessibilityIdentifier("phase.full")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        PhaseBadge(phase, variant: .compact)
+                            .accessibilityIdentifier("phase.compact")
+                    }
                 }
             }
             GallerySection("Solid and count") {
@@ -66,21 +77,24 @@ struct BadgeGalleryPage: View {
             }
             GallerySection("Tag beside figures") {
                 Card {
-                    HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.md) {
+                    let figures = size.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.Space.sm))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Metrics.Space.md))
+                    figures {
                         Text("RM 12")
                             .typeRole(.largeData)
                             .foregroundStyle(Palette.Ink.primary)
                         VStack(alignment: .leading, spacing: Metrics.Space.xs) {
-                            HStack(alignment: .firstTextBaseline) {
+                            figures {
                                 Text("abdomen pain")
                                     .typeRole(.headline)
                                     .foregroundStyle(Palette.Ink.primary)
-                                Spacer(minLength: Metrics.Space.sm)
+                                if !size.isAccessibilitySize { Spacer(minLength: Metrics.Space.sm) }
                                 Text("1h 22m")
                                     .typeRole(.data)
                                     .foregroundStyle(Palette.Ink.secondary)
                             }
-                            Badge("Pending sign-off", symbol: .phasePendingSignOff, tone: .info)
+                            PhaseBadge(.pendingSignOff)
                         }
                     }
                     .accessibilityElement(children: .combine)

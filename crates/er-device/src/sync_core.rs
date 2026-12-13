@@ -115,7 +115,9 @@ impl DeviceCore {
         Ok(())
     }
     pub(crate) fn sync_view(&self) -> Result<SyncView> {
-        let l = self.repo.sync_ledger()?;
+        self.sync_view_for(&self.repo.sync_ledger()?)
+    }
+    fn sync_view_for(&self, l: &SyncLedger) -> Result<SyncView> {
         let mut queued = 0;
         let mut awaiting = 0;
         let mut conflicts = 0;
@@ -151,6 +153,7 @@ impl DeviceCore {
             "up_to_date"
         };
         Ok(SyncView {
+            last_success_at_ms: l.last_success_at_ms,
             status: status.into(),
             queued_events: queued,
             awaiting_download: awaiting,
@@ -300,6 +303,13 @@ impl DeviceCore {
                     remote,
                 }));
             }
+        }
+        // Only a verified, drained pass counts. Backoff, conflicts and pending
+        // deliveries must not move the offline banner's timestamp.
+        // The next poll for a patient with an empty event page is scheduled
+        // above. It isn't visible in the stored ledger until this pass commits.
+        if self.sync_view_for(&l)?.status == "up_to_date" {
+            l.last_success_at_ms = Some(now);
         }
         l.status = "up_to_date".into();
         self.repo.save_sync_ledger(&l)?;

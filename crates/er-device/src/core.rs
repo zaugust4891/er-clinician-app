@@ -1096,7 +1096,96 @@ impl DeviceCore {
     pub fn note_view(&self, patient: Uuid) -> Result<NoteView> {
         let n = self.note(patient)?;
         let v = self.visit(patient)?;
+        let encounters = n
+            .encounters
+            .iter()
+            .map(|e| {
+                use er_store::audio::ChunkState;
+                let segment = v.segments.iter().find(|s| s.id == e.id);
+                let chunks = self.repo.segment_chunks(e.id)?;
+                let transcript_ready = e.transcript.is_some();
+                let stopped_at_ms = e
+                    .ended_at
+                    .map(|t| t.timestamp_millis())
+                    .or_else(|| segment.and_then(|s| s.stopped_at_ms));
+                let audio_status = if chunks.iter().any(|c| c.state == ChunkState::Rejected)
+                    || chunks
+                        .iter()
+                        .enumerate()
+                        .any(|(i, c)| i != c.position as usize)
+                {
+                    "failed"
+                } else if transcript_ready {
+                    "transcribed"
+                } else if chunks.is_empty() {
+                    match (segment, stopped_at_ms) {
+                        (None, _) => "unknown",
+                        (_, None) if v.recorder == RecorderStatus::Recording => "recording",
+                        (_, None) => "unfinished",
+                        (_, Some(_)) => "missing",
+                    }
+                } else if chunks.iter().any(|c| c.state == ChunkState::Queued) {
+                    "recorded"
+                } else if chunks.iter().all(|c| c.state == ChunkState::Processed) {
+                    "transcribed"
+                } else {
+                    "uploaded"
+                };
+                Ok(EncounterView {
+                    id: e.id.to_string(),
+                    number: e.encounter_number,
+                    solo: e.capture_mode == CaptureMode::Dictation,
+                    started_at_ms: e.started_at.timestamp_millis(),
+                    stopped_at_ms,
+                    audio_status: audio_status.into(),
+                    transcript_ready,
+                    summarized: n
+                        .section_history
+                        .iter()
+                        .any(|s| s.section != "mdm" && s.source_encounter_ids.contains(&e.id)),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        // Only the current versions cross on every refresh. Retain the
+        // encounter IDs even when the matching audio lives on another phone.
+        let sections = ["hpi", "ros", "exam", "mdm", "disposition"]
+            .into_iter()
+            .filter_map(|key| {
+                n.section_history
+                    .iter()
+                    .rev()
+                    .find(|s| s.section == key)
+                    .map(|s| NoteSectionView {
+                        section: s.section.clone(),
+                        content: s.content.clone(),
+                        version: s.version,
+                        generated_at_ms: s.generated_at.timestamp_millis(),
+                        source_encounter_ids: s
+                            .source_encounter_ids
+                            .iter()
+                            .map(ToString::to_string)
+                            .collect(),
+                    })
+            })
+            .collect();
         Ok(NoteView {
+            last_activity_at_ms: self
+                .repo
+                .latest_activity_ms(patient)?
+                .unwrap_or_else(|| v.patient.created_at.timestamp_millis()),
+            encounters,
+            sections,
+            disposition_kind: n.disposition.as_ref().map(|d| {
+                use er_domain::Disposition::*;
+                match d {
+                    Discharge { .. } => "discharge",
+                    Admit { .. } => "admit",
+                    Transfer { .. } => "transfer",
+                    AMA => "ama",
+                    LWBS => "lwbs",
+                }
+                .to_owned()
+            }),
             patient_id: patient.to_string(),
             phase: (&n.phase).into(),
             hpi: n.note_sections.hpi,
@@ -1109,6 +1198,25 @@ impl DeviceCore {
                 .iter()
                 .map(|r| ObjectiveView {
                     id: r.id.to_string(),
+                    flag: match &r.result_type {
+                        er_domain::ResultType::Lab(l) => {
+                            Some(if l.is_abnormal { "abnormal" } else { "normal" }.into())
+                        }
+                        er_domain::ResultType::Imaging(i) if i.is_critical => {
+                            Some("critical".into())
+                        }
+                        _ => None, // No normality inference for vitals or noncritical imaging.
+                    },
+                    value: match &r.result_type {
+                        er_domain::ResultType::Lab(l) => Some(l.value),
+                        er_domain::ResultType::Vital(v) => Some(v.value),
+                        _ => None,
+                    },
+                    unit: match &r.result_type {
+                        er_domain::ResultType::Lab(l) => Some(l.unit.clone()),
+                        er_domain::ResultType::Vital(v) => Some(v.unit.clone()),
+                        _ => None,
+                    },
                     category: match r.result_type {
                         er_domain::ResultType::Lab(_) => ContextCategory::Lab,
                         er_domain::ResultType::Imaging(_) => ContextCategory::Imaging,
@@ -1125,6 +1233,9 @@ impl DeviceCore {
                 })
                 .chain(n.medication.iter().map(|m| ObjectiveView {
                     id: m.id.to_string(),
+                    flag: None,
+                    value: None,
+                    unit: None,
                     category: ContextCategory::Medication,
                     summary: m.summary_line(),
                     source: "unspecified".into(),
@@ -1132,6 +1243,9 @@ impl DeviceCore {
                 }))
                 .chain(n.diagnoses.iter().map(|d| ObjectiveView {
                     id: d.id.to_string(),
+                    flag: None,
+                    value: None,
+                    unit: None,
                     category: ContextCategory::Diagnosis,
                     summary: d.summary_line(),
                     source: "unspecified".into(),
@@ -1229,6 +1343,7 @@ impl DeviceCore {
                             && self.capture.available()
                             && s.selected_patient_id == Some(v.patient.id);
                         PatientView {
+                            created_at_ms: v.patient.created_at.timestamp_millis(),
                             id: v.patient.id.to_string(),
                             complaint: v.patient.chief_complaint.clone(),
                             room: v.patient.room.clone(),

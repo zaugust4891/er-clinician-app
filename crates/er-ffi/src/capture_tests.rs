@@ -167,6 +167,14 @@ fn recorder_callbacks_drive_a_segment_through_the_bridge() {
     };
     assert_eq!(device.audio_status().unwrap(), status);
     assert_eq!(device.collect_audio().unwrap(), status);
+    let note = device.note(patient.clone()).unwrap();
+    let encounter = &note.encounters[0];
+    assert_eq!(encounter.id, segment);
+    assert!(encounter.solo && !encounter.transcript_ready && !encounter.summarized);
+    assert_eq!(encounter.number, 1);
+    assert_eq!(encounter.audio_status, "recorded");
+    assert_eq!(encounter.stopped_at_ms, Some(note.last_activity_at_ms));
+    assert!(encounter.started_at_ms >= p.created_at_ms);
     // Not interrupted: there is nothing to recover.
     assert_eq!(
         device.recover_interrupted(patient).unwrap_err(),
@@ -250,12 +258,12 @@ fn recorder_refusals_are_typed_and_record_nothing() {
 }
 
 #[test]
-fn foreign_callback_errors_are_internal_and_the_interface_is_version_4() {
+fn foreign_callback_errors_are_internal_and_the_interface_is_version_5() {
     let error: FfiError =
         uniffi::UnexpectedUniFFICallbackError::new("ER_FFI_PRIVATE_SENTINEL").into();
     assert_eq!(error, FfiError::Internal);
     assert_eq!(error.to_string(), "ER_INTERNAL");
-    assert_eq!(device_interface_version().unwrap(), 4);
+    assert_eq!(device_interface_version().unwrap(), 5);
     let codes: Vec<_> = [
         PauseReason::Clinician,
         PauseReason::AudioInterrupted,

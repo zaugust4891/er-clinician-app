@@ -3,8 +3,7 @@ import SwiftUI
 /// The eleven text roles. Screens pick a role, never a font or a size.
 ///
 /// Every role is a Dynamic Type text style, so it follows the reader's text size. The smallest
-/// style used is Footnote, which is 13 pt at the default size; `designRoot()` stops the app
-/// from going below the default size, so nothing is drawn under 13 pt.
+/// style is Callout, which stays at or above 13 pt even at Extra Small.
 public enum TypeRole: String, CaseIterable, Sendable {
     /// The name of a screen when it is drawn in the content, not the navigation bar.
     case screenTitle
@@ -35,7 +34,7 @@ public enum TypeRole: String, CaseIterable, Sendable {
         case .body, .prose: .body
         case .button, .data: .callout
         case .largeData: .title
-        case .sectionHeader, .label, .meta: .footnote
+        case .sectionHeader, .label, .meta: .callout
         }
     }
 

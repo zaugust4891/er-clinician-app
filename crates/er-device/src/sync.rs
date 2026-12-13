@@ -46,6 +46,7 @@ impl SyncConfig {
 }
 #[derive(Clone, Debug)]
 pub struct SyncView {
+    pub last_success_at_ms: Option<i64>,
     pub status: String,
     pub queued_events: u64,
     pub awaiting_download: u64,

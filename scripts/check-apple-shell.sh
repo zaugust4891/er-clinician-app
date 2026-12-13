@@ -96,3 +96,8 @@ xcodebuild -project "$project" -scheme ErNoteSmoke -configuration Debug \
     -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" \
     -derivedDataPath "$derived_data" "${simulator_settings[@]}" \
     CODE_SIGNING_ALLOWED=NO test
+
+xcodebuild -project "$project" -scheme ErNoteUITests -configuration Debug \
+    -destination "platform=iOS Simulator,id=$IOS_SIMULATOR_UDID" \
+    -derivedDataPath "$derived_data" "${simulator_settings[@]}" \
+    -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test

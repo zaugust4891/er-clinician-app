@@ -135,7 +135,7 @@ final class RecorderTests: XCTestCase {
         let database = try makeDirectory().appendingPathComponent("device.sqlite")
         let input = SyntheticAudioInput()
         let (service, recorder) = try await open(input, database: database)
-        XCTAssertTrue(service.supportsRecording)
+        XCTAssertTrue(service.capabilities.recording)
         let id = try await patient(service)
         XCTAssertEqual(try view(service, id).recorder, .ready)
         XCTAssertTrue(try view(service, id).canRecord)

@@ -126,6 +126,21 @@ impl Default for DeviceState {
 }
 
 impl SqliteRepository {
+    /// Transcript events need not touch the note's updated_at. Read event
+    /// times directly, including late arrivals, without loading their bodies.
+    pub fn latest_activity_ms(&self, patient: Uuid) -> StoreResult<Option<i64>> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT occurred_at FROM events WHERE patient_id = ?1")?;
+        let times = stmt.query_map([patient.to_string()], |row| row.get::<_, String>(0))?;
+        let mut latest = None;
+        for time in times {
+            let at =
+                chrono::DateTime::parse_from_rfc3339(&time?).map_err(|_| StoreError::Integrity)?;
+            latest = latest.max(Some(at.timestamp_millis()));
+        }
+        Ok(latest)
+    }
+
     /// Scope binding and initial metadata creation are a single transaction.
     pub fn bind_device_scope(&self, scope: &str) -> StoreResult<DeviceState> {
         let mut conn = self.conn.lock().unwrap();

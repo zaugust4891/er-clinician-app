@@ -532,8 +532,8 @@ on the gallery. A script check finds no literal color or font size outside `ErNo
   The gallery has the switch; Settings gets it in 5.9. A test checks more than 60
   text-on-surface pairs at 4.5:1 in both appearances, and control outlines at 3:1. Because of
   `@AppStorage`, the app's privacy manifest now declares UserDefaults (reason CA92.1).
-- **Type, metrics, motion, symbols.** 11 type roles; `designRoot()` holds text at the default
-  size or larger, so nothing is under 13 pt. Metrics, motion (`Motion.animation` returns nil
+- **Type, metrics, motion, symbols.** 11 type roles. The 5.2 audit moved the smallest roles
+  to Callout to keep a 13 pt minimum while supporting every Dynamic Type size. Metrics, motion (`Motion.animation` returns nil
   under Reduce Motion), two haptics and 48 symbols, each checked to exist on iOS 17.
 - **Components.** The primitives, the frames and the form kit, with
   `FormCheck` for the "Missing: value and unit." caption.
@@ -563,10 +563,11 @@ on the gallery. A script check finds no literal color or font size outside `ErNo
     shortened.
   - `RowGroup` gives grouped rows one container with dividers.
 
+The UI test target added in 5.2.10 passed Apple's accessibility audit on the gallery index
+and the five-patient board. The audit covers the visible screen at each launch.
+
 Open:
 
-- The **accessibility audit on the gallery** waits for the UI test target (task 5.2.10). This
-  is deferred, not passed.
 - The finish review suggested **Increased Contrast** variants for the 36 colors (a bright
   resuscitation bay). Not done; it fits Phase 6 or a 5.9 settings pass.
 
@@ -584,42 +585,42 @@ how navigation and errors work, and how UI tests start the app in a known state.
 **Why here.** It is the last thing every screen substep depends on. Doing the read-model batch
 now means the bindings are regenerated once, not once per screen.
 
-- [ ] **5.2.1 — Stop hand-editing the project file for every source file** (Both). Convert the
+- [x] **5.2.1 — Stop hand-editing the project file for every source file** (Both). Convert the
   `ErNote` and `ErNoteTests` groups to folder-synchronized groups (Xcode 16+ feature; the
   project's object version rises from 60), or move screens into a package target. Zach approves
   because it touches CI. Lay out `ios/ErNote/` as `App/`, `State/`, `Screens/<area>/`, `Debug/`.
   *Done when:* adding a Swift file needs no project-file edit, and both Apple scripts pass from
   a clean tree.
-- [ ] **5.2.2 — Read-model batch, bridge interface version 5** (Claude). The six additions in
+- [x] **5.2.2 — Read-model batch, bridge interface version 5** (Claude). The six additions in
   [What the screens need](#what-the-screens-need-that-the-core-does-not-expose-yet). Rust views,
   `er-ffi` records, tests, regenerated bindings, rebuilt XCFramework. No new commands or events.
   *Done when:* `check-bridge-linux.sh` and `check-bridge-apple.sh` pass, `check-device-deps.sh`
   is unchanged, and the manifest records `source_dirty: false`.
-- [ ] **5.2.3 — Richer Swift display records** (Claude). `PatientView` gains phase, times,
+- [x] **5.2.3 — Richer Swift display records** (Claude). `PatientView` gains phase, times,
   encounters, structured sections, structured objective items and disposition. Remove
   `generatedSections: [String]` and `objectiveLines: [String]`. Add the unused bridge calls to
   `DeviceService` (table in [Starting point](#what-the-core-already-offers-that-no-screen-uses)).
-- [ ] **5.2.4 — Capabilities** (Claude). Replace the separate `supportsRecording`,
+- [x] **5.2.4 — Capabilities** (Claude). Replace the separate `supportsRecording`,
   `supportsSync` and `supportsGeneration` flags with one `DeviceCapabilities` value: recording,
   sync, MDM request, MDM refresh, derived documents, section editing, reassignment. The fixture
   service can turn each on; the Rust service turns one on only when its contract exists.
-- [ ] **5.2.5 — Presenters** (Claude). Pure functions from a snapshot to what a screen shows:
+- [x] **5.2.5 — Presenters** (Claude). Pure functions from a snapshot to what a screen shows:
   roster rows, recorder presentation (including the pause-reason text now inside
   `WorkspaceView`), sync presentation, closeout counts. Views stay free of logic. *Done when:*
   each presenter has hosted tests.
-- [ ] **5.2.6 — Navigation state** (Claude). One router: a navigation path, one optional sheet,
+- [x] **5.2.6 — Navigation state** (Claude). One router: a navigation path, one optional sheet,
   one optional full-screen cover. `viewedPatientID` lives here. Remove the select-on-tap call
   (UI-4).
-- [ ] **5.2.7 — Root view** (Claude). Launch gate; the storage-failure state; a Debug mode label
+- [x] **5.2.7 — Root view** (Claude). Launch gate; the storage-failure state; a Debug mode label
   ("Synthetic preview", "Local core", "Local server"); slots for the live strip and the sync
   pill; one overlay slot for Step 9's privacy cover.
-- [ ] **5.2.8 — Errors per action, not global** (Claude). Each command reports to the screen or
+- [x] **5.2.8 — Errors per action, not global** (Claude). Each command reports to the screen or
   sheet that issued it, as a StatusBanner, with the typed `FfiError` mapping kept. Today one
   shared `commandError` can show a recording failure inside the preference editor.
-- [ ] **5.2.9 — Fixture scenarios** (Claude). Named, seeded states in `FixtureDeviceService`:
+- [x] **5.2.9 — Fixture scenarios** (Claude). Named, seeded states in `FixtureDeviceService`:
   empty shift, five patients mid-shift, offline with a queue, MDM running, stale draft, pending
   sign-off, signed, derived document ready, sync conflict. Debug only.
-- [ ] **5.2.10 — UI test target** (Both). Add `ErNoteUITests` and a scheme. Two launch modes,
+- [x] **5.2.10 — UI test target** (Both). Add `ErNoteUITests` and a scheme. Two launch modes,
   chosen by launch argument in Debug builds only: (1) a fixture scenario by name; (2) the real
   core in a throwaway store with the synthetic audio input. Add the run to
   `check-apple-shell.sh`. *Done when:* a smoke test launches the "five patients" scenario and
@@ -629,6 +630,14 @@ now means the bindings are regenerated once, not once per screen.
 smoke test pass through the scripts. Interface version 5 has clean-tree Simulator evidence in
 `ios-development.md`.
 
+**Implementation notes (2026-12-13).** See [iOS development](../../ops/ios-development.md)
+for launch arguments and evidence. Folder synchronization includes the phone, hosted tests and
+UI tests. The board uses the 5.1 scaffolds with a basic roster and add sheet to keep the old
+workflows reachable. The existing Record, Note and Chart forms are pushed by patient ID.
+The active patient is independent of the navigation path. A Record action selects when
+necessary and checks that patient's eligibility again before starting. The 5.3 filters,
+pipeline and closeout screens remain separate work.
+
 ### Substep 5.3 — Shift board, add patient, switch patient, end shift
 
 **Goal.** The lobby and its three sheets and screens. After this, a shift can be started, filled
@@ -637,7 +646,7 @@ and ended without the old `Form`.
 **Why these together.** All four are lists of patients with a phase and a status line. They
 share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to every path.
 
-- [ ] **5.3.1 — PhaseBadge** (Claude). Six phases, each with a symbol, a word and a signal
+- [x] **5.3.1 — PhaseBadge** (Claude). Six phases, each with a symbol, a word and a signal
   color; full and compact variants; the compact one still has a symbol and a spoken label.
 - [ ] **5.3.2 — PatientRow** (Claude). Board, switcher and closeout variants from one view:
   room block, chief complaint as captured, meta line (encounters, elapsed), phase badge, and a

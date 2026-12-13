@@ -6,11 +6,21 @@ import ErNoteKit
 @MainActor
 final class WorkspaceModel: ObservableObject {
     @Published private(set) var snapshot: DeviceSnapshot
-    @Published private(set) var commandError: String?
+    enum Action: Hashable {
+        case load, startShift, endShift, clearSelection, createPatient, sync, source
+        case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
+        case context(UUID), objective(UUID), preference(UUID), preview(UUID)
+    }
+    @Published private(set) var errors: [Action: String] = [:]
+    @Published private(set) var loaded = false
+    func clearError(_ action: Action) { errors[action] = nil }
+
     @Published private(set) var noteErrors: [UUID: String] = [:]
     @Published private var noteDrafts: [UUID: String] = [:]
 
-    @Published private(set) var isWorking = false
+    @Published private(set) var working: Set<Action> = []
+    var isWorking: Bool { !working.isEmpty }
+    var capabilities: DeviceCapabilities { service.capabilities }
     private let service: any DeviceService
     /// The service's recorder, kept only so Debug builds can change its input.
     private let recorder: ChunkRecorder?
@@ -23,6 +33,14 @@ final class WorkspaceModel: ObservableObject {
     }
 
     #if DEBUG
+    var modeLabel: String {
+        switch availability {
+        case .syntheticPreview: "Synthetic preview"
+        case .localCore: capabilities.sync ? "Local server" : "Local core"
+        case .coreUnavailable: "Storage unavailable"
+        }
+    }
+
     enum RecordingSource: String, CaseIterable, Identifiable {
         case microphone = "Microphone"
         case syntheticSpeech = "Synthetic speech"
@@ -43,7 +61,7 @@ final class WorkspaceModel: ObservableObject {
     /// upload path instead of the microphone (for example, to check Deepgram).
     func useRecordingSource(_ source: RecordingSource) async {
         guard let recorder else {
-            commandError = "This build has no recorder."
+            errors[.source] = "This build has no recorder."
             return
         }
         do {
@@ -52,32 +70,29 @@ final class WorkspaceModel: ObservableObject {
                 : try await SyntheticAudioInput.speech(Self.syntheticScript)
             try recorder.replaceInput(input)
             recordingSource = source
-            commandError = nil
+            errors[.source] = nil
             snapshot = service.snapshot
         } catch FfiError.InvalidState where recorder.isRecording {
-            commandError = "Pause the recording before changing its source."
+            errors[.source] = "Pause the recording before changing its source."
         } catch {
-            commandError = "The synthetic speech couldn't be prepared on this device."
+            errors[.source] = "The synthetic speech couldn't be prepared on this device."
         }
     }
     #endif
 
     var availability: ServiceAvailability { service.availability }
-    var supportsSync: Bool { service.supportsSync }
-    func synchronize() async { await perform { try await service.synchronize() } }
+    func synchronize() async { await perform(.sync) { try await service.synchronize() } }
     func configureSync(_ configuration: SyncConfigDto, tokens: any AccessTokenSource) {
         service.configureSync(configuration, tokens: tokens)
-        objectWillChange.send() // supportsSync is computed, not published
+        objectWillChange.send() // capabilities is computed, not published
     }
-    var supportsRecording: Bool { service.supportsRecording }
-    var supportsGeneration: Bool { service.supportsGeneration }
 
     func startShift() async {
-        await perform { try await service.startShift() }
+        await perform(.startShift) { try await service.startShift() }
     }
 
     func createPatient(displayLabel: String, chiefComplaint: String) async {
-        await perform {
+        await perform(.createPatient) {
             _ = try await service.createPatient(
                 displayLabel: displayLabel,
                 chiefComplaint: chiefComplaint
@@ -86,35 +101,47 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func selectPatient(_ id: UUID) async {
-        await perform { try await service.selectPatient(id) }
+        await perform(.select(id)) { try await service.selectPatient(id) }
     }
 
     func setConsent(_ consent: ConsentStatus, for id: UUID) async {
-        await perform { try await service.setConsent(consent, for: id) }
+        await perform(.consent(id)) { try await service.setConsent(consent, for: id) }
     }
 
     func setCaptureMode(_ mode: CaptureMode, for id: UUID) async {
-        await perform { try await service.setCaptureMode(mode, for: id) }
+        await perform(.mode(id)) { try await service.setCaptureMode(mode, for: id) }
     }
 
     func startRecording(for id: UUID) async {
-        await perform { try await service.startRecording(for: id) }
+        await perform(.recording(id)) {
+            if service.snapshot.selectedPatientID != id {
+                try await service.selectPatient(id)
+            }
+            // Selection can stop another recorder. Read this patient's consent
+            // and eligibility again after the switch, even on a retry.
+            let state = service.snapshot
+            guard let patient = state.patients.first(where: { $0.id == id }),
+                  state.selectedPatientID == id,
+                  patient.captureMode == .soloDictation || patient.consent == .granted,
+                  patient.canRecord else { throw FfiError.InvalidState }
+            try await service.startRecording(for: id)
+        }
     }
 
     func pauseRecording(for id: UUID) async {
-        await perform { try await service.pauseRecording(for: id) }
+        await perform(.recording(id)) { try await service.pauseRecording(for: id) }
     }
 
     func recoverRecording(for id: UUID) async {
-        await perform { try await service.recoverRecording(for: id) }
+        await perform(.recover(id)) { try await service.recoverRecording(for: id) }
     }
 
     func replaceContext(_ context: [ContextItem], for id: UUID) async {
-        await perform { try await service.replaceContext(context, for: id) }
+        await perform(.context(id)) { try await service.replaceContext(context, for: id) }
     }
 
     func savePreference(_ preference: SavedPreference) async {
-        await perform { try await service.savePreference(preference) }
+        await perform(.preference(preference.id)) { try await service.savePreference(preference) }
     }
 
     func noteText(for id: UUID) -> String {
@@ -149,10 +176,13 @@ final class WorkspaceModel: ObservableObject {
         await updateNote(text, for: id)
     }
 
-    func load() async { await perform { try await service.load() } }
-    func endShift() async { await perform { try await service.endShift() } }
-    func clearSelection() async { await perform { try await service.clearSelection() } }
-    func recordObjective(_ input: ObjectiveInput, for id: UUID) async { await perform { try await service.recordObjective(input, for: id) } }
+    func load() async {
+        await perform(.load) { try await service.load() }
+        loaded = errors[.load] == nil
+    }
+    func endShift() async { await perform(.endShift) { try await service.endShift() } }
+    func clearSelection() async { await perform(.clearSelection) { try await service.clearSelection() } }
+    func recordObjective(_ input: ObjectiveInput, for id: UUID) async { await perform(.objective(id)) { try await service.recordObjective(input, for: id) } }
 
     func refresh() {
         // Unsaved drafts remain separate from the refreshed service snapshot.
@@ -167,19 +197,22 @@ final class WorkspaceModel: ObservableObject {
             guard let fixture = service as? FixtureDeviceService else {
                 throw DeviceServiceError.unavailable
             }
+            errors[.preview(id)] = nil
             try fixture.preview(scenario, for: id)
             snapshot = service.snapshot
-        } catch { commandError = "Preview unavailable in local-core mode." }
+        } catch { errors[.preview(id)] = "Preview unavailable in local-core mode." }
     }
     #endif
 
-    private func perform(_ command: () async throws -> Void) async {
-        isWorking = true
-        defer { isWorking = false }
+    private func perform(_ action: Action, _ command: () async throws -> Void) async {
+        guard working.insert(action).inserted else { return }
+        errors[action] = nil
+        defer {
+            snapshot = service.snapshot
+            working.remove(action)
+        }
         do {
             try await command()
-            snapshot = service.snapshot
-            commandError = nil
         } catch {
             // Do not expose raw backend errors or patient data in diagnostics.
             // The words live in the strings table (ErNoteDesign `Copy`).
@@ -195,7 +228,7 @@ final class WorkspaceModel: ObservableObject {
             case FfiError.Storage: failure = .storage
             default: failure = .generic
             }
-            commandError = failure.message
+            errors[action] = failure.message
         }
     }
 }

@@ -454,7 +454,7 @@ impl ErDevice {
 /// 4: the platform recorder and recording commands (Step 4).
 #[uniffi::export]
 pub fn device_interface_version() -> Result<u32, FfiError> {
-    ffi_guard(|| Ok(4))
+    ffi_guard(|| Ok(5))
 }
 
 impl From<DeviceError> for FfiError {
@@ -625,6 +625,7 @@ pub struct RecordingStateDto {
 }
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct PatientDto {
+    pub created_at_ms: i64,
     pub id: String,
     pub complaint: String,
     pub room: Option<String>,
@@ -637,6 +638,10 @@ pub struct PatientDto {
 }
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct NoteDto {
+    pub last_activity_at_ms: i64,
+    pub encounters: Vec<EncounterDto>,
+    pub sections: Vec<NoteSectionDto>,
+    pub disposition_kind: Option<String>,
     pub patient_id: String,
     pub phase: ClinicalPhaseDto,
     pub hpi: Option<String>,
@@ -730,6 +735,7 @@ impl From<er_device::RecordingView> for RecordingStateDto {
 impl From<er_device::PatientView> for PatientDto {
     fn from(v: er_device::PatientView) -> Self {
         Self {
+            created_at_ms: v.created_at_ms,
             id: v.id,
             complaint: v.complaint,
             room: v.room,
@@ -745,6 +751,10 @@ impl From<er_device::PatientView> for PatientDto {
 impl From<er_device::NoteView> for NoteDto {
     fn from(v: er_device::NoteView) -> Self {
         Self {
+            last_activity_at_ms: v.last_activity_at_ms,
+            encounters: v.encounters.into_iter().map(Into::into).collect(),
+            sections: v.sections.into_iter().map(Into::into).collect(),
+            disposition_kind: v.disposition_kind,
             patient_id: v.patient_id,
             phase: v.phase.into(),
             hpi: v.hpi,
@@ -875,6 +885,9 @@ impl From<er_device::ClinicalPhase> for ClinicalPhaseDto {
 
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct ObjectiveDto {
+    pub flag: Option<String>,
+    pub value: Option<f64>,
+    pub unit: Option<String>,
     pub id: String,
     pub category: ChartCategory,
     pub summary: String,
@@ -884,6 +897,9 @@ pub struct ObjectiveDto {
 impl From<er_device::ObjectiveView> for ObjectiveDto {
     fn from(v: er_device::ObjectiveView) -> Self {
         Self {
+            flag: v.flag,
+            value: v.value,
+            unit: v.unit,
             id: v.id,
             category: v.category.into(),
             summary: v.summary,
@@ -914,6 +930,7 @@ pub struct SyncConfigDto {
 }
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct SyncStatusDto {
+    pub last_success_at_ms: Option<i64>,
     pub status: String,
     pub queued_events: u64,
     pub awaiting_download: u64,
@@ -925,6 +942,7 @@ pub struct SyncStatusDto {
 impl From<er_device::SyncView> for SyncStatusDto {
     fn from(v: er_device::SyncView) -> Self {
         Self {
+            last_success_at_ms: v.last_success_at_ms,
             status: v.status,
             queued_events: v.queued_events,
             awaiting_download: v.awaiting_download,
@@ -1170,5 +1188,51 @@ impl ErDevice {
         self.call(true, move |c| {
             c.recover_interrupted(er_device::core::id(&patient_id)?)
         })
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct EncounterDto {
+    pub id: String,
+    pub number: u32,
+    pub solo: bool,
+    pub started_at_ms: i64,
+    pub stopped_at_ms: Option<i64>,
+    pub audio_status: String,
+    pub transcript_ready: bool,
+    pub summarized: bool,
+}
+impl From<er_device::EncounterView> for EncounterDto {
+    fn from(v: er_device::EncounterView) -> Self {
+        Self {
+            id: v.id,
+            number: v.number,
+            solo: v.solo,
+            started_at_ms: v.started_at_ms,
+            stopped_at_ms: v.stopped_at_ms,
+            audio_status: v.audio_status,
+            transcript_ready: v.transcript_ready,
+            summarized: v.summarized,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct NoteSectionDto {
+    pub section: String,
+    pub content: String,
+    pub version: u64,
+    pub generated_at_ms: i64,
+    pub source_encounter_ids: Vec<String>,
+}
+impl From<er_device::NoteSectionView> for NoteSectionDto {
+    fn from(v: er_device::NoteSectionView) -> Self {
+        Self {
+            section: v.section,
+            content: v.content,
+            version: v.version,
+            generated_at_ms: v.generated_at_ms,
+            source_encounter_ids: v.source_encounter_ids,
+        }
     }
 }

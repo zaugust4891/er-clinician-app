@@ -6,36 +6,34 @@ import ErNoteKit
 @MainActor
 struct PreferencesView: View {
     @ObservedObject var model: WorkspaceModel
-    @State private var editing: SavedPreference?
+    @ObservedObject var router: Router
 
     var body: some View {
         List {
             Text(model.availability == .localCore ? "Definitions are versioned and saved on this device. Generation is unavailable." : "Synthetic preview definitions; changes are lost on restart.")
-                .font(.footnote)
+                .typeRole(.meta)
             ForEach(model.snapshot.preferences) { preference in
                 Button {
-                    editing = preference
+                    model.clearError(.preference(preference.id))
+                    router.sheet = .preference(preference)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(preference.section)
-                        Text(preference.instructions).font(.caption)
-                        if preference.isDefault { Text("Preferred").font(.caption) }
+                        Text(preference.instructions).typeRole(.meta)
+                        if preference.isDefault { Text("Preferred").typeRole(.meta) }
                     }
                 }
             }
             Button("Add section preference or saved prompt") {
-                editing = SavedPreference(section: "MDM", instructions: "")
+                router.sheet = .preference(SavedPreference(section: "MDM", instructions: ""))
             }
         }
         .navigationTitle("Preferences")
-        .sheet(item: $editing) { preference in
-            PreferenceEditor(model: model, preference: preference)
-        }
     }
 }
 
 @MainActor
-private struct PreferenceEditor: View {
+struct PreferenceEditor: View {
     @ObservedObject var model: WorkspaceModel
     @Environment(\.dismiss) private var dismiss
     private let preferenceID: UUID
@@ -67,15 +65,15 @@ private struct PreferenceEditor: View {
                     }
                 } else { TextField("Prompt name", text: $section) }
                 Text("Examples: HPI, MDM, Admission message, Discharge instructions.")
-                    .font(.footnote)
+                    .typeRole(.meta)
                 TextEditor(text: $instructions)
                     .frame(minHeight: 180)
                     .accessibilityLabel("Preference instructions")
                 Toggle("Preferred", isOn: $isDefault)
                 Text("Saving a prompt does not run generation or change a note.")
-                    .font(.footnote)
-                if let error = model.commandError {
-                    Text(error).foregroundStyle(Tone.live.text)
+                    .typeRole(.meta)
+                if let error = model.errors[.preference(preferenceID)] {
+                    StatusBanner(.critical, title: error)
                 }
             }
             .navigationTitle("Edit preference")
@@ -91,7 +89,7 @@ private struct PreferenceEditor: View {
                         )
                         Task {
                             await model.savePreference(preference)
-                            if model.commandError == nil {
+                            if model.errors[.preference(preferenceID)] == nil {
                                 dismiss()
                             }
                         }

@@ -6,11 +6,124 @@ import Foundation
 @MainActor
 public final class FixtureDeviceService: DeviceService {
     public let availability = ServiceAvailability.syntheticPreview
-    public let supportsRecording = false
-    public let supportsGeneration = false
-    public private(set) var snapshot = DeviceSnapshot()
+    public let capabilities: DeviceCapabilities
+    public private(set) var snapshot = DeviceSnapshot() {
+        didSet {
+            let idle = !snapshot.patients.contains { $0.recorder == .recording }
+            for index in snapshot.patients.indices {
+                let p = snapshot.patients[index]
+                snapshot.patients[index].canRecord = capabilities.recording && idle
+                    && snapshot.selectedPatientID == p.id && (p.captureMode == .soloDictation || p.consent == .granted)
+                    && [.registered, .idle, .finalizing].contains(p.phase)
+            }
+        }
+    }
 
-    public init() {}
+    public enum Scenario: String, CaseIterable, Sendable {
+        case emptyShift, fivePatients, offlineQueue, mdmRunning, staleDraft
+        case pendingSignOff, signed, derivedDocumentReady, syncConflict
+    }
+
+    public init(scenario: Scenario? = nil, capabilities: DeviceCapabilities? = nil) {
+        var defaults = DeviceCapabilities()
+        if scenario != nil {
+            defaults.recording = true
+            defaults.sync = true
+            defaults.mdmRequest = true
+            defaults.mdmRefresh = true
+            defaults.derivedDocuments = true
+            defaults.sectionEditing = true
+            defaults.reassignment = true
+        }
+        self.capabilities = capabilities ?? defaults
+        guard let scenario else { return }
+        snapshot.shiftID = Self.seedID(100)
+        snapshot.sync = SyncPresentation(status: "up_to_date")
+        guard scenario != .emptyShift else { return }
+
+        let roster: [(String, String, ClinicalPhaseDto)] = [
+            ("RM 7", "Chest pressure", .encountering),
+            ("RM 4", "Left ankle injury", .idle),
+            ("RM 12", "Shortness of breath", .finalizing),
+            ("RM 3", "Abdominal pain", .pendingSignOff),
+            ("Hall 2", "Headache", .signed)
+        ]
+        for (offset, entry) in roster.enumerated() {
+            let (room, complaint, phase) = entry
+            let live = phase == .encountering
+            let start = Int64(1_790_000_000_000 - offset * 600_000)
+            let encounter = Self.seedID(20 + offset).uuidString
+            var patient = PatientView(
+                id: Self.seedID(offset), displayLabel: room, chiefComplaint: complaint,
+                consent: .granted, recorder: live ? .recording : .paused
+            )
+            patient.phase = phase
+            patient.createdAt = Date(timeIntervalSince1970: Double(start) / 1000 - 90)
+            patient.lastActivityAt = Date(timeIntervalSince1970: Double(start) / 1000 + (live ? 0 : 180))
+            patient.encounterCount = 1
+            patient.encounters = [EncounterDto(
+                id: encounter, number: 1, solo: false, startedAtMs: start,
+                stoppedAtMs: live ? nil : start + 120_000, audioStatus: live ? "recording" : "transcribed",
+                transcriptReady: !live, summarized: !live
+            )]
+            if !live {
+                patient.sections = [NoteSectionDto(
+                    section: "hpi", content: "Synthetic visit for \(complaint.lowercased()).",
+                    version: 1, generatedAtMs: start + 180_000, sourceEncounterIds: [encounter]
+                )]
+            }
+            snapshot.patients.append(patient)
+        }
+        snapshot.selectedPatientID = snapshot.patients[0].id
+        switch scenario {
+        case .emptyShift, .fivePatients: break
+        case .offlineQueue: snapshot.sync = SyncPresentation(lastSuccessAt: Date(timeIntervalSince1970: 1_789_999_000), status: "offline", queued: 11)
+        case .syncConflict: snapshot.sync = SyncPresentation(status: "conflict", conflicts: 1)
+        case .mdmRunning: snapshot.patients[1].mdmRunning = true
+        case .staleDraft: snapshot.patients[2].mdmIsStale = true
+        case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
+        case .signed: snapshot.patients[2].phase = .signed
+        case .derivedDocumentReady: snapshot.patients[4].separateDraft = "Synthetic discharge instructions for review."
+        }
+        for index in snapshot.patients.indices where index >= 2 {
+            let encounter = snapshot.patients[index].encounters[0]
+            snapshot.patients[index].sections.append(NoteSectionDto(
+                section: "mdm", content: "Synthetic decision making draft.", version: 2,
+                generatedAtMs: encounter.startedAtMs + 180_000, sourceEncounterIds: [encounter.id]
+            ))
+        }
+    }
+
+    private static func seedID(_ number: Int) -> UUID {
+        UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", number + 1))!
+    }
+
+    public func endShift() { snapshot = DeviceSnapshot() }
+    public func clearSelection() {
+        pauseCurrent()
+        snapshot.selectedPatientID = nil
+    }
+
+    private func pauseCurrent() {
+        guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording }) else { return }
+        snapshot.patients[i].recorder = .paused
+        snapshot.patients[i].phase = .idle
+    }
+
+    public func pauseRecording(for id: UUID) async throws {
+        guard snapshot.selectedPatientID == id else { throw FfiError.InvalidState }
+        pauseCurrent()
+    }
+
+    public func startRecording(for id: UUID) async throws {
+        let i = try index(of: id)
+        let patient = snapshot.patients[i]
+        guard capabilities.recording, snapshot.selectedPatientID == id,
+              patient.captureMode == .soloDictation || patient.consent == .granted,
+              patient.phase != .signed, patient.phase != .pendingSignOff else { throw FfiError.InvalidState }
+        snapshot.patients[i].recorder = .recording
+        snapshot.patients[i].phase = .encountering
+    }
 
     public func startShift() {
         if snapshot.shiftID == nil { snapshot.shiftID = UUID() }
@@ -19,14 +132,15 @@ public final class FixtureDeviceService: DeviceService {
     public func createPatient(displayLabel: String, chiefComplaint: String) -> UUID {
         let id = UUID()
         snapshot.patients.append(PatientView(
-            id: id, displayLabel: displayLabel, chiefComplaint: chiefComplaint
+            id: id, displayLabel: displayLabel, chiefComplaint: chiefComplaint,
+            recorder: capabilities.recording ? .ready : .unavailable
         ))
-        snapshot.selectedPatientID = id
         return id
     }
 
     public func selectPatient(_ id: UUID) throws {
         _ = try index(of: id)
+        if snapshot.selectedPatientID != id { pauseCurrent() }
         snapshot.selectedPatientID = id
     }
 

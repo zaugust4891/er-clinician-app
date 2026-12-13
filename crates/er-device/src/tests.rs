@@ -343,6 +343,10 @@ fn interrupted_reopen_requires_evidence_and_never_extends_window() {
         core.note_view(p).unwrap().phase,
         ClinicalPhase::Encountering
     );
+    assert_eq!(
+        core.note_view(p).unwrap().encounters[0].audio_status,
+        "unfinished"
+    );
     assert!(core.reconcile_interrupted(p, start - 1).is_err());
     core.reconcile_interrupted(p, start).unwrap();
     core.start_capture(p, now()).unwrap();
@@ -496,7 +500,17 @@ fn explicit_patient_commands_review_sign_and_export_server_fixtures() {
         core.note_view(a).unwrap().hpi.as_deref(),
         Some("Synthetic HPI")
     );
-    assert!(core.note_view(a).unwrap().exam.is_none());
+    let read = core.note_view(a).unwrap();
+    assert!(read.exam.is_none());
+    assert_eq!(read.encounters[0].audio_status, "transcribed");
+    assert!(read.encounters[0].summarized && read.encounters[0].transcript_ready);
+    assert_eq!(read.sections.len(), 2);
+    assert_eq!(
+        read.sections[0].source_encounter_ids,
+        vec![segment.to_string()]
+    );
+    assert_eq!(read.sections[1].content, "Synthetic MDM");
+    assert!(read.sections[1].version > read.sections[0].version);
     core.review_ready(a, now()).unwrap();
     core.sign(a, now()).unwrap();
     assert_eq!(
@@ -784,6 +798,62 @@ fn process_kill_after_acknowledged_write_survives() {
 }
 
 #[test]
+fn first_drained_sync_counts_even_when_the_patient_has_no_events() {
+    use crate::sync::Answer;
+    let db = TestDb::new();
+    let mut c = DeviceCore::open(db.config()).unwrap();
+    let clinician = Uuid::now_v7();
+    c.bind_sync(er_store::sync::SyncBinding {
+        origin: "https://example.invalid".into(),
+        organization: Uuid::now_v7(),
+        clinician,
+    })
+    .unwrap();
+    let patient = Uuid::now_v7();
+    let roster = er_api::ShiftView {
+        shift_id: Uuid::now_v7(),
+        started_at: Utc::now(),
+        ended_at: None,
+        status: "active".into(),
+        patients: vec![er_api::PatientView {
+            patient_id: patient,
+            chief_complaint: "Synthetic".into(),
+            display_label: None,
+            created_at: Utc::now(),
+        }],
+    };
+    c.accept_sync_answer(Answer::Discovered(None, Some(roster)))
+        .unwrap();
+    c.accept_sync_answer(Answer::Page(
+        patient,
+        0,
+        er_api::EventsPage {
+            events: vec![],
+            has_more: false,
+        },
+    ))
+    .unwrap();
+    assert!(c.next_sync_action().unwrap().is_some());
+    assert_eq!(c.sync_view().unwrap().last_success_at_ms, None);
+    c.accept_sync_answer(Answer::AuditRead(
+        patient,
+        er_api::CaptureAuditView {
+            version: 0,
+            clinician_id: clinician,
+            audit: er_api::CaptureAuditV1 {
+                consents: vec![],
+                segments: vec![],
+            },
+        },
+    ))
+    .unwrap();
+    assert!(c.next_sync_action().unwrap().is_none());
+    let view = c.sync_view().unwrap();
+    assert_eq!(view.status, "up_to_date");
+    assert!(view.last_success_at_ms.is_some());
+}
+
+#[test]
 fn sync_request_budget_and_connection_binding_survive_reopen() {
     let db = TestDb::new();
     let mut c = DeviceCore::open(db.config()).unwrap();
@@ -793,6 +863,11 @@ fn sync_request_budget_and_connection_binding_survive_reopen() {
         clinician: Uuid::now_v7(),
     };
     c.bind_sync(binding.clone()).unwrap();
+    assert_eq!(c.sync_view().unwrap().last_success_at_ms, None);
+    c.accept_sync_answer(crate::sync::Answer::Discovered(None, None))
+        .unwrap();
+    assert!(c.next_sync_action().unwrap().is_none());
+    let synced = c.sync_view().unwrap().last_success_at_ms.unwrap();
     for _ in 0..48 {
         assert!(c.reserve_request().unwrap());
     }
@@ -800,6 +875,7 @@ fn sync_request_budget_and_connection_binding_survive_reopen() {
     drop(c);
     let c = DeviceCore::open(db.config()).unwrap();
     assert_eq!(c.sync_view().unwrap().status, "budget_wait");
+    assert_eq!(c.sync_view().unwrap().last_success_at_ms, Some(synced));
     let mut other = binding;
     other.clinician = Uuid::now_v7();
     assert_eq!(c.sync_can_connect(&other), Err(DeviceError::Scope));

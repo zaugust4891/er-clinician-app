@@ -104,8 +104,14 @@ final class TypeRoleTests: XCTestCase {
         XCTAssertEqual(TypeRole.allCases.count, 11)
     }
 
-    /// Task 5.1.3: nothing under 13 pt. `designRoot()` holds the text size at the default or
-    /// larger, so the size at the default setting is the smallest a role is ever drawn.
+    func testEveryRoleMeetsTheFloorAtExtraSmall() {
+        let smallest = UITraitCollection(preferredContentSizeCategory: .extraSmall)
+        for role in TypeRole.allCases {
+            let size = UIFont.preferredFont(forTextStyle: uiStyle(role.textStyle), compatibleWith: smallest).pointSize
+            XCTAssertGreaterThanOrEqual(size, 13, role.rawValue)
+        }
+    }
+
     func testNoRoleIsSmallerThanThirteenPointsAtTheDefaultSize() {
         let defaultSize = UITraitCollection(preferredContentSizeCategory: .large)
         for role in TypeRole.allCases {

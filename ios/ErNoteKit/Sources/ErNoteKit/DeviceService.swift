@@ -71,6 +71,19 @@ public struct ContextItem: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Contract availability, independent of a particular patient's eligibility.
+public struct DeviceCapabilities: Equatable, Sendable {
+    public var recording = false
+    public var sync = false
+    public var mdmRequest = false
+    public var mdmRefresh = false
+    public var derivedDocuments = false
+    public var sectionEditing = false
+    public var reassignment = false
+
+    public init() {}
+}
+
 public struct PatientView: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let displayLabel: String
@@ -82,8 +95,18 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var note: String
     public var mdmIsStale: Bool
     public var separateDraft: String?
-    public var generatedSections: [String]
-    public var objectiveLines: [String]
+    public var phase: ClinicalPhaseDto = .registered
+    public var createdAt: Date?
+    public var lastActivityAt: Date?
+    public var encounters: [EncounterDto] = []
+    public var encounterCount: UInt32 = 0
+    public var sections: [NoteSectionDto] = []
+    public var objectiveItems: [ObjectiveDto] = []
+    public var dataReviewed: [String] = []
+    public var dispositionKind: String?
+    public var disposition: String?
+    public var dispositionText: String?
+    public var mdmRunning = false
     /// The core would accept a start now, in the patient's current mode: selected,
     /// nothing else recording, and for ambient, consent granted.
     public var canRecord: Bool
@@ -96,7 +119,7 @@ public struct PatientView: Identifiable, Equatable, Sendable {
         captureMode: CaptureMode = .ambient,
         recorder: RecorderStatus = .unavailable,
         context: [ContextItem] = [], note: String = "",
-        mdmIsStale: Bool = false, separateDraft: String? = nil, generatedSections: [String] = [], objectiveLines: [String] = [],
+        mdmIsStale: Bool = false, separateDraft: String? = nil,
         canRecord: Bool = false, pauseReason: String? = nil
     ) {
         self.id = id
@@ -109,8 +132,6 @@ public struct PatientView: Identifiable, Equatable, Sendable {
         self.note = note
         self.mdmIsStale = mdmIsStale
         self.separateDraft = separateDraft
-        self.generatedSections = generatedSections
-        self.objectiveLines = objectiveLines
         self.canRecord = canRecord
         self.pauseReason = pauseReason
     }
@@ -142,11 +163,13 @@ public struct SavedPreference: Identifiable, Equatable, Sendable {
 }
 
 public struct SyncPresentation: Equatable, Sendable {
+    public var lastSuccessAt: Date?
     public var status: String
     public var queued: UInt64
     public var awaitingConfirmation: UInt64
     public var conflicts: UInt64
-    public init(status: String = "not_connected", queued: UInt64 = 0, awaitingConfirmation: UInt64 = 0, conflicts: UInt64 = 0) {
+    public init(lastSuccessAt: Date? = nil, status: String = "not_connected", queued: UInt64 = 0, awaitingConfirmation: UInt64 = 0, conflicts: UInt64 = 0) {
+        self.lastSuccessAt = lastSuccessAt
         self.status = status; self.queued = queued; self.awaitingConfirmation = awaitingConfirmation; self.conflicts = conflicts
     }
     // The words for each status code live in the strings table: ErNoteDesign `Copy.syncStatus`.
@@ -190,17 +213,27 @@ public enum DeviceServiceError: Error, Equatable {
 @MainActor
 public protocol DeviceService: AnyObject {
     var availability: ServiceAvailability { get }
-    var supportsRecording: Bool { get }
-    var supportsSync: Bool { get }
+    var capabilities: DeviceCapabilities { get }
     func synchronize() async throws
     /// Sign-in supplies the server-verified membership and a token source.
     func configureSync(_ configuration: SyncConfigDto, tokens: any AccessTokenSource)
-    var supportsGeneration: Bool { get }
     var snapshot: DeviceSnapshot { get }
 
     var onChange: (() -> Void)? { get set }
     func load() async throws
     func close() async throws
+    func recordMedication(_ input: MedicationInput, for id: UUID) async throws
+    func recordDiagnosis(_ text: String, icd10Code: String?, primary: Bool, for id: UUID) async throws
+    func recordDataReviewed(_ text: String, for id: UUID) async throws
+    func setDisposition(_ input: DispositionInput, for id: UUID) async throws
+    func reviewReady(for id: UUID) async throws
+    func sign(for id: UUID) async throws
+    func exportNote(for id: UUID) async throws -> String
+    func syncConflicts(for id: UUID) async throws -> [SyncConflictDto]
+    func discardSyncConflict(eventID: UUID, for id: UUID) async throws
+    func definitionVersions(for id: UUID) async throws -> [DefinitionDto]
+    func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID
+    func restoreDefinition(_ id: UUID, version: UInt64, expectedVersion: UInt64) async throws
     func recordObjective(_ input: ObjectiveInput, for id: UUID) async throws
     func endShift() async throws
     func clearSelection() async throws
@@ -226,7 +259,19 @@ public extension DeviceService {
     func startRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func pauseRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func recoverRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
-    var supportsSync: Bool { false }
+    func recordMedication(_ input: MedicationInput, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func recordDiagnosis(_ text: String, icd10Code: String?, primary: Bool, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func recordDataReviewed(_ text: String, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func setDisposition(_ input: DispositionInput, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func sign(for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func exportNote(for id: UUID) async throws -> String { throw DeviceServiceError.unavailable }
+    func syncConflicts(for id: UUID) async throws -> [SyncConflictDto] { throw DeviceServiceError.unavailable }
+    func discardSyncConflict(eventID: UUID, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func definitionVersions(for id: UUID) async throws -> [DefinitionDto] { throw DeviceServiceError.unavailable }
+    func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID { throw DeviceServiceError.unavailable }
+    func restoreDefinition(_ id: UUID, version: UInt64, expectedVersion: UInt64) async throws { throw DeviceServiceError.unavailable }
+    var capabilities: DeviceCapabilities { DeviceCapabilities() }
     func synchronize() async throws { throw DeviceServiceError.unavailable }
     /// Services without a local core have nothing to synchronize; sync stays off.
     func configureSync(_ configuration: SyncConfigDto, tokens: any AccessTokenSource) {}

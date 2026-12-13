@@ -85,8 +85,12 @@ private final class ChangeListener: DeviceChangeListener, @unchecked Sendable {
 public final class RustDeviceService: DeviceService {
     public let availability = ServiceAvailability.localCore
     /// Recording needs a recorder; without one the core reports it unavailable.
-    public var supportsRecording: Bool { session.recorder != nil }
-    public let supportsGeneration = false
+    public var capabilities: DeviceCapabilities {
+        var value = DeviceCapabilities()
+        value.recording = session.recorder != nil
+        value.sync = syncConfiguration != nil && tokenSource != nil
+        return value
+    }
     public private(set) var snapshot = DeviceSnapshot()
     public var onChange: (() -> Void)?
     private let session: RustSession
@@ -94,7 +98,6 @@ public final class RustDeviceService: DeviceService {
     private var syncConfiguration: SyncConfigDto?
     private var tokenSource: (any AccessTokenSource)?
     private var syncTask: Task<Void, Never>?
-    public var supportsSync: Bool { syncConfiguration != nil && tokenSource != nil }
 
     /// Auth setup supplies the server-verified intended membership. Opening the
     /// offline store still needs neither a token nor a network connection.
@@ -299,6 +302,48 @@ public final class RustDeviceService: DeviceService {
             ), expectedVersion: preference.version)
         }
     }
+    public func recordMedication(_ input: MedicationInput, for id: UUID) async throws {
+        try await mutate { try $0.recordMedication(patientId: id.uuidString, input: input, atMs: epochNow()) }
+    }
+    public func recordDiagnosis(_ text: String, icd10Code: String?, primary: Bool, for id: UUID) async throws {
+        try await mutate { try $0.recordDiagnosis(patientId: id.uuidString, text: text, icd10Code: icd10Code, primary: primary, atMs: epochNow()) }
+    }
+    public func recordDataReviewed(_ text: String, for id: UUID) async throws {
+        try await mutate { try $0.recordDataReviewed(patientId: id.uuidString, text: text, atMs: epochNow()) }
+    }
+    public func setDisposition(_ input: DispositionInput, for id: UUID) async throws {
+        try await mutate { try $0.setDisposition(patientId: id.uuidString, input: input, atMs: epochNow()) }
+    }
+    public func reviewReady(for id: UUID) async throws {
+        try await mutate { try $0.reviewReady(patientId: id.uuidString, atMs: epochNow()) }
+    }
+    public func sign(for id: UUID) async throws {
+        try await mutate { try $0.sign(patientId: id.uuidString, atMs: epochNow()) }
+    }
+    public func exportNote(for id: UUID) async throws -> String {
+        try await session.perform { try $0.exportNote(patientId: id.uuidString) }
+    }
+    public func syncConflicts(for id: UUID) async throws -> [SyncConflictDto] {
+        try await session.perform { try $0.syncConflicts(patientId: id.uuidString) }
+    }
+    public func discardSyncConflict(eventID: UUID, for id: UUID) async throws {
+        try await mutate { try $0.discardSyncConflict(patientId: id.uuidString, eventId: eventID.uuidString) }
+    }
+    public func definitionVersions(for id: UUID) async throws -> [DefinitionDto] {
+        try await session.perform { try $0.definitionVersions(definitionId: id.uuidString) }
+    }
+    public func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID {
+        let (newID, state) = try await session.perform { device in
+            let copy = try device.duplicateDefinition(definitionId: id.uuidString, name: name)
+            return (copy, try readSnapshot(device))
+        }
+        snapshot = state
+        guard let uuid = UUID(uuidString: newID) else { throw FfiError.Internal }
+        return uuid
+    }
+    public func restoreDefinition(_ id: UUID, version: UInt64, expectedVersion: UInt64) async throws {
+        try await mutate { try $0.restoreDefinition(definitionId: id.uuidString, version: version, expectedVersion: expectedVersion) }
+    }
     public func recordObjective(_ input: ObjectiveInput, for id: UUID) async throws {
         try await mutate { try $0.recordObjective(patientId: id.uuidString, input: input, atMs: epochNow()) }
     }
@@ -333,11 +378,23 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         case .pendingStop: recorder = .pendingStop
         case .ready, .unavailable: recorder = patient.recording.hardwareAvailable ? .ready : .unavailable
         }
-        return PatientView(id: id, displayLabel: patient.room ?? "Unassigned room", chiefComplaint: patient.complaint,
+        var view = PatientView(id: id, displayLabel: patient.room ?? "", chiefComplaint: patient.complaint,
             consent: consent, captureMode: patient.recording.solo ? .soloDictation : .ambient, recorder: recorder,
-            context: context, note: note.manualDraft ?? "", generatedSections: [note.hpi, note.ros, note.exam, note.mdm, note.dispositionText].compactMap { $0 }, objectiveLines: note.results + note.medications + note.diagnoses,
+            context: context, note: note.manualDraft ?? "",
             canRecord: patient.recording.solo ? patient.soloEligible : patient.ambientEligible,
             pauseReason: patient.recording.reason)
+        view.phase = patient.phase
+        view.createdAt = dateFromMilliseconds(patient.createdAtMs)
+        view.lastActivityAt = dateFromMilliseconds(note.lastActivityAtMs)
+        view.encounterCount = note.encounterCount
+        view.encounters = note.encounters
+        view.sections = note.sections
+        view.objectiveItems = note.objectiveItems
+        view.dataReviewed = note.dataReviewed
+        view.dispositionKind = note.dispositionKind
+        view.disposition = note.disposition
+        view.dispositionText = note.dispositionText
+        return view
     }
     let chunks = try device.audioStatus()
     // While recording, the chunk being written is a `.partial` file: expected, not a problem.
@@ -354,5 +411,9 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         return SavedPreference(id: id, section: definition.name, instructions: definition.sections.first?.instructions ?? definition.instructions, isDefault: definition.isDefault, version: definition.version, kind: kind, archived: definition.archived)
     }
     let delivery = try device.syncStatus()
-    return DeviceSnapshot(sync: SyncPresentation(status: delivery.status, queued: delivery.queuedEvents, awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts), shiftID: state.shift.flatMap { UUID(uuidString: $0.id) }, selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)), patients: patients, preferences: preferences, revision: state.revision, audio: audio)
+    return DeviceSnapshot(sync: SyncPresentation(lastSuccessAt: delivery.lastSuccessAtMs.map(dateFromMilliseconds), status: delivery.status, queued: delivery.queuedEvents, awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts), shiftID: state.shift.flatMap { UUID(uuidString: $0.id) }, selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)), patients: patients, preferences: preferences, revision: state.revision, audio: audio)
+}
+
+private func dateFromMilliseconds(_ ms: Int64) -> Date {
+    Date(timeIntervalSince1970: Double(ms) / 1000)
 }

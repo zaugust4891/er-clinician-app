@@ -2,13 +2,52 @@
 
 ## Current status
 
+**Step 5.2 (2026-12-13) · App shell and bridge version 5**
+
+Use Xcode 16 or later for the synchronized `ErNote`, `ErNoteTests` and
+`ErNoteUITests` folders. The app plist is excluded from folder membership.
+Add Swift files directly under `App`, `State`, `Screens/<area>` or `Debug`.
+A Debug folder alone does not exclude source from Release. Guard development
+features with `#if DEBUG`.
+
+Run `bash scripts/check-apple-shell.sh` with the environment below. The final
+`ErNoteUITests` scheme exercises the app on the selected iPhone Simulator.
+For a manual Debug launch, add one of these options in the ErNote
+scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
+
+| Arguments | What opens |
+|---|---|
+| None | The protected local store. The microphone is requested on Record. |
+| `-ErNoteFixture fivePatients` | A deterministic in-memory roster with RM 7 recording. Open RM 4 to verify the microphone stays with RM 7. |
+| `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
+| `-ErNoteDesignGallery index` | The shared component gallery. |
+
+The other fixture names are `emptyShift`, `offlineQueue`, `mdmRunning`,
+`staleDraft`, `pendingSignOff`, `signed`, `derivedDocumentReady` and
+`syncConflict`. Unknown fixture names fail closed. All test launch arguments
+are ignored in Release. The Debug mode label distinguishes synthetic previews
+from a local core and a configured local server. Only the latter has a real
+sync connection configured. These builds are for synthetic data only.
+
+Interface 5 adds patient times, encounter audio and transcript state, section
+versions and provenance, result flags and measurements, disposition kind and
+the last successful sync time. Only a drained, verified sync advances the
+timestamp. An older ledger has no timestamp until that happens. Missing flags
+stay absent for vitals and noncritical imaging. The device exposes the current
+version of each section. The server event contract is unchanged.
+The patient workspace still uses the existing forms while screens 5.3–5.8
+are built. Start a recording from the Record pane. Opening a chart never
+selects its patient.
+
+### Earlier steps
+
 Phase 5 Step 3 source now adds platform-token callbacks, manual and scheduled
 synchronization, separate background network execution, and interface version 3.
 See the [plain-language Step 3 explanation](phase5-step3-implementation.md).
 The local app still opens without networking. Actual authentication must supply
 `SyncConfigDto` and `AccessTokenSource` to `RustDeviceService.configureSync`;
 no staging address, credentials, or completed Cognito setup are bundled here.
-Rebuild matching interface-version-3 artifacts before Mac simulator/device tests.
+Rebuild matching interface-version-5 artifacts before Mac simulator/device tests.
 Production packaging requires HTTPS; `er-device/development-http` is limited to
 explicit local Rust test/development builds and rejected by production checks.
 
@@ -72,19 +111,22 @@ confirmed business team before provisioning.
 | `ios/ErNoteKit/Sources/ErNoteKit/RustDeviceService.swift` | Dedicated background FFI queue, durable commands, weak listener, and MainActor view delivery. |
 | `ios/ErNoteKit/Sources/ErNoteKit/FixtureDeviceService.swift` | Debug-only, in-memory synthetic data and preview states. |
 | `ios/ErNoteKit/Sources/ErNoteKit/UnavailableDeviceService.swift` | Storage-bootstrap failure service; commands throw unavailable instead of simulating persistence. |
-| `ios/ErNote/ErNoteApp.swift` | Selects the service and prepares the protected storage directory. |
-| `ios/ErNote/WorkspaceModel.swift` | Publishes snapshots, handles commands, and retains failed note edits per patient. |
-| `ios/ErNote/WorkspaceView.swift` | Shift/patient navigation, Record/Note/Chart surfaces, manual context, and Debug preview controls. |
-| `ios/ErNote/NoteEditor.swift` | Editable note binding and failed-save retry. |
-| `ios/ErNote/PreferencesView.swift` | Creates and edits preference/prompt definitions without executing them. |
-| `ios/ErNote/ProtectedStorage.swift` | Prepares a private database directory before returning its path. |
+| `ios/ErNote/App/ErNoteApp.swift` | Selects the service and prepares the protected storage directory. |
+| `ios/ErNote/State/WorkspaceModel.swift` | Publishes snapshots, handles commands, and retains failed note edits per patient. |
+| `ios/ErNote/App/WorkspaceView.swift` | Launch gate, live strip, destinations, sheets and privacy cover slot. |
+| `ios/ErNote/State/Router.swift`, `Presenters.swift` | Viewed patient and navigation state, roster, recorder, sync and closeout projections. |
+| `ios/ErNote/Screens/Board`, `Screens/Patient` | Scaffolded board and existing patient tools. |
+| `ios/ErNoteTests/ShellTests.swift`, `ios/ErNoteUITests/ShellTests.swift` | Hosted presenter tests, fixture navigation, scratch core and accessibility audits. |
+| `ios/ErNote/Screens/Patient/NoteEditor.swift` | Editable note binding and failed-save retry. |
+| `ios/ErNote/Screens/Preferences/PreferencesView.swift` | Creates and edits preference/prompt definitions without executing them. |
+| `ios/ErNote/App/ProtectedStorage.swift` | Prepares a private database directory before returning its path. |
 | `ios/ErNoteWatch/ErNoteWatchApp.swift` | Watch availability shell; no patient data or recorder controls. |
 | `ios/ErNoteWidget/ErNoteWidget.swift` | Static widget shell; no clinical storage or patient information. |
 | `ios/ErNoteTests/WorkspaceModelTests.swift` | App-hosted model failure/retry, preview, and storage-attribute tests. |
 | `ios/Config/Shared.xcconfig` | Deployment, version, and placeholder signing configuration. |
-| `ios/ErNote.xcodeproj/` | Four targets, shared schemes, local package linkage, and embedded watch/widget products. |
+| `ios/ErNote.xcodeproj/` | Five targets, shared schemes, local package linkage, and embedded watch/widget products. |
 | `ios/ToolchainProbe/lib.rs` | Application-independent Rust static-library cross-compilation probe. |
-| `scripts/check-apple-shell.sh` | Explicit toolchain checks, two Rust probe builds, Swift package checks, the `ErNoteDesign` package tests and watchOS build, simulator shell builds, and app-hosted tests. |
+| `scripts/check-apple-shell.sh` | Explicit toolchain checks, two Rust probe builds, Swift package checks, the `ErNoteDesign` package tests and watchOS build, simulator shell builds, hosted tests and UI tests. |
 | `scripts/check-design-literals.sh` | Phase 5 Step 5.1 gate, runs anywhere: no literal color or font size in the app, watch or widget sources outside `ios/ErNoteDesign`. Called by `check-apple-shell.sh`. |
 | Target `Info.plist` files | Phone permission/background declarations, watch companion identity, and widget extension type. |
 | `ios/Config/PrivacyInfo.xcprivacy` | Current shell privacy declarations; must be bundled into each application/extension target. |
@@ -130,9 +172,9 @@ widget. The app-hosted test target links ErNoteKit and loads the phone
 executable. Watch and widget targets link neither ErNoteKit nor Rust.
 The privacy manifest is copied into all three shipping bundles.
 
-Shared schemes are ErNote, ErNoteWatch, ErNoteWidget, and ErNoteSmoke.
-ErNoteSmoke runs WorkspaceModelTests inside the phone app. The widget
-scheme is for building the extension; it does not launch a standalone app.
+Shared schemes are ErNote, ErNoteWatch, ErNoteWidget, ErNoteSmoke and ErNoteUITests.
+ErNoteSmoke runs hosted tests inside the phone app. ErNoteUITests launches the
+Debug app from a separate test runner. ErNoteWidget builds the extension.
 Both Debug and Release open the real local core with a synthetic development scope. Debug fixture code remains separate and fixture previews cannot mutate the real store.
 
 On the M1, explicitly set DEVELOPER_DIR to the selected Xcode Developer
@@ -147,8 +189,8 @@ IOS_SIMULATOR_UDID. Then run:
 The script rejects unsupported hosts, mismatched Xcode versions, and
 missing Rust targets. It reads the existing Rust pin and iOS deployment
 floor, builds separate device and arm64 simulator static-library probes,
-builds the real Step 2 XCFramework with bundled SQLite, builds Debug and Release simulator shells,
-and runs app-hosted tests (including the fixture package tests). ErNoteKit now
+builds the version 5 XCFramework with bundled SQLite, builds Debug and Release simulator shells,
+and runs hosted tests (including the fixture package tests) and UI tests. ErNoteKit now
 contains iOS-only binary slices, so host macOS `swift test` is unsupported.
 Output goes to ignored target/apple-probe, target/apple-bridge,
 ios/ErNoteKit/Artifacts, SwiftPM build directories, and ios/DerivedData.
@@ -179,6 +221,32 @@ Results from the M1. A run counts as gate evidence only if the XCFramework's
 | 2026-12-10 | iPhone 17, iOS 27.2 | Clean tree at `96cb24b` (Step 4 Apple half), XCFramework rebuilt from it. Skips are the microphone test, the drills without a server and the device-only test. `check-bridge-apple.sh`: production Debug 30 passed, 5 skipped; Release 21 passed, 4 skipped; optimized panic 5 passed. `check-apple-shell.sh`: all 6 Debug/Release builds; ErNoteSmoke 30 passed, 5 skipped. Against the local HTTPS stack (canned transcript), `SyncDrillTests` passed 3 of 3, including `testRecordedSpeechIsUploadedTranscribedAndReleased` (14 s). No Thread Performance Checker output or private sentinel; tree clean afterwards. The real microphone and Deepgram remain open | **Yes:** `source_dirty: false`, `commit` `96cb24b`, `features: []` |
 | 2026-12-11 | iPhone 17, iOS 27.2 | Kill drill, low-storage guard and privacy manifests (G5), uncommitted on `a4d6b08`. **`sim-kill-drill.py`** (XCFramework from `96cb24b`): 5 real `simctl terminate` kills, each relaunch checked and recovered. Worst loss 30.5 s with 30 s chunks, 5.4 s with 5 s chunks ([Step 4 record](phase5-step4-implementation.md#the-kill-drill-2026-12-11)). **`check-bridge-apple.sh`:** production Debug 32 passed, 6 skipped (the new `testKillDrill` skips without the script); Release 22 passed, 4 skipped; optimized panic 5 passed. The required-reason audit passed on the Rust device library and on the built Release app: file timestamp `C617.1`, disk space `E174.1`. **`check-apple-shell.sh`:** all 6 Debug/Release builds; ErNoteSmoke 32 passed, 6 skipped. **`check-bridge-linux.sh`** passes. An unsigned device `build-for-testing` (generic iOS) compiled the device-only protection test, which now records first; it hasn't run on the phone. No Thread Performance Checker output or private sentinel | No: dirty tree (`source_dirty: true`) |
 | 2026-12-11 | iPhone 17, iOS 27.2 | Clean tree at `5f53221` (kill drill, low-storage guard, privacy manifests), XCFramework rebuilt from it. `check-bridge-apple.sh`: production Debug 32 passed, 6 skipped; Release 22 passed, 4 skipped; optimized panic 5 passed; both required-reason audits passed (`C617.1`, `E174.1`). `check-apple-shell.sh`: all 6 Debug/Release builds; ErNoteSmoke 32 passed, 6 skipped. `sim-kill-drill.py`: 5 kills, each relaunch checked and recovered; worst loss 30.7 s with 30 s chunks, 3.1 s with 5 s chunks. Against the local HTTPS stack (canned transcript, no provider keys), `SyncDrillTests` passed 3 of 3, including the recording drill (17 s). No Thread Performance Checker output or private sentinel; tree clean afterwards. Zach's untracked `docs/planning/phase5/phase5-step5-implementation-steps.md`, a planning doc outside the build, was hidden from `git status` (`.git/info/exclude`) for this run only | **Yes:** `source_dirty: false`, `commit` `5f53221`, `features: []` |
+| 2026-12-13 | iPhone 17, iOS 27.2 (24B8117) | Step 5.2, interface 5, Xcode 27.2 (27B52). `check-bridge-apple.sh` at `27d5dd0` passed 31 Debug tests (6 skipped), 18 Release tests (4 skipped), all 5 optimized panic tests and both privacy checks. `check-apple-shell.sh` at `74abd45` passed all six app, watch and widget builds, the watchOS package build, 28 design tests (2 skipped), 31 hosted tests (6 skipped) and all 3 UI tests. | Yes, clean isolated checkouts |
+
+### Substep 5.2 verification
+
+The Apple runs used an isolated Git checkout based on `f9e8237`. Its build
+inputs matched the working copy byte for byte across the Rust workspace,
+Apple sources, scripts, lockfile and toolchain pin. The production XCFramework
+manifests at `27d5dd0` and `74abd45` record `source_dirty: false` and `features: []`.
+The artifact hashes were checked before and after copying the XCFramework to
+the development tree. The local verification commits are separate from `master`.
+Only the UI test file changed between these two runs. XCTest timed out on a
+combined audit, so the test now runs Dynamic Type in one call and all remaining
+checks in a second call. Both calls fail the test on any finding.
+
+The audits passed on the five-patient board and the gallery index. The UI
+tests also opened RM 4 while RM 7 continued recording and confirmed that a
+fresh temporary store opens on relaunch. The two optional gallery rendering
+tests were skipped. The hosted suites skipped the authorized microphone test
+and three live sync drills. Debug also skipped the kill drill and physical
+device file protection check.
+
+`check-bridge-linux.sh` passed on the development Mac. This included the
+32 device tests, both FFI configurations, the app suite, Clippy, both Apple
+dependency graphs, generated bindings and the optimized FFI smoke test.
+The sync regression test covers a first sync with an empty patient history.
+The timestamp advances once the audit is confirmed and the queue is clear.
 
 ## Device evidence
 
@@ -265,22 +333,20 @@ depend on the hardware. Revisit if device behaviour ever differs.
 
 Run the app (scheme **ErNote**, the phone as destination) and use only synthetic data:
 
-1. Tap **Start shift**. Until you do, it's the only control. Add two patients: type
-   `Room 4` in **Patient label** (**Add patient** stays disabled until the label has
-   text), add any synthetic complaint, and tap **Add patient**. Repeat with `Hall 3`.
-   The grey line in the Patients section is a hint, not a button.
-2. Tap **Room 4** to select it. The Record / Note / Chart switcher appears only for
-   the selected patient. On **Record**, set consent to **Declined** and the mode to
-   **Solo dictation**.
+1. Tap **Start shift**, then **Add patient**. Enter a synthetic chief complaint
+   and type `Room 4` in **Room (optional)**. Tap **Add patient**. Repeat with
+   `Hall 3`. Only the chief complaint is required.
+2. Open **Room 4**. This leaves the active patient unchanged. On **Record**, set
+   consent to **Declined** and the mode to **Solo dictation**.
 3. On **Chart**, save a manual lab (the value must be a plain number) and add a
-   manual context item. Under **Preferences** (top right), add a section template
-   and a saved prompt (an admission message).
-4. On **Note**, write a manual draft.
+   manual context item. Return to the board and open **Shift options → Preferences**.
+   Add a section template and a saved prompt (an admission message).
+4. Reopen **Room 4**. On **Note**, write a manual draft.
 5. Force-quit: swipe the app away in the app switcher, or press Stop in Xcode. Then
    relaunch from the home screen.
 6. Check that you see the same shift, both visits in order with the same selection,
    the declined consent and solo mode, the lab, context, template, prompt and draft.
-   Nothing should be duplicated. The recorder should show unavailable, not recording.
+   Each item should appear once. The microphone should stay off.
 7. Lock the phone for a minute, unlock it, and confirm the app still opens its data.
 
 Record the device model, iOS version, date and outcome of each check. A failure in
@@ -342,10 +408,10 @@ nothing writes them to disk:
   as Amplify's will, and the round completes (G9).
 - Both end their shift so the development server keeps no open shift.
 
-By hand, in a Debug build: open **Connection** (top right), keep
+For a manual Debug run, open **Shift options → Connection** on the board, keep
 `https://localhost:8443`, paste the token, tap **Check account**, compare the
 organization and clinician, then **Connect with this account**. Add a patient and a
-lab; the status line should reach "Clinical records are up to date". Leave the root
+lab. The board should show **Up to date**. Leave the root
 out of a fresh Simulator to see the network-blocked status instead.
 
 The token stays in memory, so relaunching the app means connecting again. The app's
@@ -431,7 +497,7 @@ Simulator also runs the unattended scripts.
 
 ### Synthetic speech or the microphone (Debug builds)
 
-Open **Connection** → **Recording source**. The choices are **Microphone** (the
+Open **Shift options → Connection → Recording source**. The choices are **Microphone** (the
 default) and **Synthetic speech**:
 
 - Synthetic speech renders a fixed, synthetic chest-pain dictation on the device with
@@ -474,9 +540,10 @@ same server path.
    words "chest pain" in the transcript. That is the T19 decoding check.
 5. **By hand (either source):**
    - Choose the recording source and connect.
-   - Add a patient, choose Solo dictation (or grant consent for ambient), tap
+   - Add a patient, open their chart and go to **Record**.
+     Choose Solo dictation (or grant consent for ambient), tap
      **Record**, speak or let the synthetic speech play, then tap **Pause**.
-   - The header counts chunks waiting to upload, then waiting for a transcript.
+   - Return to the board to see chunks waiting to upload, then waiting for a transcript.
      Nothing is shown once they're processed.
    - Uploads start after the pause, because sync waits while recording.
 
