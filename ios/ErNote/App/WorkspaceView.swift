@@ -113,12 +113,12 @@ struct ActionErrors: View {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService())).designRoot()
 }
 #Preview("Five patients") {
-    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))).designRoot()
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients, referenceDate: .now))).designRoot()
 }
 #Preview("Empty shift") {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .emptyShift))).designRoot()
 }
 #Preview("Offline") {
-    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .offlineQueue))).designRoot()
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .offlineQueue, referenceDate: .now))).designRoot()
 }
 #endif

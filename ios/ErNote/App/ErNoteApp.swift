@@ -21,7 +21,7 @@ struct ErNoteApp: App {
                       let scenario = FixtureDeviceService.Scenario(rawValue: name) else {
                     return WorkspaceModel(service: UnavailableDeviceService())
                 }
-                return WorkspaceModel(service: FixtureDeviceService(scenario: scenario))
+                return WorkspaceModel(service: FixtureDeviceService(scenario: scenario, referenceDate: .now))
             }
             if arguments.contains("-ErNoteTestCore") {
                 // Never open ClinicalData or ask for microphone access in a UI drill.

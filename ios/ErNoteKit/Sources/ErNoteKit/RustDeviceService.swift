@@ -388,6 +388,10 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         view.lastActivityAt = dateFromMilliseconds(note.lastActivityAtMs)
         view.encounterCount = note.encounterCount
         view.encounters = note.encounters
+        if recorder == .recording, let segment = patient.recording.segmentId,
+           let current = note.encounters.first(where: { $0.id == segment && $0.stoppedAtMs == nil }) {
+            view.recordingStartedAt = dateFromMilliseconds(current.startedAtMs)
+        }
         view.sections = note.sections
         view.objectiveItems = note.objectiveItems
         view.dataReviewed = note.dataReviewed

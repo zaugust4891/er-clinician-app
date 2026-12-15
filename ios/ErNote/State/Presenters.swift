@@ -7,6 +7,10 @@ struct RosterRow: Identifiable {
     let label: String
     let complaint: String
     let active: Bool
+    let phase: NotePhaseToken
+    let encounterCount: UInt32
+    let createdAt: Date?
+    let recordingStartedAt: Date?
     let status: String
     let symbol: Symbol
     let tone: Tone
@@ -17,24 +21,70 @@ struct RosterRow: Identifiable {
             return Self(
                 id: patient.id, label: patient.displayLabel.isEmpty ? "Patient \(index + 1)" : patient.displayLabel,
                 complaint: patient.chiefComplaint, active: patient.id == snapshot.selectedPatientID,
+                phase: token(patient.phase), encounterCount: patient.encounterCount,
+                createdAt: patient.createdAt,
+                recordingStartedAt: patient.recorder == .recording ? patient.recordingStartedAt : nil,
                 status: state.0, symbol: state.1, tone: state.2
             )
         }
     }
 
+    func elapsed(at date: Date) -> TimeInterval? {
+        guard let createdAt, createdAt <= date else { return nil }
+        return date.timeIntervalSince(createdAt)
+    }
+
+    func status(at date: Date) -> String {
+        guard let start = recordingStartedAt, start <= date else { return status }
+        let seconds = Int(date.timeIntervalSince(start))
+        let duration = Duration.seconds(seconds)
+        let clock = seconds < 3600
+            ? duration.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
+            : duration.formatted(.time(pattern: .hourMinuteSecond))
+        return "\(status) \(clock)"
+    }
+
+    private static func token(_ phase: ClinicalPhaseDto) -> NotePhaseToken {
+        switch phase {
+        case .registered: .registered
+        case .encountering: .encountering
+        case .idle: .idle
+        case .finalizing: .finalizing
+        case .pendingSignOff: .pendingSignOff
+        case .signed: .signed
+        }
+    }
+
     private static func status(for patient: PatientView) -> (String, Symbol, Tone) {
-        if patient.recorder == .recording { return ("Recording", .record, .live) }
-        if patient.recorder == .pendingStop { return ("Stopping", .pause, .caution) }
-        if patient.recorder == .interrupted { return ("Interrupted", .caution, .caution) }
+        switch patient.recorder {
+        case .recording: return ("Recording", .record, .live)
+        case .pendingStop: return ("Stopping", .pause, .caution)
+        case .interrupted: return ("Recording interrupted", .caution, .caution)
+        default: break
+        }
+        // The device queue includes other patients. Only this visit's encounters
+        // can establish that its audio is queued or needs attention.
+        if patient.encounters.contains(where: { ["failed", "missing", "unfinished"].contains($0.audioStatus) }) {
+            return ("Check audio", .caution, .caution)
+        }
         if patient.mdmRunning { return ("MDM running", .phaseIdle, .info) }
         if patient.mdmIsStale { return ("New results", .caution, .caution) }
+        if patient.encounters.contains(where: { $0.audioStatus == "recorded" }) {
+            return ("Waiting to upload", .syncQueued, .info)
+        }
+        if patient.encounters.contains(where: { $0.audioStatus == "uploaded" && !$0.transcriptReady }) {
+            return ("Awaiting transcript", .syncInProgress, .info)
+        }
         switch patient.phase {
-        case .registered: return ("Registered", .phaseRegistered, .neutral)
-        case .encountering: return ("In progress", .phaseEncountering, .info)
-        case .idle: return ("Idle", .phaseIdle, .neutral)
-        case .finalizing: return ("Review draft", .phaseFinalizing, .info)
-        case .pendingSignOff: return ("To sign", .phasePendingSignOff, .caution)
-        case .signed: return ("Signed", .phaseSigned, .ok)
+        case .registered: return ("No encounters yet", .phaseRegistered, .neutral)
+        case .encountering: return ("Encounter open", .info, .neutral)
+        case .idle:
+            if patient.recorder == .waiting { return ("Waiting", .phaseIdle, .neutral) }
+            if patient.recorder == .paused { return ("Recording paused", .pause, .neutral) }
+            return ("Between encounters", .phaseIdle, .neutral)
+        case .finalizing: return ("Draft awaiting review", .phaseFinalizing, .info)
+        case .pendingSignOff: return ("Ready to sign", .phasePendingSignOff, .caution)
+        case .signed: return ("Note locked", .locked, .ok)
         }
     }
 }

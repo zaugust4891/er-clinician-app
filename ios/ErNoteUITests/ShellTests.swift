@@ -17,6 +17,10 @@ final class ShellTests: XCTestCase {
         let rows = app.buttons.matching(identifier: "patientRow")
         XCTAssertTrue(rows.element(boundBy: 4).waitForExistence(timeout: 10))
         XCTAssertEqual(rows.count, 5)
+        let active = rows.element(boundBy: 0).label
+        XCTAssertTrue(active.contains("RM 7, Active, Chest pressure, Encountering, Recording"))
+        XCTAssertTrue(active.contains("1 encounter"))
+        XCTAssertFalse(rows.element(boundBy: 1).label.contains("Active"))
         XCTAssertTrue(app.staticTexts["Synthetic preview"].exists)
         try audit(app)
         rows.element(boundBy: 1).tap()

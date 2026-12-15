@@ -9,6 +9,7 @@ public struct PhaseBadge: View {
 
     private let phase: NotePhaseToken
     private let variant: Variant
+    @Environment(\.dynamicTypeSize) private var size
 
     public init(_ phase: NotePhaseToken, variant: Variant = .full) {
         self.phase = phase
@@ -19,17 +20,17 @@ public struct PhaseBadge: View {
         Group {
             switch variant {
             case .full:
-                ViewThatFits(in: .horizontal) {
-                    Badge(phase.title, symbol: phase.symbol, tone: phase.tone)
-                    // Give long names the full width before breaking a word.
-                    VStack(spacing: Metrics.Space.xs) {
-                        phase.symbol.image
-                        Text(phase.title)
-                            .textCase(nil)
-                            .multilineTextAlignment(.center)
-                    }
-                    .badgeSurface(phase.tone, style: .soft)
+                // Keep one label across size changes so iOS can track its scaling.
+                let layout = size.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: Metrics.Space.xs))
+                    : AnyLayout(HStackLayout(spacing: Metrics.Space.xs))
+                layout {
+                    phase.symbol.image
+                    Text(phase.title)
+                        .textCase(size.isAccessibilitySize ? nil : .uppercase)
+                        .multilineTextAlignment(.center)
                 }
+                .badgeSurface(phase.tone, style: .soft)
                 .fixedSize(horizontal: false, vertical: true)
             case .compact:
                 phase.symbol.image

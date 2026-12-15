@@ -24,7 +24,10 @@ public final class FixtureDeviceService: DeviceService {
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
     }
 
-    public init(scenario: Scenario? = nil, capabilities: DeviceCapabilities? = nil) {
+    public init(
+        scenario: Scenario? = nil, capabilities: DeviceCapabilities? = nil,
+        referenceDate: Date = Date(timeIntervalSince1970: 1_790_000_252)
+    ) {
         var defaults = DeviceCapabilities()
         if scenario != nil {
             defaults.recording = true
@@ -51,7 +54,7 @@ public final class FixtureDeviceService: DeviceService {
         for (offset, entry) in roster.enumerated() {
             let (room, complaint, phase) = entry
             let live = phase == .encountering
-            let start = Int64(1_790_000_000_000 - offset * 600_000)
+            let start = Int64(referenceDate.timeIntervalSince1970 * 1000) - 252_000 - Int64(offset * 600_000)
             let encounter = Self.seedID(20 + offset).uuidString
             var patient = PatientView(
                 id: Self.seedID(offset), displayLabel: room, chiefComplaint: complaint,
@@ -59,6 +62,7 @@ public final class FixtureDeviceService: DeviceService {
             )
             patient.phase = phase
             patient.createdAt = Date(timeIntervalSince1970: Double(start) / 1000 - 90)
+            patient.recordingStartedAt = live ? Date(timeIntervalSince1970: Double(start) / 1000) : nil
             patient.lastActivityAt = Date(timeIntervalSince1970: Double(start) / 1000 + (live ? 0 : 180))
             patient.encounterCount = 1
             patient.encounters = [EncounterDto(
@@ -77,7 +81,7 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.selectedPatientID = snapshot.patients[0].id
         switch scenario {
         case .emptyShift, .fivePatients: break
-        case .offlineQueue: snapshot.sync = SyncPresentation(lastSuccessAt: Date(timeIntervalSince1970: 1_789_999_000), status: "offline", queued: 11)
+        case .offlineQueue: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-1252), status: "offline", queued: 11)
         case .syncConflict: snapshot.sync = SyncPresentation(status: "conflict", conflicts: 1)
         case .mdmRunning: snapshot.patients[1].mdmRunning = true
         case .staleDraft: snapshot.patients[2].mdmIsStale = true
@@ -107,6 +111,7 @@ public final class FixtureDeviceService: DeviceService {
     private func pauseCurrent() {
         guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording }) else { return }
         snapshot.patients[i].recorder = .paused
+        snapshot.patients[i].recordingStartedAt = nil
         snapshot.patients[i].phase = .idle
     }
 
@@ -122,6 +127,8 @@ public final class FixtureDeviceService: DeviceService {
               patient.captureMode == .soloDictation || patient.consent == .granted,
               patient.phase != .signed, patient.phase != .pendingSignOff else { throw FfiError.InvalidState }
         snapshot.patients[i].recorder = .recording
+        snapshot.patients[i].recordingStartedAt = .now
+        snapshot.patients[i].encounterCount += 1
         snapshot.patients[i].phase = .encountering
     }
 
@@ -131,10 +138,12 @@ public final class FixtureDeviceService: DeviceService {
 
     public func createPatient(displayLabel: String, chiefComplaint: String) -> UUID {
         let id = UUID()
-        snapshot.patients.append(PatientView(
+        var patient = PatientView(
             id: id, displayLabel: displayLabel, chiefComplaint: chiefComplaint,
             recorder: capabilities.recording ? .ready : .unavailable
-        ))
+        )
+        patient.createdAt = .now
+        snapshot.patients.append(patient)
         return id
     }
 

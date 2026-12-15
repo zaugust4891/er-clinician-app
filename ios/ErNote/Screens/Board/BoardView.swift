@@ -38,29 +38,20 @@ struct BoardView: View {
                 Text("\(rows.count) \(rows.count == 1 ? "patient" : "patients")")
                     .typeRole(.title)
                     .accessibilityAddTraits(.isHeader)
-                RowGroup(rows) { row in
-                    NavigationLink(value: Router.Route.patient(row.id)) {
-                        HStack(spacing: Metrics.Space.sm) {
-                            let layout = size.isAccessibilitySize
-                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.Space.sm))
-                                : AnyLayout(HStackLayout(spacing: Metrics.Space.sm))
-                            layout {
-                                VStack(alignment: .leading, spacing: Metrics.Space.xs) {
-                                    Text(row.label).typeRole(.headline)
-                                        .foregroundStyle(row.active ? Palette.Accent.text : Palette.Ink.primary)
-                                    Text(row.complaint).typeRole(.body).foregroundStyle(Palette.Ink.secondary)
-                                }.frame(maxWidth: .infinity, alignment: .leading)
-                                Badge(row.status, symbol: row.symbol, tone: row.tone)
-                                    .fixedSize(horizontal: !size.isAccessibilitySize, vertical: true)
+                VStack(spacing: Metrics.Space.sm) {
+                    ForEach(rows) { row in
+                        NavigationLink(value: Router.Route.patient(row.id)) {
+                            TimelineView(.periodic(from: .now, by: row.recordingStartedAt == nil ? 60 : 1)) { tick in
+                                PatientRow(
+                                    room: row.label, complaint: row.complaint, phase: row.phase,
+                                    active: row.active, encounters: row.encounterCount, elapsed: row.elapsed(at: tick.date),
+                                    status: row.status(at: tick.date), symbol: row.symbol, tone: row.tone
+                                )
                             }
-                            Symbol.disclosure.image.foregroundStyle(Palette.Ink.meta).accessibilityHidden(true)
                         }
-                        .padding(Metrics.Space.md)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("patientRow")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(row.label), \(row.complaint), \(row.status)\(row.active ? ", active" : "")")
-                    .accessibilityIdentifier("patientRow")
                 }
             }
         }

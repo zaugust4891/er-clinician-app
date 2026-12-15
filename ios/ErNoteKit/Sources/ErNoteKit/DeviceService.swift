@@ -97,6 +97,8 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var separateDraft: String?
     public var phase: ClinicalPhaseDto = .registered
     public var createdAt: Date?
+    /// Start of the current recording segment, independent of visit duration.
+    public var recordingStartedAt: Date?
     public var lastActivityAt: Date?
     public var encounters: [EncounterDto] = []
     public var encounterCount: UInt32 = 0

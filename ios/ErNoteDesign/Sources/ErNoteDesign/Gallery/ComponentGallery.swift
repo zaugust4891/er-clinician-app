@@ -78,12 +78,12 @@ public struct ComponentGallery: View {
 
 enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
     case colors, type, metrics, motion, symbols
-    case buttons, badges, banners, lists, tiles, empty, timeline
+    case buttons, badges, banners, lists, tiles, empty, timeline, patients
     case scaffolds, segments
     case fields, choices
 
     enum Group: String, CaseIterable, Identifiable {
-        case tokens, primitives, frames, forms
+        case tokens, primitives, clinical, frames, forms
 
         var id: String { rawValue }
 
@@ -91,6 +91,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
             switch self {
             case .tokens: "Tokens"
             case .primitives: "Primitives"
+            case .clinical: "Clinical"
             case .frames: "Frames"
             case .forms: "Form kit"
             }
@@ -103,6 +104,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .colors, .type, .metrics, .motion, .symbols: .tokens
         case .buttons, .badges, .banners, .lists, .tiles, .empty, .timeline: .primitives
+        case .patients: .clinical
         case .scaffolds, .segments: .frames
         case .fields, .choices: .forms
         }
@@ -117,6 +119,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .symbols: "Symbols"
         case .buttons: "Buttons"
         case .badges: "Cards and badges"
+        case .patients: "Patient rows"
         case .banners: "Status banner"
         case .lists: "Fact list and key-value list"
         case .tiles: "Stat tiles"
@@ -138,6 +141,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .symbols: "\(Symbol.allCases.count) meanings, one symbol each"
         case .buttons: "Primary, secondary, text, live"
         case .badges: "3 card emphases, the 6 note phases"
+        case .patients: "Board, switcher and closeout"
         case .banners: "Info, caution, critical, success, live"
         case .lists: "What still works; what will be signed"
         case .tiles: "Counts with a label and a detail"
@@ -160,6 +164,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .symbols: SymbolGalleryPage()
         case .buttons: ButtonGalleryPage()
         case .badges: BadgeGalleryPage()
+        case .patients: PatientRowGalleryPage()
         case .banners: BannerGalleryPage()
         case .lists: ListGalleryPage()
         case .tiles: TileGalleryPage()

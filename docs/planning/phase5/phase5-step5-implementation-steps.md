@@ -648,10 +648,13 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
 
 - [x] **5.3.1 — PhaseBadge** (Claude). Six phases, each with a symbol, a word and a signal
   color; full and compact variants; the compact one still has a symbol and a spoken label.
-- [ ] **5.3.2 — PatientRow** (Claude). Board, switcher and closeout variants from one view:
+- [x] **5.3.2 — PatientRow** (Claude). Board, switcher and closeout variants from one view:
   room block, chief complaint as captured, meta line (encounters, elapsed), phase badge, and a
   one-line status ("recording 04:12", "MDM running", "draft awaiting review", "2 chunks waiting
   to upload"). The active patient gets the accent border and the word "Active".
+  Preview all three with `-ErNoteDesignGallery patients`. Interface 5 reports chunk counts
+  across the device. A live row says “Waiting to upload” when that patient's encounter has
+  queued audio. The numbered example uses synthetic data.
 - [ ] **5.3.3 — Shift board** (Claude). States: no open shift (Start shift); empty (mockup 1d);
   roster (1a); rows still processing, with the pipeline bar (1e). Roster order is the core's
   order. *Done when:* each state has a preview and the board is driven only by presenters.

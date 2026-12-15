@@ -182,13 +182,19 @@ final class RecorderTests: XCTestCase {
         let id = try await patient(service, mode: .ambient)
 
         try await service.startRecording(for: id)
+        let firstStart = try XCTUnwrap(view(service, id).recordingStartedAt)
         try await sleep(0.8)
         try await service.pauseRecording(for: id)
+        XCTAssertNil(try view(service, id).recordingStartedAt)
         try await service.startRecording(for: id) // resume: a new segment
+        let resumed = try view(service, id)
+        XCTAssertGreaterThan(try XCTUnwrap(resumed.recordingStartedAt), firstStart)
+        XCTAssertEqual(resumed.encounterCount, 2)
         try await sleep(0.8)
         try await service.selectPatient(other)
         XCTAssertEqual(try view(service, id).recorder, .paused)
         XCTAssertEqual(try view(service, id).pauseReason, "patient_switch")
+        XCTAssertNil(try view(service, id).recordingStartedAt)
         XCTAssertFalse(recorder.isRecording)
 
         try await service.selectPatient(id)
