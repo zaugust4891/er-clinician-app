@@ -596,118 +596,15 @@ synthetic tone first, so it checks a finished `.m4a` and a `.partial` as well (G
 
 ## Step 5: iPhone checklist
 
-Use this to test the Step 5 screens on the phone. It covers what is built so far: the
-board, its filters and sync status, Add patient and Switch patient (5.1–5.3.7). The
-end-shift closeout (5.3.8) isn't built, so **End shift** is only a confirmation. Add to
-this list as each substep lands.
+Follow the [substep 5.3 manual iPhone test](phase5-step5-3-phone-test.md) to run a
+shift in the phone’s persistent store and check the board, add patient, switch
+patient, sync and closeout fixtures.
 
-Use synthetic data only. Leave the boxes blank here, and record each run under
-[Device evidence](#device-evidence).
-
-**What each launch opens:**
-
-| Launch | Data | Use it for |
-|---|---|---|
-| No arguments, or the home-screen icon | The real store on the phone | Part 1. Only this one can show that data survives a relaunch |
-| `-ErNoteFixture <name>` | Sample data in memory, reset at every launch | Part 2. Every capability is on, including ones the real core doesn't have yet |
-| `-ErNoteTestCore` | A new temporary database at every launch | UI tests. A relaunch always looks empty |
-
-### Before you start
-
-- [ ] The [one-time setup](#physical-iphone-signing-smoke-and-the-step-2-drill) is done:
-  signing, pairing and Developer Mode.
-- [ ] If anything in `crates/` changed since the last build, rebuild the Rust library:
-  `source ~/.ernote-apple-env && scripts/build-xcframework.sh`.
-- [ ] Connect and unlock the phone. Open `ios/ErNote.xcodeproj`, choose the **ErNote**
-  scheme and the phone, and press Run. Xcode builds uncommitted changes too.
-- [ ] If the board shows a shift from an earlier test, end it with **Shift options → End
-  shift**. Deleting the app also works, but it erases all of the app's data on the phone.
-  If the app shows an error instead of the board, record that before deleting anything.
-
-### Part 1: the real store
-
-Run with no launch arguments. The board should say **Local core**, and **Local only** if
-the app has never been connected to a server.
-
-- [ ] **Use synthetic speech.** Open **Shift options → Connection** and set **Recording
-  source** to **Synthetic speech**. It goes back to **Microphone** every time the app
-  launches, so set it again before recording after a relaunch.
-- [ ] **Start a shift.** Tap **Start shift**. The board says "No patients yet".
-- [ ] **Create only.** Tap **Add patient**. Both buttons stay off until there is a chief
-  complaint. Enter one, set the room to `RM 9`, and tap **Create only**. The board shows
-  RM 9, and nobody is marked Active.
-- [ ] **Create and record.** Add a second patient in `RM 2` with **Create and record**.
-  Its **Record** tab opens and nothing is recording yet.
-- [ ] **Record.** On RM 2, set the mode to **Solo dictation** and tap **Record**. The strip
-  at the top says "Recording RM 2".
-- [ ] **Opening a chart doesn't switch.** Go back and open RM 9. The strip still says
-  "Recording RM 2".
-- [ ] **Consent comes first.** On RM 9, tap **Switch**. RM 9 is already chosen, and the
-  sheet warns that switching stops the RM 2 recording. Tap **Switch and record**. RM 9's
-  **Record** tab opens, and RM 2 is still recording.
-- [ ] **Switch and record.** Set RM 9's consent to **Declined** and the mode to **Solo
-  dictation**. RM 2 is still recording. Tap **Switch and record**. The strip changes to
-  "Recording RM 9", and RM 2's **Record** tab says "Stopped when you switched patients".
-- [ ] **Select only.** Tap **Switch**, choose RM 2 and tap **Select only**. RM 2's chart
-  opens and the strip disappears. On the board, RM 2 is Active and both rows say "Waiting
-  to upload".
-- [ ] **Filters.** The counts are All 2, Needs review 0 and Signed 0. The two empty filters
-  say so, and **All** brings the patients back.
-- [ ] **Relaunch.** Swipe the app away and open it from the home screen. The shift, the
-  patient order and the Active patient are the same, and nothing is recording.
-- [ ] **End the shift.** Tap **Shift options → End shift**. The message says "Unsigned
-  notes: 2." Confirm, and the board says "No open shift". It still does after a relaunch.
-
-### Part 2: sample-data screens
-
-Set the argument in Xcode under **Product → Scheme → Edit Scheme → Run → Arguments**, then
-run again. The ErNote scheme is tracked by git, so don't commit the argument. To avoid the
-problem, duplicate the scheme under **Manage Schemes** and turn off **Shared** for the copy.
-
-The board should say **Synthetic preview**.
-
-| Done | `-ErNoteFixture` | Do this | Expect |
-|---|---|---|---|
-| [ ] | `emptyShift` | Look at the board | "No patients yet" and **Add patient** |
-| [ ] | `fivePatients` | Try each filter, then open RM 4 | All 5, Needs review 2, Signed 1. The strip says "Recording RM 7" throughout |
-| [ ] | `fivePatients` | **Switch patient**, choose RM 3 | "Recording is locked for RM 3." Only **Select only** is available |
-| [ ] | `interrupted` | **Switch patient**, choose anyone | Both actions are off. **Open RM 7** leads to **Recover recording** |
-| [ ] | `stopping` | **Switch patient**, choose RM 4 | "The recording for RM 7 has not finished stopping." Only **Select only** is available |
-| [ ] | `storageLow` | **Switch patient**, choose RM 4, **Switch and record** | An alert says RM 4 is not recording, RM 7 stopped, and storage is almost full |
-| [ ] | `processing` | Look at the board | "5 patients · 3 processing", with progress bars on RM 7, RM 4 and RM 12 |
-| [ ] | `offlineQueue` | Look at the board, then open **Add patient** | "Server unreachable" and 11 changes queued, under the recording strip. The sheet says the visit will be saved on this phone |
-| [ ] | `networkBlocked` | Look at the board | "Network blocking the server" |
-| [ ] | `signInNeeded` | Look at the board | "Sign in to resume syncing" |
-| [ ] | `syncConflict` | Look at the board | "1 change needs review" |
-
-The sync banners have no **Try again** button here, because sample data has no server.
-
-### Part 3: accessibility
-
-Repeat with `fivePatients` and `offlineQueue`, on the board, Add patient and Switch patient:
-
-- [ ] Light and dark appearance. If the app doesn't follow the phone, set **Shift options →
-  Components → Appearance** back to **Match iPhone**; that choice is saved.
-- [ ] The largest text size (Settings → Accessibility → Display & Text Size → Larger Text).
-  Nothing is clipped or overlapping, and every button can be reached.
-- [ ] VoiceOver. Each control has a name, and the recording patient and sync notice are read.
-
-### Optional
-
-- [ ] [Automated smoke test on the phone](#step-1-smoke-on-the-device). It doesn't run the
-  UI tests, which are Simulator-only for now.
-- [ ] [Step 2 drill](#step-2-persistent-data-drill-manual): labs, context, preferences and
-  drafts survive a relaunch.
-- [ ] [Kill drill](#kill-drill-t19), by hand: recover a recording after the app is closed.
-- [ ] [Sync from the phone](#the-phone-t15), then the
-  [recording drill](#the-recording-drill-upload-transcript-release). Both need the local
-  server stack.
-
-### Record the result
-
-Add a dated entry under [Device evidence](#device-evidence) with the phone model, iOS and
-Xcode versions, the commit, whether there were uncommitted changes, and what passed or
-failed in each part. Leave out the UDID, team ID and bundle ID.
+For related checks, see the [device smoke test](#step-1-smoke-on-the-device), the
+[Step 2 persistence drill](#step-2-persistent-data-drill-manual), the
+[recording recovery drill](#kill-drill-t19), and
+[phone sync](#the-phone-t15) with the
+[upload, transcript and release drill](#the-recording-drill-upload-transcript-release).
 
 ## Privacy and validation
 

@@ -5,7 +5,6 @@ import ErNoteDesign
 struct BoardView: View {
     @ObservedObject var model: WorkspaceModel
     @ObservedObject var router: Router
-    @State private var confirmingEnd = false
     @Environment(\.dynamicTypeSize) private var size
 
     private func dock(_ board: BoardPresentation) -> ActionDock {
@@ -51,7 +50,7 @@ struct BoardView: View {
             }
         } content: {
             syncSlot(board.sync)
-            ActionErrors(model: model, actions: [.startShift, .endShift, .clearSelection, .sync])
+            ActionErrors(model: model, actions: [.startShift, .clearSelection, .sync])
             switch board.content {
             case let .empty(title, message):
                 EmptyState(title: title, message: message)
@@ -95,20 +94,15 @@ struct BoardView: View {
                 }
                 Button("Components") { router.cover = .gallery }
                 #endif
-                if board.endShiftMessage != nil {
+                if board.canEndShift {
                     if board.canClearSelection {
                         Button("Clear patient selection") { Task { await model.clearSelection() } }
                     }
-                    Button("End shift", role: .destructive) { confirmingEnd = true }
+                    NavigationLink(Copy.Closeout.title, value: Router.Route.closeout)
                 }
             } label: {
                 Label("Shift options", systemImage: "ellipsis.circle")
             }
-        }
-        .confirmationDialog("End shift?", isPresented: $confirmingEnd, titleVisibility: .visible) {
-            Button("End shift", role: .destructive) { Task { await model.endShift() } }
-        } message: {
-            if let message = board.endShiftMessage { Text(message) }
         }
     }
 

@@ -19,6 +19,7 @@ public struct PatientRow: View {
     private let pipeline: [PipelineStage]
     private let pipelineDetail: String?
     private let chosen: Bool?
+    private let actionLabel: String?
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .title) private var roomColumn: CGFloat = 84
 
@@ -28,7 +29,8 @@ public struct PatientRow: View {
         room: String, complaint: String, phase: NotePhaseToken, active: Bool,
         encounters: UInt32, elapsed: TimeInterval?, status: String, symbol: Symbol,
         tone: Tone = .neutral, variant: Variant = .board,
-        pipeline: [PipelineStage] = [], pipelineDetail: String? = nil, chosen: Bool? = nil
+        pipeline: [PipelineStage] = [], pipelineDetail: String? = nil, chosen: Bool? = nil,
+        actionLabel: String? = nil
     ) {
         self.room = room
         self.complaint = complaint
@@ -43,6 +45,7 @@ public struct PatientRow: View {
         self.pipeline = pipeline
         self.pipelineDetail = pipelineDetail
         self.chosen = chosen
+        self.actionLabel = actionLabel
     }
 
     public var body: some View {
@@ -86,6 +89,11 @@ public struct PatientRow: View {
                     if let pipelineDetail {
                         Text(pipelineDetail).typeRole(.meta).foregroundStyle(Palette.Ink.secondary)
                     }
+                }
+                if let actionLabel {
+                    Label { Text(actionLabel) } icon: { Symbol.disclosure.image }
+                        .typeRole(.data)
+                        .foregroundStyle(Palette.Accent.text)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -166,7 +174,7 @@ public struct PatientRow: View {
         let count = encounters == 1 ? "1 encounter" : "\(encounters) encounters"
         return [room, active ? "Active" : nil, complaint, phase.title, status, count,
                 elapsed.map { Self.duration($0, spoken: true) + " elapsed" }, pipelineDetail,
-                pipeline.isEmpty ? nil : pipeline.map(\.spokenLabel).joined(separator: ", ")]
+                pipeline.isEmpty ? nil : pipeline.map(\.spokenLabel).joined(separator: ", "), actionLabel]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

@@ -17,10 +17,10 @@ struct RosterRow: Identifiable {
     let symbol: Symbol
     let tone: Tone
 
-    static func rows(_ snapshot: DeviceSnapshot) -> [Self] {
+    static func rows(_ snapshot: DeviceSnapshot, variant: PatientRow.Variant = .board) -> [Self] {
         snapshot.patients.enumerated().map { index, patient in
             let pipeline = RowPipeline(patient)
-            let state = status(for: patient, pipeline: pipeline)
+            let state = status(for: patient, pipeline: pipeline, variant: variant)
             return Self(
                 id: patient.id, label: patient.displayLabel.isEmpty ? "Patient \(index + 1)" : patient.displayLabel,
                 complaint: patient.chiefComplaint, active: patient.id == snapshot.selectedPatientID,
@@ -61,7 +61,8 @@ struct RosterRow: Identifiable {
         }
     }
 
-    private static func status(for patient: PatientView, pipeline: RowPipeline?) -> (String, Symbol, Tone) {
+    private static func status(for patient: PatientView, pipeline: RowPipeline?,
+                               variant: PatientRow.Variant) -> (String, Symbol, Tone) {
         switch patient.recorder {
         case .recording: return ("Recording", .record, .live)
         case .pendingStop: return ("Stopping", .pause, .caution)
@@ -76,6 +77,7 @@ struct RosterRow: Identifiable {
         case .encountering: return ("Encounter open", .info, .neutral)
         case .idle:
             if patient.recorder == .waiting { return ("Waiting", .phaseIdle, .neutral) }
+            if variant == .closeout { return (Copy.Closeout.noteIncomplete, .info, .neutral) }
             if patient.recorder == .paused { return ("Recording paused", .pause, .neutral) }
             return ("Between encounters", .phaseIdle, .neutral)
         case .finalizing: return ("Draft awaiting review", .phaseFinalizing, .info)

@@ -4,10 +4,22 @@ import ErNoteKit
 
 struct WorkspaceView: View {
     @ObservedObject var model: WorkspaceModel
-    @StateObject private var router = Router()
+    @StateObject private var router: Router
     #if DEBUG
     @StateObject private var connection = DevelopmentConnection()
     #endif
+
+    init(model: WorkspaceModel) {
+        self.model = model
+        #if DEBUG
+        if model.availability == .syntheticPreview, model.snapshot.shiftID != nil,
+           ProcessInfo.processInfo.arguments.contains("-ErNoteOpenCloseout") {
+            _router = StateObject(wrappedValue: Router(path: [.closeout]))
+            return
+        }
+        #endif
+        _router = StateObject(wrappedValue: Router())
+    }
 
     var body: some View {
         NavigationStack(path: $router.path) {
@@ -28,6 +40,11 @@ struct WorkspaceView: View {
             }
             .navigationDestination(for: Router.Route.self) { route in
                 destination(route).safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
+            }
+        }
+        .onChange(of: model.snapshot.shiftID) {
+            if model.snapshot.shiftID == nil, router.path.contains(.closeout) {
+                router.path = []
             }
         }
         .task {
@@ -98,6 +115,8 @@ struct WorkspaceView: View {
             }
         case .preferences:
             PreferencesView(model: model, router: router)
+        case .closeout:
+            CloseoutView(model: model)
         #if DEBUG
         case .connection:
             DevelopmentConnectionView(connection: connection, model: model)

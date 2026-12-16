@@ -677,10 +677,113 @@ final class ShellTests: XCTestCase {
         }
         captureBoard("Both waiting to upload")
 
+        openCloseout(app)
+        let end = app.buttons["End shift with 2 unsigned notes"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        end.tap()
+        XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func openCloseout(_ app: XCUIApplication) {
         app.buttons["Shift options"].tap()
         app.buttons["End shift"].tap()
-        XCTAssertTrue(element(app, containing: "Unsigned notes: 2.").waitForExistence(timeout: 5))
-        app.buttons.matching(NSPredicate(format: "label == 'End shift'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCloseoutEndsTwoPatientShiftOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launch()
+        let start = app.buttons["Start shift"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["No patients yet"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Synthetic ankle pain", room: "RM 9")
+        createOnly(app, complaint: "Synthetic headache", room: "RM 2")
+        openCloseout(app)
+        XCTAssertEqual(app.buttons.matching(identifier: "closeoutReviewRow").count, 2)
+        let end = app.buttons["End shift with 2 unsigned notes"]
+        XCTAssertTrue(end.isHittable)
+        captureBoard("Closeout on device core")
+        end.tap()
+        XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(identifier: "patientRow").firstMatch.exists)
+    }
+
+    @MainActor
+    func testCloseoutReviewsWithoutStoppingRecording() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "offlineQueue", "-ErNoteOpenCloseout", "-appearancePreference", "dark"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, containing: "Counts from this iPhone").exists)
+        XCTAssertTrue(element(app, containing: "11 changes queued").exists)
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        captureBoard("Closeout offline")
+
+        let rows = app.buttons.matching(identifier: "closeoutReviewRow")
+        let review = rows.matching(NSPredicate(format: "label BEGINSWITH 'RM 4,'")).firstMatch
+        for _ in 0..<4 where !review.isHittable { app.swipeUp() }
+        XCTAssertTrue(review.isHittable)
+        review.tap()
+        XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Note"].isSelected)
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 5))
+        app.buttons["End shift with 4 unsigned notes"].tap()
+        XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCloseoutShowsAllClearAndFailure() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "closeoutComplete", "-ErNoteOpenCloseout", "-appearancePreference", "light"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, containing: "Every note is signed").exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "closeoutReviewRow").count, 0)
+        captureBoard("Closeout all clear")
+        app.buttons["End shift"].tap()
+        XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchArguments = ["-ErNoteFixture", "closeoutFailure", "-ErNoteOpenCloseout"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.swipeUp()
+        app.buttons["End shift with 4 unsigned notes"].tap()
+        let failure = element(app, containing: "The local store could not be read or saved.")
+        XCTAssertTrue(failure.waitForExistence(timeout: 5))
+        XCTAssertTrue(failure.isHittable)
+        XCTAssertTrue(app.navigationBars["End shift"].exists)
+        XCTAssertTrue(app.buttons["End shift with 4 unsigned notes"].isEnabled)
+    }
+
+    @MainActor
+    func testCloseoutAtLargestTextSize() {
+        let app = XCUIApplication()
+        let fixture = ["-ErNoteFixture", "processing", "-ErNoteOpenCloseout", "-appearancePreference", "light"]
+        app.launchArguments = fixture
+        app.launch()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
+        captureBoard("Closeout processing")
+        app.terminate()
+        app.launchArguments = ["-ErNoteFixture", "offlineQueue", "-ErNoteOpenCloseout", "-appearancePreference", "light"] + [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        let end = app.buttons["End shift with 4 unsigned"]
+        XCTAssertTrue(end.isHittable)
+        captureBoard("Closeout largest text")
+        app.swipeUp()
+        captureBoard("Closeout largest text scrolled")
+        end.tap()
         XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
     }
 

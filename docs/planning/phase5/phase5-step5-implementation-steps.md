@@ -643,6 +643,9 @@ pipeline and closeout screens remain separate work.
 **Goal.** The lobby and its three sheets and screens. After this, a shift can be started, filled
 and ended without the old `Form`.
 
+Follow the [manual iPhone test](../../ops/phase5-step5-3-phone-test.md) for the
+persistent-store shift and the fixture checks.
+
 **Why these together.** All four are lists of patients with a phase and a status line. They
 share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to every path.
 
@@ -712,10 +715,17 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
     short caption stays beside the pinned button; the full one follows the list.
   - Try `-ErNoteFixture fivePatients` for a live recording, `interrupted` for the block
     and `storageLow` for the alert.
-- [ ] **5.3.8 — End-shift closeout** (Claude). Three tiles (signed, unsigned, processing); a
+- [x] **5.3.8 — End-shift closeout** (Claude). Three tiles (signed, unsigned, processing); a
   "needs you before you leave" list of closeout rows with the blocking reason and a shortcut
   into review; a "done" list; **End shift** names how many notes stay unsigned. Offline variant
   says which counts are local.
+  **Shift options → End shift** opens the full roster regardless of the board filter.
+  Processing counts patients and can overlap the signing totals. Outstanding rows open the
+  current Note tab, or the Record tab for an unfinished stop or interrupted recording.
+  Back returns to closeout, and opening a note leaves the active recording alone. The end
+  action warns when it will stop a recording and returns to the closed board after a
+  successful local save. Use `processing`, `offlineQueue`, `closeoutComplete`, and
+  `closeoutFailure` to check the [closeout variants](../../ops/phase5-step5-3-phone-test.md#c-check-end-shift-closeout-with-sample-data).
 - [ ] **5.3.9 — Tests** (Claude). Hosted tests for roster, filter and closeout presenters. UI
   test: start shift → add two patients → end shift.
 

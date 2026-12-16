@@ -24,6 +24,7 @@ public final class FixtureDeviceService: DeviceService {
         case emptyShift, fivePatients, processing, offlineQueue, mdmRunning, staleDraft
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
         case networkBlocked, signInNeeded, interrupted, stopping, storageLow
+        case closeoutComplete, closeoutFailure
     }
 
     public init(
@@ -83,7 +84,19 @@ public final class FixtureDeviceService: DeviceService {
         }
         snapshot.selectedPatientID = snapshot.patients[0].id
         switch scenario {
-        case .emptyShift, .fivePatients, .storageLow: break
+        case .emptyShift, .fivePatients, .storageLow, .closeoutFailure: break
+        case .closeoutComplete:
+            pauseCurrent()
+            snapshot.selectedPatientID = nil
+            for index in snapshot.patients.indices {
+                let encounter = snapshot.patients[index].encounters[0]
+                snapshot.patients[index].phase = .signed
+                snapshot.patients[index].encounters = [EncounterDto(
+                    id: encounter.id, number: 1, solo: false, startedAtMs: encounter.startedAtMs,
+                    stoppedAtMs: encounter.startedAtMs + 120_000, audioStatus: "transcribed",
+                    transcriptReady: true, summarized: true
+                )]
+            }
         case .processing:
             snapshot.selectedPatientID = nil
             for (index, status) in ["uploaded", "recorded", "transcribed"].enumerated() {
@@ -133,7 +146,10 @@ public final class FixtureDeviceService: DeviceService {
         UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", number + 1))!
     }
 
-    public func endShift() { snapshot = DeviceSnapshot() }
+    public func endShift() throws {
+        if scenario == .closeoutFailure { throw FfiError.Storage }
+        snapshot = DeviceSnapshot()
+    }
     public func clearSelection() {
         pauseCurrent()
         snapshot.selectedPatientID = nil

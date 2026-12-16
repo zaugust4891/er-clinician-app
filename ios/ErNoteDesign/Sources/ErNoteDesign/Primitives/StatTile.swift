@@ -1,17 +1,18 @@
 import SwiftUI
 
-/// Lays `StatTile`s out directly on the screen, not inside a card: two columns, and one
-/// column at accessibility text sizes, where two would break labels mid-word.
+/// Lays `StatTile`s out directly on the screen, with fewer columns at larger text sizes.
 public struct StatTileGrid<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    private let columns: Int
     private let content: Content
 
-    public init(@ViewBuilder content: () -> Content) {
+    public init(columns: Int = 2, @ViewBuilder content: () -> Content) {
+        self.columns = columns
         self.content = content()
     }
 
     public var body: some View {
-        let count = typeSize.isAccessibilitySize ? 1 : 2
+        let count = typeSize.isAccessibilitySize ? 1 : typeSize > .large ? min(columns, 2) : columns
         LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.Space.sm), count: count),
             spacing: Metrics.Space.sm
@@ -30,6 +31,8 @@ public struct StatTile: View {
     private let detail: String?
     private let detailSymbol: Symbol?
     private let detailTone: Tone?
+    private let labelRole: TypeRole
+    private let fitsLabelBesideValue: Bool
 
     /// - Parameters:
     ///   - valueTone: Set when the value itself is a state, such as a disposition that is not set.
@@ -40,7 +43,9 @@ public struct StatTile: View {
         valueTone: Tone? = nil,
         detail: String? = nil,
         detailSymbol: Symbol? = nil,
-        detailTone: Tone? = nil
+        detailTone: Tone? = nil,
+        labelRole: TypeRole = .label,
+        fitsLabelBesideValue: Bool = false
     ) {
         self.label = label
         self.value = value
@@ -48,17 +53,25 @@ public struct StatTile: View {
         self.detail = detail
         self.detailSymbol = detailSymbol
         self.detailTone = detailTone
+        self.labelRole = labelRole
+        self.fitsLabelBesideValue = fitsLabelBesideValue
     }
 
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: Metrics.Radius.card, style: .continuous)
         VStack(alignment: .leading, spacing: Metrics.Space.xs) {
-            Text(label)
-                .typeRole(.label)
-                .foregroundStyle(Palette.Ink.secondary)
-            Text(value)
-                .typeRole(.largeData)
-                .foregroundStyle(valueTone?.text ?? Palette.Ink.primary)
+            if fitsLabelBesideValue {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        labelText.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: Metrics.Space.sm)
+                        valueText.fixedSize(horizontal: true, vertical: false)
+                    }
+                    stackedCount
+                }
+            } else {
+                stackedCount
+            }
             if let detail {
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
                     if let detailSymbol {
@@ -75,5 +88,20 @@ public struct StatTile: View {
         .background(Palette.Surface.card, in: shape)
         .overlay { shape.strokeBorder(Palette.Line.border, lineWidth: Metrics.Stroke.hairline) }
         .accessibilityElement(children: .combine)
+    }
+
+    private var labelText: some View {
+        Text(label).typeRole(labelRole).foregroundStyle(Palette.Ink.secondary)
+    }
+
+    private var valueText: some View {
+        Text(value).typeRole(.largeData).foregroundStyle(valueTone?.text ?? Palette.Ink.primary)
+    }
+
+    private var stackedCount: some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.xs) {
+            labelText
+            valueText
+        }
     }
 }

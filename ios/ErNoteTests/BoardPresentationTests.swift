@@ -16,12 +16,12 @@ final class BoardPresentationTests: XCTestCase {
         guard case .empty("No open shift", _) = closed.content else { return XCTFail("Expected closed board") }
         XCTAssertEqual(closed.primary.title, "Start shift")
         XCTAssertTrue(closed.filters.isEmpty)
-        XCTAssertNil(closed.endShiftMessage)
+        XCTAssertFalse(closed.canEndShift)
         let open = board(FixtureDeviceService(scenario: .emptyShift).snapshot)
         guard case .empty("No patients yet", _) = open.content else { return XCTFail("Expected empty roster") }
         XCTAssertEqual(open.primary.title, "Add patient")
         XCTAssertTrue(open.filters.isEmpty)
-        XCTAssertNotNil(open.endShiftMessage)
+        XCTAssertTrue(open.canEndShift)
     }
 
     func testNewPatientAndNewShiftReturnToAll() async {
@@ -57,7 +57,7 @@ final class BoardPresentationTests: XCTestCase {
         snapshot.patients[2].phase = .signed
         let signed = board(snapshot, filter: .signed)
         XCTAssertEqual(signed.filters.compactMap(\.count), [5, 1, 2])
-        XCTAssertEqual(signed.endShiftMessage, board(snapshot).endShiftMessage)
+        XCTAssertTrue(signed.canEndShift)
         guard case let .roster(_, locked) = signed.content else { return XCTFail("Missing roster") }
         XCTAssertEqual(locked.map(\.label), ["Patient 3", "Hall 2"])
         XCTAssertFalse(signed.canClearSelection)

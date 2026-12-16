@@ -47,7 +47,7 @@ struct BoardPresentation {
     let canClearSelection: Bool
     /// Any patient is enough. With only the active one, the sheet says so and offers Add patient.
     let canSwitch: Bool
-    let endShiftMessage: String?
+    let canEndShift: Bool
 
     init(_ snapshot: DeviceSnapshot, availability: ServiceAvailability,
          capabilities: DeviceCapabilities, starting: Bool = false, filter: Filter = .all,
@@ -59,13 +59,13 @@ struct BoardPresentation {
         let waiting = snapshot.sync.retryAt.map { $0 > now } ?? false
         canSynchronize = canConfigureConnection && capabilities.sync && !synchronizing && !recording && !waiting
         sync = SyncSummary(snapshot, canSynchronize: canSynchronize, now: now)
+        canEndShift = snapshot.shiftID != nil
         guard snapshot.shiftID != nil else {
             primary = .startShift
             filters = []
             content = .empty(title: "No open shift", message: "Start a shift to add patients and record encounters.")
             canClearSelection = false
             canSwitch = false
-            endShiftMessage = nil
             return
         }
 
@@ -73,8 +73,7 @@ struct BoardPresentation {
         canSwitch = !snapshot.patients.isEmpty
         canClearSelection = snapshot.selectedPatientID != nil && !snapshot.patients.contains { $0.recorder == .recording }
         let rows = RosterRow.rows(snapshot)
-        let counts = CloseoutCounts(rows: rows)
-        endShiftMessage = "Any recording will stop. Unsigned notes: \(counts.unsigned)."
+        let processing = rows.filter(\.processing).count
         if rows.isEmpty {
             filters = []
             content = .empty(title: Filter.all.emptyTitle, message: "Add a patient to start their note.")
@@ -82,7 +81,7 @@ struct BoardPresentation {
             // Keep the shift totals and fallback patient numbers stable across filters.
             filters = Filter.allCases.map { SegmentItem($0, title: $0.rawValue, count: $0.rows(in: rows).count) }
             var heading = rows.count == 1 ? "1 patient" : "\(rows.count) patients"
-            if counts.processing > 0 { heading += " · \(counts.processing) processing" }
+            if processing > 0 { heading += " · \(processing) processing" }
             content = .roster(heading: heading, rows: filter.rows(in: rows))
         }
     }

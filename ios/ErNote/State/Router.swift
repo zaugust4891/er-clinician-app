@@ -4,7 +4,7 @@ import ErNoteKit
 @MainActor
 final class Router: ObservableObject {
     enum Route: Hashable {
-        case patient(UUID, page: PatientWorkspace.Page = .note), preferences
+        case patient(UUID, page: PatientWorkspace.Page = .note), preferences, closeout
         #if DEBUG
         case connection
         #endif
@@ -36,6 +36,8 @@ final class Router: ObservableObject {
     @Published var page = PatientWorkspace.Page.note
     @Published var sheet: Sheet?
     @Published var cover: Cover?
+
+    init(path: [Route] = []) { self.path = path }
 
     // Popping the stack also changes the viewed patient. It never mutates the core.
     var viewedPatientID: UUID? {

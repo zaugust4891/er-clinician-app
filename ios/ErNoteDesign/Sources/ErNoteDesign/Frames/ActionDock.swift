@@ -7,6 +7,7 @@ public struct DockAction {
     let kind: ActionButton.Kind
     let isEnabled: Bool
     let isWorking: Bool
+    let usesSentenceCase: Bool
     let action: () -> Void
 
     public init(
@@ -15,6 +16,7 @@ public struct DockAction {
         kind: ActionButton.Kind = .primary,
         isEnabled: Bool = true,
         isWorking: Bool = false,
+        usesSentenceCase: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -22,6 +24,7 @@ public struct DockAction {
         self.kind = kind
         self.isEnabled = isEnabled
         self.isWorking = isWorking
+        self.usesSentenceCase = usesSentenceCase
         self.action = action
     }
 }
@@ -152,6 +155,7 @@ public struct ActionDock: View {
             kind: item.kind,
             size: size,
             isWorking: item.isWorking,
+            usesSentenceCase: item.usesSentenceCase,
             action: item.action
         )
         .disabled(!item.isEnabled)

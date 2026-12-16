@@ -145,6 +145,27 @@ public enum Copy {
         case switchSelected = "switch_patient.selected"
         case switchRecording = "switch_patient.recording"
 
+        case closeoutAllLocalSigned = "closeout.all_local_signed"
+        case closeoutAllSigned = "closeout.all_signed"
+        case closeoutDone = "closeout.done"
+        case closeoutEmptyShift = "closeout.empty_shift"
+        case closeoutEndWithUnsigned = "closeout.end_with_unsigned"
+        case closeoutEndCompact = "closeout.end_compact"
+        case closeoutEndsRecording = "closeout.ends_recording"
+        case closeoutEndsRecordingShort = "closeout.ends_recording_short"
+        case closeoutLocalCounts = "closeout.local_counts"
+        case closeoutNoPatients = "closeout.no_patients"
+        case closeoutNoProcessing = "closeout.no_processing"
+        case closeoutNoteIncomplete = "closeout.note_incomplete"
+        case closeoutOpenRecording = "closeout.open_recording"
+        case closeoutOutstanding = "closeout.outstanding"
+        case closeoutProcessing = "closeout.processing"
+        case closeoutReviewNote = "closeout.review_note"
+        case closeoutSigned = "closeout.signed"
+        case closeoutTitle = "closeout.title"
+        case closeoutUnsigned = "closeout.unsigned"
+        case closeoutUnverifiedCounts = "closeout.unverified_counts"
+
         case commonCancel = "common.cancel"
         case commonWorking = "common.working"
         case commonTryAgain = "common.try_again"
@@ -318,6 +339,34 @@ public enum Copy {
         /// Why Record is disabled.
         public static var consentHint: String { Copy.text(.recordHintConsent) }
         public static var unavailableHint: String { Copy.text(.recordHintUnavailable) }
+    }
+
+    public enum Closeout {
+        public static var allLocalSigned: String { Copy.text(.closeoutAllLocalSigned) }
+        public static var allSigned: String { Copy.text(.closeoutAllSigned) }
+        public static var done: String { Copy.text(.closeoutDone) }
+        public static var emptyShift: String { Copy.text(.closeoutEmptyShift) }
+        public static var endsRecordingShort: String { Copy.text(.closeoutEndsRecordingShort) }
+        public static var localCounts: String { Copy.text(.closeoutLocalCounts) }
+        public static var noPatients: String { Copy.text(.closeoutNoPatients) }
+        public static var noProcessing: String { Copy.text(.closeoutNoProcessing) }
+        public static var noteIncomplete: String { Copy.text(.closeoutNoteIncomplete) }
+        public static var openRecording: String { Copy.text(.closeoutOpenRecording) }
+        public static var outstanding: String { Copy.text(.closeoutOutstanding) }
+        public static var processing: String { Copy.text(.closeoutProcessing) }
+        public static var reviewNote: String { Copy.text(.closeoutReviewNote) }
+        public static var signed: String { Copy.text(.closeoutSigned) }
+        public static var title: String { Copy.text(.closeoutTitle) }
+        public static var unsigned: String { Copy.text(.closeoutUnsigned) }
+        public static var unverifiedCounts: String { Copy.text(.closeoutUnverifiedCounts) }
+
+        public static func endShift(unsigned: Int, compact: Bool = false) -> String {
+            unsigned == 0 ? title : Copy.counted(compact ? .closeoutEndCompact : .closeoutEndWithUnsigned, UInt64(unsigned))
+        }
+
+        public static func endsRecording(_ patient: String) -> String {
+            String(format: Copy.text(.closeoutEndsRecording), locale: .current, patient)
+        }
     }
 
     public enum AddPatient {

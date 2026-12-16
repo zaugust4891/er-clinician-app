@@ -38,6 +38,7 @@ public struct ActionButton: View {
     private let size: Size
     private let isWorking: Bool
     private let fillsWidth: Bool
+    private let usesSentenceCase: Bool
     private let action: () -> Void
 
     /// - Parameter fillsWidth: nil means full width, except for the `text` kind, which hugs its title.
@@ -48,6 +49,7 @@ public struct ActionButton: View {
         size: Size = .regular,
         isWorking: Bool = false,
         fillsWidth: Bool? = nil,
+        usesSentenceCase: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -56,6 +58,7 @@ public struct ActionButton: View {
         self.size = size
         self.isWorking = isWorking
         self.fillsWidth = fillsWidth ?? (kind != .text)
+        self.usesSentenceCase = usesSentenceCase
         self.action = action
     }
 
@@ -69,7 +72,11 @@ public struct ActionButton: View {
                 } else if let symbol {
                     symbol.image.accessibilityHidden(true)
                 }
-                Text(title).multilineTextAlignment(.center)
+                Group {
+                    if usesSentenceCase { Text(title).textCase(nil) }
+                    else { Text(title) }
+                }
+                .multilineTextAlignment(.center)
             }
             .frame(maxWidth: fillsWidth ? .infinity : nil)
         }
