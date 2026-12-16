@@ -7,6 +7,7 @@ import Foundation
 public final class FixtureDeviceService: DeviceService {
     public let availability = ServiceAvailability.syntheticPreview
     public let capabilities: DeviceCapabilities
+    private let scenario: Scenario?
     public private(set) var snapshot = DeviceSnapshot() {
         didSet {
             let idle = !snapshot.patients.contains { $0.recorder == .recording }
@@ -22,7 +23,7 @@ public final class FixtureDeviceService: DeviceService {
     public enum Scenario: String, CaseIterable, Sendable {
         case emptyShift, fivePatients, processing, offlineQueue, mdmRunning, staleDraft
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
-        case networkBlocked, signInNeeded
+        case networkBlocked, signInNeeded, interrupted, stopping, storageLow
     }
 
     public init(
@@ -40,6 +41,7 @@ public final class FixtureDeviceService: DeviceService {
             defaults.reassignment = true
         }
         self.capabilities = capabilities ?? defaults
+        self.scenario = scenario
         guard let scenario else { return }
         snapshot.shiftID = Self.seedID(100)
         snapshot.sync = SyncPresentation(status: "up_to_date")
@@ -81,7 +83,7 @@ public final class FixtureDeviceService: DeviceService {
         }
         snapshot.selectedPatientID = snapshot.patients[0].id
         switch scenario {
-        case .emptyShift, .fivePatients: break
+        case .emptyShift, .fivePatients, .storageLow: break
         case .processing:
             snapshot.selectedPatientID = nil
             for (index, status) in ["uploaded", "recorded", "transcribed"].enumerated() {
@@ -104,6 +106,14 @@ public final class FixtureDeviceService: DeviceService {
         case .syncConflict: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-300), status: "conflict", conflicts: 1)
         case .networkBlocked: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-640), status: "network_blocked", queued: 4)
         case .signInNeeded: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-3_480), status: "authentication", queued: 1, awaitingConfirmation: 2)
+        case .interrupted:
+            // The app closed while RM 7 was recording. The note stays in its open encounter.
+            snapshot.patients[0].recorder = .interrupted
+            snapshot.patients[0].recordingStartedAt = nil
+        case .stopping:
+            // Pause was asked for, but the last segment is not saved yet.
+            snapshot.patients[0].recorder = .pendingStop
+            snapshot.patients[0].recordingStartedAt = nil
         case .mdmRunning: snapshot.patients[1].mdmRunning = true
         case .staleDraft: snapshot.patients[2].mdmIsStale = true
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
@@ -130,7 +140,9 @@ public final class FixtureDeviceService: DeviceService {
     }
 
     private func pauseCurrent() {
-        guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording }) else { return }
+        // Like the core, pausing again finishes a stop that did not complete.
+        guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording || $0.recorder == .pendingStop })
+        else { return }
         snapshot.patients[i].recorder = .paused
         snapshot.patients[i].recordingStartedAt = nil
         snapshot.patients[i].phase = .idle
@@ -147,6 +159,8 @@ public final class FixtureDeviceService: DeviceService {
         guard capabilities.recording, snapshot.selectedPatientID == id,
               patient.captureMode == .soloDictation || patient.consent == .granted,
               patient.phase != .signed, patient.phase != .pendingSignOff else { throw FfiError.InvalidState }
+        // The selection has already stopped the previous recording by now.
+        if scenario == .storageLow { throw DeviceServiceError.storageLow }
         snapshot.patients[i].recorder = .recording
         snapshot.patients[i].recordingStartedAt = .now
         snapshot.patients[i].encounterCount += 1
@@ -170,7 +184,10 @@ public final class FixtureDeviceService: DeviceService {
 
     public func selectPatient(_ id: UUID) throws {
         _ = try index(of: id)
-        if snapshot.selectedPatientID != id { pauseCurrent() }
+        guard snapshot.selectedPatientID != id else { return }
+        // The core can't pause an interrupted segment, so it refuses the selection as well.
+        guard !snapshot.patients.contains(where: { $0.recorder == .interrupted }) else { throw FfiError.Recovery }
+        pauseCurrent()
         snapshot.selectedPatientID = id
     }
 

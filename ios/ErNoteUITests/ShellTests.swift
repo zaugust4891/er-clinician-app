@@ -10,11 +10,46 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
-    private func audit(_ app: XCUIApplication) throws {
+    private func audit(_ app: XCUIApplication, wrapping title: XCUIElement? = nil) throws {
         // XCTest sets a deadline per call. Give the font-size sweep its own
         // window on slower Simulators and retain every other audit as well.
-        try app.performAccessibilityAudit(for: .dynamicType)
-        try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType))
+        //
+        // Some findings are the audit's own mistakes. They are matched by frame, because the
+        // font-size sweep leaves button titles in capitals.
+        let dock = app.buttons["Switch patient"]
+        // Under a sheet the board's dock still exists but covers nothing.
+        let dockFrame = dock.exists && dock.isHittable ? dock.frame : .null
+        let cancel = app.navigationBars.buttons["Cancel"]
+        let cancelFrame = cancel.exists ? cancel.frame : .null
+        let titleFrame = title?.frame ?? .null
+        let isMistaken: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
+            guard let element = issue.element else { return false }
+            let frame = element.frame
+            // The audit samples the screen, so a row scrolled under the pinned dock is measured
+            // against the dock button that covers it.
+            if issue.auditType == .contrast, frame.intersects(dockFrame), !dockFrame.contains(frame) { return true }
+            // The system draws Cancel: its title stops growing with the text size like every bar
+            // item, and the audit misreads its glass. The rendered title measures 5.19:1.
+            if [.contrast, .dynamicType].contains(issue.auditType), frame == cancelFrame { return true }
+            // The audit expects one line. This title wraps to two and its button grows with it:
+            // 52, 93 and 137 pt when the text size changes while the sheet is open.
+            if issue.auditType == .textClipped, frame == titleFrame { return true }
+            // XCTest's own message does not name the element.
+            print("AUDIT", issue.compactDescription, element.label, frame)
+            return false
+        }
+        try app.performAccessibilityAudit(for: .dynamicType, isMistaken)
+        try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType), isMistaken)
+    }
+
+    @MainActor
+    func testSwitchPatientAccessibility() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients"]
+        app.launch()
+        openSwitcher(app).firstMatch.tap()
+        // testSwitchPatientLargestText checks that this title gets the height it needs.
+        try audit(app, wrapping: app.buttons["Switch and record"])
     }
 
     @MainActor
@@ -82,9 +117,8 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(complaint.waitForExistence(timeout: 5))
         complaint.tap()
         complaint.typeText("Synthetic")
-        // The underlying board can still expose its dock while the sheet is open.
-        let buttons = app.buttons.matching(identifier: "Add patient").allElementsBoundByIndex
-        try XCTUnwrap(buttons.last(where: \.isHittable)).tap()
+        waitForKeyboardIfPresent(app)
+        app.buttons["Create only"].tap()
         let signed = app.buttons["Signed, 0"]
         XCTAssertTrue(signed.waitForExistence(timeout: 5))
         signed.tap()
@@ -94,6 +128,495 @@ final class ShellTests: XCTestCase {
         captureBoard("No signed notes")
         app.buttons["All, 1"].tap()
         XCTAssertTrue(app.buttons["patientRow"].exists)
+    }
+
+    // The Simulator can deliver typed characters before presenting its software
+    // keyboard. Let the dock move above it before tapping or measuring buttons.
+    @MainActor
+    private func waitForKeyboardIfPresent(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 5) else { return }
+        // The Simulator's keyboard can drop and come back when focus moves, and the dock moves
+        // with it. A tap at the old position is lost, so wait for a position that holds.
+        let dock = app.buttons["Create and record"]
+        var last = CGRect.null
+        for _ in 0..<15 {
+            if keyboard.exists, dock.frame == last, last.maxY <= keyboard.frame.minY, dock.isHittable { return }
+            last = dock.frame
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        XCTFail("The dock did not settle above the keyboard")
+    }
+
+    @MainActor
+    func testAddPatientOnDeviceCoreOpensConsentBeforeRecording() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launch()
+        let start = app.buttons["Start shift"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let addPatient = app.buttons["Add patient"]
+        XCTAssertTrue(addPatient.waitForExistence(timeout: 5))
+        addPatient.tap()
+        let record = app.buttons["Create and record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        XCTAssertFalse(record.isEnabled)
+        XCTAssertFalse(app.buttons["Create only"].isEnabled)
+        captureBoard("Add empty")
+        let complaint = app.textFields["Chief complaint"]
+        complaint.tap()
+        complaint.typeText("Left ankle pain")
+        waitForKeyboardIfPresent(app)
+        let room = app.textFields["Room label (optional)"]
+        room.tap()
+        room.typeText("RM 9")
+        waitForKeyboardIfPresent(app)
+        XCTAssertTrue(record.isEnabled)
+        captureBoard("Add ready")
+        record.tap()
+        XCTAssertTrue(app.navigationBars["RM 9"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.segmentedControls.buttons["Record"].isSelected)
+        XCTAssertTrue(app.staticTexts["Left ankle pain"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
+        XCTAssertTrue(element(app, containing: "Ambient recording needs granted consent").exists)
+        captureBoard("Add consent")
+    }
+
+    @MainActor
+    func testAddPatientRoomLimitDisablesBothActionsUntilCorrected() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "emptyShift"]
+        app.launch()
+        let addPatient = app.buttons["Add patient"]
+        XCTAssertTrue(addPatient.waitForExistence(timeout: 10))
+        addPatient.tap()
+        let complaint = app.textFields["Chief complaint"]
+        XCTAssertTrue(complaint.waitForExistence(timeout: 5))
+        complaint.tap()
+        complaint.typeText("Synthetic")
+        waitForKeyboardIfPresent(app)
+        let record = app.buttons["Create and record"]
+        let room = app.textFields["Room label (optional)"]
+        room.tap()
+        room.typeText(String(repeating: "A", count: 129))
+        XCTAssertFalse(record.isEnabled)
+        XCTAssertFalse(app.buttons["Create only"].isEnabled)
+        captureBoard("Add validation")
+        room.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(record.isEnabled)
+        XCTAssertTrue(app.buttons["Create only"].isEnabled)
+    }
+
+    @MainActor
+    func testAddPatientOfflineDuringRecording() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "offlineQueue", "-appearancePreference", "dark"]
+        app.launch()
+        let addPatient = app.buttons["Add patient"]
+        XCTAssertTrue(addPatient.waitForExistence(timeout: 10))
+        addPatient.tap()
+        let complaint = app.textFields["Chief complaint"]
+        XCTAssertTrue(complaint.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "saved on this phone").exists)
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.isHittable)
+        let strip = app.descendants(matching: .any).matching(identifier: "liveRecording").allElementsBoundByIndex
+        XCTAssertTrue(strip.contains { $0.frame.minY >= cancel.frame.maxY && $0.frame.maxY <= complaint.frame.minY })
+        complaint.tap()
+        complaint.typeText("Synthetic")
+        waitForKeyboardIfPresent(app)
+        captureBoard("Add offline")
+        app.buttons["Create and record"].tap()
+        XCTAssertTrue(app.navigationBars["Patient 6"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(app.segmentedControls.buttons["Record"].isSelected)
+    }
+
+    @MainActor
+    func testAddPatientLargestTextAndCancel() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "emptyShift", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+        let addPatient = app.buttons["Add patient"]
+        XCTAssertTrue(addPatient.waitForExistence(timeout: 10))
+        addPatient.tap()
+        let complaint = app.textFields["Chief complaint"]
+        XCTAssertTrue(complaint.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create and record"].isHittable)
+        captureBoard("Add large")
+        complaint.tap()
+        complaint.typeText("Synthetic")
+        waitForKeyboardIfPresent(app)
+        XCTAssertTrue(app.buttons["Create and record"].isEnabled)
+        captureBoard("Add large typing")
+        scrollToCreateOnly(app)
+        captureBoard("Add large actions")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(complaint.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["patientRow"].exists)
+    }
+
+    @MainActor
+    private func scrollToCreateOnly(_ app: XCUIApplication) {
+        let createOnly = app.buttons["Create only"]
+        let record = app.buttons["Create and record"]
+        // At AX5 the keyboard leaves room for only a few lines per scroll.
+        for _ in 0..<5 {
+            if createOnly.isHittable && createOnly.frame.maxY <= record.frame.minY { break }
+            let bottom = record.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            bottom.withOffset(CGVector(dx: 0, dy: -24)).press(
+                forDuration: 0.05, thenDragTo: bottom.withOffset(CGVector(dx: 0, dy: -215))
+            )
+        }
+        XCTAssertTrue(createOnly.isHittable)
+        XCTAssertLessThanOrEqual(createOnly.frame.maxY, record.frame.minY)
+    }
+
+    @MainActor
+    func testRepeatedPatientSaveFailureAtLargestTextSize() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "emptyShift", "-ErNoteAddPatientFailure",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["Create and record"].waitForExistence(timeout: 10))
+        for attempt in 1...2 {
+            scrollToCreateOnly(app)
+            app.buttons["Create only"].tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 5))
+            XCTAssertTrue(alert.staticTexts["The local store could not be read or saved."].exists)
+            captureBoard("Add failure \(attempt)")
+            alert.buttons["OK"].tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(app.textFields["Chief complaint"].value as? String, "Left ankle pain")
+            XCTAssertEqual(app.textFields["Room label (optional)"].value as? String, "RM 4")
+        }
+    }
+
+    @MainActor
+    private func openSwitcher(_ app: XCUIApplication) -> XCUIElementQuery {
+        let open = app.buttons["Switch patient"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let rows = app.buttons.matching(identifier: "switchRow")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        return rows
+    }
+
+    @MainActor
+    func testSelectOnlyStopsTheRecordingAndOpensTheChart() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "dark"]
+        app.launch()
+        let rows = openSwitcher(app)
+        XCTAssertEqual(rows.count, 4, "the active patient is named, not offered")
+        XCTAssertTrue(element(app, containing: "Switching stops the RM 7 recording").exists)
+        XCTAssertTrue(element(app, containing: "Consent does not carry over").exists)
+        XCTAssertTrue(element(app, containing: "Choose a patient.").exists)
+        let select = app.buttons["Select only"]
+        XCTAssertFalse(select.isEnabled)
+        XCTAssertFalse(app.buttons["Switch and record"].isEnabled)
+        captureBoard("Switch open")
+
+        let row = rows.matching(NSPredicate(format: "label BEGINSWITH 'RM 4,'")).firstMatch
+        row.tap()
+        XCTAssertTrue(row.isSelected)
+        XCTAssertTrue(element(app, containing: "Either action stops RM 7. Switch and record starts RM 4.").exists)
+        captureBoard("Switch chosen")
+        select.tap()
+        XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let active = app.buttons.matching(identifier: "patientRow").matching(NSPredicate(format: "label CONTAINS 'Active'"))
+        XCTAssertTrue(active.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(active.count, 1)
+        XCTAssertTrue(active.firstMatch.label.hasPrefix("RM 4,"))
+    }
+
+    @MainActor
+    func testSwitchAndRecordFromAChartStartsThatPatient() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        chart.tap()
+        XCTAssertTrue(app.navigationBars["RM 12"].waitForExistence(timeout: 5))
+        let rows = openSwitcher(app)
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("RM 12,"))
+        XCTAssertTrue(rows.firstMatch.isSelected)
+        captureBoard("Switch from chart")
+        app.buttons["Switch and record"].tap()
+        XCTAssertTrue(app.staticTexts["Recording RM 12"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Record"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Record"].isSelected)
+        captureBoard("Switch recording")
+        // One step back, however many charts were open.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMissingConsentOpensConsentAndLeavesTheRecordingAlone() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "dark"]
+        app.launch()
+        let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        chart.tap()
+        let record = app.segmentedControls.buttons["Record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        record.tap()
+        element(app, containing: "Ambient consent").tap()
+        app.buttons["Unknown"].tap()
+        app.segmentedControls.buttons["Note"].tap()
+        _ = openSwitcher(app)
+        XCTAssertTrue(
+            element(app, containing: "opens consent for RM 4 first. Select only stops RM 7.").waitForExistence(timeout: 5)
+        )
+        captureBoard("Switch consent, recording")
+        app.buttons["Switch and record"].tap()
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        XCTAssertTrue(record.isSelected)
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "nobody was selected")
+    }
+
+    @MainActor
+    func testARecordingThatCannotStartSaysWhatStopped() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "storageLow", "-appearancePreference", "light"]
+        app.launch()
+        openSwitcher(app).firstMatch.tap()
+        app.buttons["Switch and record"].tap()
+        let alert = app.alerts["RM 4 is not recording"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'The recording for RM 7 stopped.'")
+        ).firstMatch.exists)
+        captureBoard("Switch not recording")
+        alert.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Record"].isSelected)
+        XCTAssertFalse(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertFalse(app.staticTexts["Recording RM 4"].exists)
+    }
+
+    @MainActor
+    func testUnfinishedStopBlocksRecordingUntilSomeoneIsSelected() {
+        for (size, reason) in [
+            ("L", "The recording for RM 7 has not finished stopping."), ("AccessibilityXXXL", "RM 7 is stopping.")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-ErNoteFixture", "stopping", "-appearancePreference", "light",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
+            ]
+            app.launch()
+            // Open from a chart: at the largest size the board's second action follows the roster.
+            let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+            XCTAssertTrue(chart.waitForExistence(timeout: 10))
+            if size != "L" { app.swipeUp() }
+            chart.tap()
+            let row = openSwitcher(app).firstMatch
+            let record = app.buttons["Switch and record"]
+            for _ in 0..<6 where row.frame.midY > record.frame.minY { app.swipeUp() }
+            row.tap()
+            XCTAssertTrue(app.staticTexts[reason].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(record.isEnabled)
+            Thread.sleep(forTimeInterval: 1)
+            captureBoard("Switch stopping \(size)")
+            let select = app.buttons["Select only"]
+            if size != "L" {
+                // It follows the list. Scroll until the pinned caption no longer covers it.
+                let pinned = app.staticTexts[reason]
+                for _ in 0..<15 where select.frame.maxY > pinned.frame.minY { app.swipeUp() }
+                XCTAssertLessThanOrEqual(select.frame.maxY, pinned.frame.minY)
+            }
+            select.tap()
+            XCTAssertTrue(select.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.navigationBars["RM 4"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testBoardActionsStackWhenTheirTitlesDoNotFit() {
+        for (size, stacked) in [("L", false), ("XXXL", true)] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-ErNoteFixture", "fivePatients", "-appearancePreference", "light",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
+            ]
+            app.launch()
+            let add = app.buttons["Add patient"], open = app.buttons["Switch patient"]
+            XCTAssertTrue(open.waitForExistence(timeout: 10))
+            if stacked {
+                XCTAssertLessThanOrEqual(add.frame.maxY, open.frame.minY, "the primary action comes first")
+            } else {
+                XCTAssertEqual(add.frame.minY, open.frame.minY, accuracy: 1)
+            }
+            captureBoard("Board \(size)")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testLockedNoteCanBeSelectedButNotRecorded() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients"]
+        app.launch()
+        let rows = openSwitcher(app)
+        rows.matching(NSPredicate(format: "label BEGINSWITH 'RM 3,'")).firstMatch.tap()
+        XCTAssertTrue(element(app, containing: "Recording is locked for RM 3. Select only stops RM 7.").exists)
+        XCTAssertFalse(app.buttons["Switch and record"].isEnabled)
+        XCTAssertTrue(app.buttons["Select only"].isEnabled)
+        captureBoard("Switch locked")
+    }
+
+    @MainActor
+    func testInterruptedRecordingIsRecoveredBeforeSwitching() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "interrupted"]
+        app.launch()
+        let rows = openSwitcher(app)
+        rows.firstMatch.tap()
+        XCTAssertFalse(app.buttons["Select only"].isEnabled)
+        XCTAssertFalse(app.buttons["Switch and record"].isEnabled)
+        XCTAssertTrue(element(app, containing: "Recover the recording for RM 7 first.").exists)
+        captureBoard("Switch interrupted")
+        app.buttons["Open RM 7"].tap()
+        XCTAssertTrue(app.navigationBars["RM 7"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Recover recording"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSwitchPatientLargestText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "fivePatients", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+        // Open from a chart: at this size the board's second action follows the whole roster.
+        let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        app.swipeUp()
+        chart.tap()
+        let row = openSwitcher(app).firstMatch
+        // The open chart's row is below the screen, so it must not start chosen.
+        XCTAssertFalse(row.isSelected)
+        let record = app.buttons["Switch and record"]
+        XCTAssertFalse(record.isEnabled)
+        XCTAssertGreaterThan(record.frame.height, 120, "the title wraps to two full lines")
+        XCTAssertTrue(app.staticTexts["Choose a patient."].firstMatch.isHittable, "the reason stays beside the button")
+        captureBoard("Switch large")
+        for _ in 0..<6 where row.frame.midY > record.frame.minY { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(row.isSelected)
+        XCTAssertTrue(record.isEnabled)
+        XCTAssertTrue(app.staticTexts["Starts RM 4."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Starts RM 4."].isHittable)
+        Thread.sleep(forTimeInterval: 1) // Let the choice settle for the screenshot.
+        captureBoard("Switch large chosen")
+        let select = app.buttons["Select only"]
+        for _ in 0..<12 where !(select.isHittable && select.frame.maxY <= record.frame.minY) { app.swipeUp() }
+        XCTAssertTrue(select.isHittable)
+        captureBoard("Switch large actions")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(select.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "cancelling changes nothing")
+    }
+
+    @MainActor
+    private func createOnly(_ app: XCUIApplication, complaint text: String, room label: String) {
+        app.buttons["Add patient"].tap()
+        let complaint = app.textFields["Chief complaint"]
+        XCTAssertTrue(complaint.waitForExistence(timeout: 5))
+        complaint.tap()
+        complaint.typeText(text)
+        waitForKeyboardIfPresent(app)
+        let room = app.textFields["Room label (optional)"]
+        room.tap()
+        room.typeText(label)
+        waitForKeyboardIfPresent(app)
+        app.buttons["Create only"].tap()
+        XCTAssertTrue(complaint.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSwitchPatientOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launch()
+        let start = app.buttons["Start shift"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Switch patient"].exists)
+
+        createOnly(app, complaint: "Left ankle pain", room: "RM 9")
+        var rows = openSwitcher(app)
+        XCTAssertTrue(element(app, containing: "No patient is active.").exists)
+        rows.firstMatch.tap()
+        app.buttons["Select only"].tap()
+        XCTAssertTrue(app.navigationBars["RM 9"].waitForExistence(timeout: 5))
+
+        // The only patient is already active, so the sheet offers the next useful step.
+        app.buttons["Switch patient"].tap()
+        XCTAssertTrue(element(app, containing: "Nobody to switch to").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "RM 9 is the only patient on this shift.").exists)
+        captureBoard("Switch nobody")
+        app.buttons["Cancel"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+
+        createOnly(app, complaint: "Headache", room: "RM 2")
+        rows = openSwitcher(app)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(element(app, containing: "RM 9 is active. Nothing is recording.").exists)
+        rows.firstMatch.tap()
+        XCTAssertTrue(element(app, containing: "opens consent for RM 2 first").exists)
+        captureBoard("Switch consent")
+        app.buttons["Switch and record"].tap()
+        XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
+        let record = app.segmentedControls.buttons["Record"]
+        XCTAssertTrue(record.isSelected)
+        XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
+        // Asking again from another page of the same chart comes back to consent.
+        app.segmentedControls.buttons["Chart"].tap()
+        XCTAssertFalse(record.isSelected)
+        app.buttons["Switch patient"].tap()
+        XCTAssertTrue(app.buttons["Switch and record"].waitForExistence(timeout: 5))
+        app.buttons["Switch and record"].tap()
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        XCTAssertTrue(record.isSelected)
+        // Looking at consent did not move the active patient.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let active = app.buttons.matching(identifier: "patientRow").matching(NSPredicate(format: "label CONTAINS 'Active'"))
+        XCTAssertTrue(active.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(active.firstMatch.label.hasPrefix("RM 9,"))
+    }
+
+    @MainActor
+    func testNobodyToSwitchToLeadsToAddPatient() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "emptyShift"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 10))
+        createOnly(app, complaint: "Synthetic", room: "RM 4")
+        openSwitcher(app).firstMatch.tap()
+        app.buttons["Select only"].tap()
+        XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+        app.buttons["Switch patient"].tap()
+        XCTAssertTrue(element(app, containing: "Nobody to switch to").waitForExistence(timeout: 5))
+        app.buttons["Add patient"].tap()
+        XCTAssertTrue(app.textFields["Chief complaint"].waitForExistence(timeout: 5))
     }
 
     @MainActor

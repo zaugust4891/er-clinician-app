@@ -101,15 +101,18 @@ final class WorkspaceModel: ObservableObject {
         }
     }
 
-    func createPatient(displayLabel: String, chiefComplaint: String) async {
+    @discardableResult
+    func createPatient(displayLabel: String, chiefComplaint: String) async -> UUID? {
+        var createdID: UUID?
         await perform(.createPatient) {
-            _ = try await service.createPatient(
+            createdID = try await service.createPatient(
                 displayLabel: displayLabel,
                 chiefComplaint: chiefComplaint
             )
             // A newly registered patient would be hidden by either note filter.
             boardFilter = .all
         }
+        return createdID
     }
 
     func selectPatient(_ id: UUID) async {
@@ -124,9 +127,21 @@ final class WorkspaceModel: ObservableObject {
         await perform(.mode(id)) { try await service.setCaptureMode(mode, for: id) }
     }
 
-    func startRecording(for id: UUID) async {
+    @discardableResult
+    func startRecording(for id: UUID) async -> SwitchResult {
+        var needsConsent = false
         await perform(.recording(id)) {
-            if service.snapshot.selectedPatientID != id {
+            let before = service.snapshot
+            guard let target = before.patients.first(where: { $0.id == id }) else {
+                throw FfiError.InvalidState
+            }
+            let recorder = RecorderPresentation(target, in: before, capabilities: service.capabilities)
+            if recorder.block == .consent {
+                needsConsent = true
+                return
+            }
+            guard recorder.canStart else { throw FfiError.InvalidState }
+            if before.selectedPatientID != id {
                 try await service.selectPatient(id)
             }
             // Selection can stop another recorder. Read this patient's consent
@@ -138,6 +153,26 @@ final class WorkspaceModel: ObservableObject {
                   patient.canRecord else { throw FfiError.InvalidState }
             try await service.startRecording(for: id)
         }
+        if needsConsent { return .needsConsent }
+        guard snapshot.selectedPatientID == id else { return .notSwitched }
+        return snapshot.patients.first { $0.id == id }?.recorder == .recording ? .switched : .notRecording
+    }
+
+    enum SwitchResult: Equatable {
+        case switched
+        case needsConsent
+        /// The active patient is unchanged.
+        case notSwitched
+        /// The patient is active, so any earlier recording has stopped, but theirs did not start.
+        case notRecording
+    }
+
+    /// The switch sheet's two actions. The result comes from the acknowledged snapshot, because
+    /// a start can fail after the selection already stopped the other recording.
+    func switchPatient(to id: UUID, recording: Bool) async -> SwitchResult {
+        if recording { return await startRecording(for: id) }
+        await selectPatient(id)
+        return snapshot.selectedPatientID == id ? .switched : .notSwitched
     }
 
     func pauseRecording(for id: UUID) async {

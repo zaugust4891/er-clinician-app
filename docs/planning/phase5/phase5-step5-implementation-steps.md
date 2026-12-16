@@ -684,12 +684,33 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   banner. VoiceOver announces a change of status, not each count. The sync strings, including
   the old board literals, are now in the String Catalog. New fixtures: `networkBlocked`,
   `signInNeeded`.
-- [ ] **5.3.6 — Add patient sheet** (Claude). Chief complaint and room label; the core's limits
+- [x] **5.3.6 — Add patient sheet** (Claude). Chief complaint and room label; the core's limits
   (1,024 and 128 bytes) enforced in the form; **Create and record** and **Create only**. The
   patient exists locally at once; nothing waits on the server.
-- [ ] **5.3.7 — Switch patient sheet** (Claude). Recent first, then everyone else. **Select
+  The form checks UTF-8 bytes and keeps the complaint verbatim. A blank room uses the
+  roster fallback. **Create only** returns to All. **Create and record** opens the new
+  visit's Record tab using the ID from the local save. Until 5.5, the existing consent
+  and mode controls lead to **Record** or **Switch and record**. Opening the tab leaves
+  any live recording with its patient. A failed save keeps both fields for retry.
+  Try `-ErNoteFixture offlineQueue` to add a patient while RM 7 is recording.
+- [x] **5.3.7 — Switch patient sheet** (Claude). Recent first, then everyone else. **Select
   only** and **Switch and record**. While something is recording, a banner states that selecting
   anyone stops that recording first and that consent does not carry over.
+  Open it from **Switch patient** on the board or **Switch** on any chart. Choosing a row
+  changes nothing; only the two actions do. The sheet names the active patient and leaves
+  them out of the list. *Recent* is the three patients with the latest activity, and a
+  chart's own patient comes first and starts chosen. The order is fixed while the sheet is
+  open, so a sync cannot move a row under a finger.
+  - **Select only** opens the note. **Switch and record** opens the Record tab.
+  - Without ambient consent, **Switch and record** opens that patient's consent controls.
+    It neither selects them nor stops the live recording.
+  - A locked note can be selected but not recorded. An interrupted recording blocks both
+    actions until it is recovered, as the core does; the banner opens that chart.
+  - If the new recording cannot start, an alert says so and names the recording that stopped.
+  - At accessibility text sizes nobody starts chosen, because the rows begin off screen. A
+    short caption stays beside the pinned button; the full one follows the list.
+  - Try `-ErNoteFixture fivePatients` for a live recording, `interrupted` for the block
+    and `storageLow` for the alert.
 - [ ] **5.3.8 — End-shift closeout** (Claude). Three tiles (signed, unsigned, processing); a
   "needs you before you leave" list of closeout rows with the blocking reason and a shortcut
   into review; a "done" list; **End shift** names how many notes stay unsigned. Offline variant

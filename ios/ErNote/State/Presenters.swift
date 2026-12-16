@@ -86,10 +86,21 @@ struct RosterRow: Identifiable {
 }
 
 struct RecorderPresentation {
+    /// Why this patient can't be recorded now. The same order as the checks before Record.
+    enum Block {
+        /// No recorder in the build, no microphone, or this patient is already being recorded.
+        case notReady
+        case locked, consent
+        /// Another recording was interrupted or has not finished stopping.
+        case unfinished
+        case notNow
+    }
+
     let line: String
     let hint: String?
     let action: String
-    let canStart: Bool
+    let block: Block?
+    var canStart: Bool { block == nil }
 
     static func current(_ snapshot: DeviceSnapshot) -> RosterRow? {
         guard let live = snapshot.patients.first(where: { $0.recorder == .recording }) else { return nil }
@@ -108,22 +119,22 @@ struct RecorderPresentation {
         }
         let switching = snapshot.selectedPatientID != patient.id
         let other = Self.current(snapshot)
-        action = switching && other != nil ? "Switch and record" : (patient.recorder == .paused ? "Resume" : "Record")
+        action = switching && other != nil
+            ? Copy.SwitchPatient.record : (patient.recorder == .paused ? "Resume" : "Record")
         let ready = patient.recorder == .ready || patient.recorder == .paused
         if !ready || !capabilities.recording {
-            hint = nil
+            (block, hint) = (.notReady, nil)
         } else if patient.phase == .signed || patient.phase == .pendingSignOff {
-            hint = "Recording is locked for this note."
+            (block, hint) = (.locked, "Recording is locked for this note.")
         } else if patient.captureMode == .ambient && patient.consent != .granted {
-            hint = Copy.Recorder.consentHint
+            (block, hint) = (.consent, Copy.Recorder.consentHint)
         } else if snapshot.patients.contains(where: { $0.recorder == .interrupted || $0.recorder == .pendingStop }) {
-            hint = "Finish the interrupted recording first."
+            (block, hint) = (.unfinished, "Finish the interrupted recording first.")
         } else if !switching && !patient.canRecord {
-            hint = Copy.Recorder.unavailableHint
+            (block, hint) = (.notNow, Copy.Recorder.unavailableHint)
         } else {
-            hint = nil
+            (block, hint) = (nil, nil)
         }
-        canStart = ready && capabilities.recording && hint == nil
     }
 }
 

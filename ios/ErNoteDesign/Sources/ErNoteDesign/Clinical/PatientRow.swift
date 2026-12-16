@@ -18,13 +18,17 @@ public struct PatientRow: View {
     private let variant: Variant
     private let pipeline: [PipelineStage]
     private let pipelineDetail: String?
+    private let chosen: Bool?
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .title) private var roomColumn: CGFloat = 84
 
+    /// - Parameter chosen: nil when the row is not one of several choices. The enclosing button
+    ///   adds the selected trait. `active` is the core's patient; `chosen` is only this tap.
     public init(
         room: String, complaint: String, phase: NotePhaseToken, active: Bool,
         encounters: UInt32, elapsed: TimeInterval?, status: String, symbol: Symbol,
         tone: Tone = .neutral, variant: Variant = .board,
-        pipeline: [PipelineStage] = [], pipelineDetail: String? = nil
+        pipeline: [PipelineStage] = [], pipelineDetail: String? = nil, chosen: Bool? = nil
     ) {
         self.room = room
         self.complaint = complaint
@@ -38,25 +42,33 @@ public struct PatientRow: View {
         self.variant = variant
         self.pipeline = pipeline
         self.pipelineDetail = pipelineDetail
+        self.chosen = chosen
     }
 
     public var body: some View {
-        Card(active ? .active : .standard, padding: Metrics.Space.md) {
+        Card(chosen == true ? .selected : active ? .active : .standard, padding: Metrics.Space.md) {
             VStack(alignment: .leading, spacing: Metrics.Space.sm) {
                 if variant == .switcher && !size.isAccessibilitySize {
-                    HStack(spacing: Metrics.Space.md) {
-                        roomBlock
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.md) {
+                        // One column for "RM 4" and "RM 12", so the complaints line up.
+                        roomBlock.frame(minWidth: roomColumn, alignment: .leading)
                         VStack(alignment: .leading, spacing: Metrics.Space.xs) {
                             complaintLine
                             metadata
                             statusLine
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        PhaseBadge(phase, variant: .compact)
+                        VStack(alignment: .trailing, spacing: Metrics.Space.sm) {
+                            PhaseBadge(phase, variant: .compact)
+                            choiceMark
+                        }
                     }
                 } else {
                     pair {
-                        roomBlock
+                        HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.sm) {
+                            roomBlock
+                            choiceMark
+                        }
                     } trailing: {
                         PhaseBadge(phase)
                     }
@@ -91,6 +103,17 @@ public struct PatientRow: View {
         RowPair {
             leading()
             trailing()
+        }
+    }
+
+    /// Keeps its place when the row is not chosen, so choosing never moves the text.
+    @ViewBuilder
+    private var choiceMark: some View {
+        if let chosen {
+            Symbol.selected.image
+                .font(TypeRole.headline.font)
+                .foregroundStyle(Palette.Accent.text)
+                .opacity(chosen ? 1 : 0)
         }
     }
 

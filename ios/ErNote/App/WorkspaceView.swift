@@ -34,13 +34,37 @@ struct WorkspaceView: View {
             if !model.loaded && model.availability != .coreUnavailable { await model.load() }
         }
         .sheet(item: $router.sheet) { sheet in
-            Group {
-                switch sheet {
-                case .addPatient: AddPatientSheet(model: model)
-                case .preference(let item): PreferenceEditor(model: model, preference: item)
+            switch sheet {
+            case .addPatient:
+                AddPatientSheet(
+                    liveStrip: LiveStrip(model: model),
+                    recordingAvailable: model.capabilities.recording,
+                    offline: ["offline", "network_blocked"].contains(model.snapshot.sync.status),
+                    failure: model.errors[.createPatient]
+                ) { draft, intent in
+                    guard let id = await model.createPatient(
+                        displayLabel: draft.displayLabel, chiefComplaint: draft.complaint
+                    ) else { return false }
+                    router.sheet = nil
+                    if intent == .record {
+                        // Visit the consent controls without moving a live recording.
+                        router.showPatient(id, page: .record)
+                    }
+                    return true
                 }
+            case .switchPatient:
+                SwitchPatientSheet(
+                    model: model, viewing: router.viewedPatientID,
+                    showPatient: { router.showPatient($0, page: $1) },
+                    addPatient: {
+                        model.clearError(.createPatient)
+                        router.sheet = .addPatient
+                    }
+                )
+            case .preference(let item):
+                PreferenceEditor(model: model, preference: item)
+                    .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
         }
         #if DEBUG
         .fullScreenCover(item: $router.cover) { _ in
@@ -56,15 +80,19 @@ struct WorkspaceView: View {
 
     @ViewBuilder private func destination(_ route: Router.Route) -> some View {
         switch route {
-        case .patient(let id):
+        case .patient(let id, _):
             if let patient = model.snapshot.patients.first(where: { $0.id == id }),
                let row = RosterRow.rows(model.snapshot).first(where: { $0.id == id }) {
                 Form {
-                    PatientWorkspace(model: model, patient: patient)
+                    PatientWorkspace(model: model, patient: patient, page: $router.page)
                 }
                 .id(id)
                 .navigationTitle(row.label)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    Button(Copy.SwitchPatient.short) { router.sheet = .switchPatient }
+                        .accessibilityLabel(Copy.SwitchPatient.title)
+                }
             } else {
                 EmptyState(title: "Patient unavailable", message: "Return to the shift board.")
             }

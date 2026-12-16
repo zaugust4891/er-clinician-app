@@ -7,7 +7,8 @@ import ErNoteKit
 struct PatientWorkspace: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
-    @State private var page = "Note"
+    enum Page: Hashable { case record, note, chart }
+    @Binding var page: Page
     @State private var category = ContextCategory.history
     @State private var contextText = ""
     #if DEBUG
@@ -31,15 +32,15 @@ struct PatientWorkspace: View {
             if patient.phase == .signed { StatusBanner(.info, title: "Signed note") }
             ActionErrors(model: model, actions: [.preview(patient.id)])
             Picker("Workspace", selection: $page) {
-                Text("Record").tag("Record")
-                Text("Note").tag("Note")
-                Text("Chart").tag("Chart")
+                Text("Record").tag(Page.record)
+                Text("Note").tag(Page.note)
+                Text("Chart").tag(Page.chart)
             }
             .pickerStyle(.segmented)
         }
 
         switch page {
-        case "Record":
+        case .record:
             Section("Recording") {
                 Picker("Ambient consent", selection: Binding(
                     get: { patient.consent },
@@ -79,7 +80,7 @@ struct PatientWorkspace: View {
                         .disabled(model.isWorking)
                 }
             }
-        case "Chart":
+        case .chart:
             Section("Chart context") {
                 Text("EMR disconnected • manual and synthetic context only")
                 ForEach(patient.objectiveItems, id: \.id) { Text($0.summary) }
@@ -122,7 +123,7 @@ struct PatientWorkspace: View {
                     contextText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
             }
-        default:
+        case .note:
             Section {
                 NoteEditor(model: model, patientID: patient.id)
                 if !patient.sections.isEmpty {

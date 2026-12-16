@@ -19,7 +19,9 @@ struct BoardView: View {
             case .startShift:
                 Task { await model.startShift() }
             }
-        })
+        }, secondary: board.canSwitch ? DockAction(Copy.SwitchPatient.title, kind: .secondary) {
+            router.sheet = .switchPatient
+        } : nil)
     }
 
     var body: some View {
@@ -70,14 +72,7 @@ struct BoardView: View {
                 VStack(spacing: Metrics.Space.sm) {
                     ForEach(rows) { row in
                         NavigationLink(value: Router.Route.patient(row.id)) {
-                            TimelineView(.periodic(from: .now, by: row.refreshInterval)) { tick in
-                                PatientRow(
-                                    room: row.label, complaint: row.complaint, phase: row.phase,
-                                    active: row.active, encounters: row.encounterCount, elapsed: row.elapsed(at: tick.date),
-                                    status: row.status(at: tick.date), symbol: row.symbol, tone: row.tone,
-                                    pipeline: row.pipeline?.stages ?? [], pipelineDetail: row.pipeline?.detail
-                                )
-                            }
+                            RosterRowView(row: row)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("patientRow")
@@ -145,36 +140,6 @@ struct BoardView: View {
             }
             if let detail = sync.detail { Text(detail).typeRole(.meta).monospacedDigit() }
             if let audio = sync.audio { Text(audio).typeRole(.meta).monospacedDigit() }
-        }
-    }
-}
-
-struct AddPatientSheet: View {
-    @ObservedObject var model: WorkspaceModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var room = ""
-    @State private var complaint = ""
-
-    private var issue: String? {
-        if complaint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a chief complaint." }
-        if complaint.utf8.count > 1024 { return "Shorten the chief complaint." }
-        if room.utf8.count > 128 { return "Shorten the room label." }
-        return nil
-    }
-
-    var body: some View {
-        SheetScaffold(title: "Add patient", dock: ActionDock(primary: DockAction(
-            "Add patient", isEnabled: issue == nil, isWorking: model.working.contains(.createPatient)
-        ) {
-            Task {
-                await model.createPatient(displayLabel: room.trimmingCharacters(in: .whitespacesAndNewlines),
-                                          chiefComplaint: complaint)
-                if model.errors[.createPatient] == nil { dismiss() }
-            }
-        }, caption: issue), onCancel: { dismiss() }) {
-            LabeledField("Chief complaint", text: $complaint, isMultiline: true)
-            LabeledField("Room (optional)", text: $room, prompt: "RM 4")
-            ActionErrors(model: model, actions: [.createPatient])
         }
     }
 }

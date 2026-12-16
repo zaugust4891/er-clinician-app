@@ -53,7 +53,12 @@ struct ErNoteApp: App {
     @ViewBuilder
     private var root: some View {
         #if DEBUG
-        if let page = UserDefaults.standard.string(forKey: ComponentGallery.launchArgument) {
+        if model.availability == .syntheticPreview,
+           ProcessInfo.processInfo.arguments.contains("-ErNoteAddPatientFailure") {
+            WorkspaceView(model: model).sheet(isPresented: .constant(true)) {
+                addPatientPreview(failure: Copy.Failure.storage.message)
+            }
+        } else if let page = UserDefaults.standard.string(forKey: ComponentGallery.launchArgument) {
             ComponentGallery(initialPage: page)
         } else {
             WorkspaceView(model: model)

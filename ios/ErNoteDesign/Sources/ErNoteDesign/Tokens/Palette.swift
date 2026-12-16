@@ -214,7 +214,8 @@ struct ContrastPair: Hashable {
         for tone in Tone.allCases {
             // Badge and banner text on the soft fill, and tone text straight on a surface.
             pairs.append(ContrastPair(ink: tone.textAsset, surface: tone.softAsset))
-            for surface in [ColorAsset.surfaceBase, .surfaceRaised, .surfaceCard] {
+            // A chosen patient row keeps its status line on the selected surface.
+            for surface in [ColorAsset.surfaceBase, .surfaceRaised, .surfaceCard, .surfaceSelected] {
                 pairs.append(ContrastPair(ink: tone.textAsset, surface: surface))
             }
             // Banner title, body and detail on the soft fill.

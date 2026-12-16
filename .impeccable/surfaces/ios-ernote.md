@@ -6,12 +6,12 @@ related_targets: []
 ---
 
 # E-mDm app shell
-Target: ios/ErNote. Operate, code-led. Phase 5.2 extends the SwiftUI shell. Keep the existing patient tools accessible while the later screens are built.
+Target: ios/ErNote. Operate, code-led. Phase 5.3 extends the shift board. Keep the existing patient tools accessible while the later screens are built.
 
 ## Direction contract
 THESIS: In a busy ED, opening a chart is safe while another patient is recording. Avoid tab bars and implicit patient changes.
 OWN-WORLD: ErNoteDesign grounds, SF text and tabular counts, cyan actions, labelled signals. Follow system light and dark from bright rooms to dim corridors.
-STORY: Check the service mode and sync state, start a shift or open a chart. The recording identity stays visible through a native navigation push. Only explicit recording actions can move it.
-FIRST VIEWPORT: Large E-mDm title with settings menu. Compact mode and sync information above a patient count and plain divided roster, or an empty state. One primary shift action in the bottom dock.
-FORM: seed: none (pinned). “The app launches to an empty board built from the scaffolds.” Use native push and sheet transitions.
+STORY: Check the service mode and sync state, start a shift or open a chart. The recording identity stays visible through a native navigation push. Only explicit recording actions can move it. Create only returns to All. Create and record opens the new visit’s Record tab for consent or solo dictation. Switch patient names what stops before anything does: Select only opens the chart, and Switch and record starts only when that patient may be recorded.
+FIRST VIEWPORT: Large E-mDm title with settings menu. Compact mode and sync information above a patient count and plain divided roster, or an empty state. One primary shift action in the bottom dock. The Add patient sheet puts the complaint above the optional room, field errors beside the entry, and both actions in the dock. The Switch patient sheet keeps the recording strip on top, then one caution naming the patient whose recording stops, then the three most recent patients, then everyone else in roster order. The dock caption names the chosen patient beside the action.
+FORM: seed: none (pinned). “The app launches to an empty board built from the scaffolds.” Use native push and sheet transitions. Preserve the draft on local failure, and allow creation offline.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

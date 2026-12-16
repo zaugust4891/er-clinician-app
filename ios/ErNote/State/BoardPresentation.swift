@@ -28,7 +28,7 @@ struct BoardPresentation {
     enum Action {
         case startShift, addPatient
 
-        var title: String { self == .startShift ? "Start shift" : "Add patient" }
+        var title: String { self == .startShift ? "Start shift" : Copy.AddPatient.title }
         var symbol: Symbol? { self == .addPatient ? .add : nil }
     }
 
@@ -45,6 +45,8 @@ struct BoardPresentation {
     let canSynchronize: Bool
     let canConfigureConnection: Bool
     let canClearSelection: Bool
+    /// Any patient is enough. With only the active one, the sheet says so and offers Add patient.
+    let canSwitch: Bool
     let endShiftMessage: String?
 
     init(_ snapshot: DeviceSnapshot, availability: ServiceAvailability,
@@ -62,11 +64,13 @@ struct BoardPresentation {
             filters = []
             content = .empty(title: "No open shift", message: "Start a shift to add patients and record encounters.")
             canClearSelection = false
+            canSwitch = false
             endShiftMessage = nil
             return
         }
 
         primary = .addPatient
+        canSwitch = !snapshot.patients.isEmpty
         canClearSelection = snapshot.selectedPatientID != nil && !snapshot.patients.contains { $0.recorder == .recording }
         let rows = RosterRow.rows(snapshot)
         let counts = CloseoutCounts(rows: rows)

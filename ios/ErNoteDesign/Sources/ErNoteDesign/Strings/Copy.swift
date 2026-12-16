@@ -96,6 +96,55 @@ public enum Copy {
         case statusSuccess = "status.success"
         case statusLive = "status.live"
 
+        case addPatientTitle = "add_patient.title"
+        case addPatientComplaint = "add_patient.complaint"
+        case addPatientRoom = "add_patient.room"
+        case addPatientRoomExample = "add_patient.room_example"
+        case addPatientRecord = "add_patient.record"
+        case addPatientCreateOnly = "add_patient.create_only"
+        case addPatientMissing = "add_patient.missing"
+        case addPatientShortenComplaint = "add_patient.shorten_complaint"
+        case addPatientShortenRoom = "add_patient.shorten_room"
+        case addPatientInvalidCharacter = "add_patient.invalid_character"
+        case addPatientRecordHint = "add_patient.record_hint"
+        case addPatientOffline = "add_patient.offline"
+        case addPatientSaveFailed = "add_patient.save_failed"
+        case addPatientSaved = "add_patient.saved"
+
+        case switchTitle = "switch_patient.title"
+        case switchShort = "switch_patient.short"
+        case switchSelectOnly = "switch_patient.select_only"
+        case switchRecord = "switch_patient.record"
+        case switchRecent = "switch_patient.recent"
+        case switchOthers = "switch_patient.others"
+        case switchActiveIdle = "switch_patient.active_idle"
+        case switchNoneActive = "switch_patient.none_active"
+        case switchStopsTitle = "switch_patient.stops.title"
+        case switchStopsMessage = "switch_patient.stops.message"
+        case switchInterruptedTitle = "switch_patient.interrupted.title"
+        case switchInterruptedMessage = "switch_patient.interrupted.message"
+        case switchOpen = "switch_patient.open"
+        case switchChoose = "switch_patient.caption.choose"
+        case switchRecords = "switch_patient.caption.records"
+        case switchStopsAndRecords = "switch_patient.caption.stops_and_records"
+        case switchConsent = "switch_patient.caption.consent"
+        case switchSelectStops = "switch_patient.caption.select_stops"
+        case switchLocked = "switch_patient.caption.locked"
+        case switchRecover = "switch_patient.caption.recover"
+        case switchStopping = "switch_patient.caption.stopping"
+        case switchPinnedRecords = "switch_patient.pinned.records"
+        case switchPinnedConsent = "switch_patient.pinned.consent"
+        case switchPinnedLocked = "switch_patient.pinned.locked"
+        case switchPinnedRecover = "switch_patient.pinned.recover"
+        case switchPinnedStopping = "switch_patient.pinned.stopping"
+        case switchEmptyTitle = "switch_patient.empty.title"
+        case switchEmptyMessage = "switch_patient.empty.message"
+        case switchFailed = "switch_patient.failed"
+        case switchNotRecording = "switch_patient.not_recording"
+        case switchStopped = "switch_patient.stopped"
+        case switchSelected = "switch_patient.selected"
+        case switchRecording = "switch_patient.recording"
+
         case commonCancel = "common.cancel"
         case commonWorking = "common.working"
         case commonTryAgain = "common.try_again"
@@ -269,6 +318,76 @@ public enum Copy {
         /// Why Record is disabled.
         public static var consentHint: String { Copy.text(.recordHintConsent) }
         public static var unavailableHint: String { Copy.text(.recordHintUnavailable) }
+    }
+
+    public enum AddPatient {
+        public static var title: String { Copy.text(.addPatientTitle) }
+        public static var complaint: String { Copy.text(.addPatientComplaint) }
+        public static var room: String { Copy.text(.addPatientRoom) }
+        public static var roomExample: String { Copy.text(.addPatientRoomExample) }
+        public static var record: String { Copy.text(.addPatientRecord) }
+        public static var createOnly: String { Copy.text(.addPatientCreateOnly) }
+        public static var missing: String { Copy.text(.addPatientMissing) }
+        public static var shortenComplaint: String { Copy.text(.addPatientShortenComplaint) }
+        public static var shortenRoom: String { Copy.text(.addPatientShortenRoom) }
+        public static var invalidCharacter: String { Copy.text(.addPatientInvalidCharacter) }
+        public static var recordHint: String { Copy.text(.addPatientRecordHint) }
+        public static var offline: String { Copy.text(.addPatientOffline) }
+        public static var saveFailed: String { Copy.text(.addPatientSaveFailed) }
+        public static var saved: String { Copy.text(.addPatientSaved) }
+    }
+
+    /// The switch sheet. Every line that stops or starts a recording names the patient.
+    /// Arguments are roster labels, such as "RM 7" or "Patient 3".
+    public enum SwitchPatient {
+        private static func named(_ key: Key, _ labels: String...) -> String {
+            String(format: Copy.text(key), locale: .current, arguments: labels)
+        }
+
+        public static var title: String { Copy.text(.switchTitle) }
+        /// The same action beside a chart's title, where the full name doesn't fit.
+        public static var short: String { Copy.text(.switchShort) }
+        public static var selectOnly: String { Copy.text(.switchSelectOnly) }
+        public static var record: String { Copy.text(.switchRecord) }
+        public static var recent: String { Copy.text(.switchRecent) }
+        public static var others: String { Copy.text(.switchOthers) }
+
+        /// Who is active while nothing is recording.
+        public static func idle(active: String?) -> String {
+            active.map { named(.switchActiveIdle, $0) } ?? Copy.text(.switchNoneActive)
+        }
+        public static func stopsTitle(_ live: String) -> String { named(.switchStopsTitle, live) }
+        public static var stopsMessage: String { Copy.text(.switchStopsMessage) }
+        public static func interruptedTitle(_ patient: String) -> String { named(.switchInterruptedTitle, patient) }
+        public static var interruptedMessage: String { Copy.text(.switchInterruptedMessage) }
+        public static func open(_ patient: String) -> String { named(.switchOpen, patient) }
+
+        public static var choose: String { Copy.text(.switchChoose) }
+        public static func records(_ patient: String, stopping live: String?) -> String {
+            live.map { named(.switchStopsAndRecords, $0, patient) } ?? named(.switchRecords, patient)
+        }
+        public static func consentFirst(_ patient: String) -> String { named(.switchConsent, patient) }
+        /// Added to a caption that is about Switch and record: the other button still stops this.
+        public static func selectStops(_ live: String) -> String { named(.switchSelectStops, live) }
+        public static func locked(_ patient: String) -> String { named(.switchLocked, patient) }
+        public static func recover(_ patient: String) -> String { named(.switchRecover, patient) }
+        public static func stopping(_ patient: String) -> String { named(.switchStopping, patient) }
+
+        // Short enough to stay pinned above the button at accessibility text sizes.
+        public static func pinnedRecords(_ patient: String) -> String { named(.switchPinnedRecords, patient) }
+        public static func pinnedConsent(_ patient: String) -> String { named(.switchPinnedConsent, patient) }
+        public static func pinnedLocked(_ patient: String) -> String { named(.switchPinnedLocked, patient) }
+        public static func pinnedRecover(_ patient: String) -> String { named(.switchPinnedRecover, patient) }
+        public static func pinnedStopping(_ patient: String) -> String { named(.switchPinnedStopping, patient) }
+
+        public static var emptyTitle: String { Copy.text(.switchEmptyTitle) }
+        public static func emptyMessage(_ patient: String) -> String { named(.switchEmptyMessage, patient) }
+
+        public static var failed: String { Copy.text(.switchFailed) }
+        public static func notRecording(_ patient: String) -> String { named(.switchNotRecording, patient) }
+        public static func stopped(_ patient: String) -> String { named(.switchStopped, patient) }
+        public static func selected(_ patient: String) -> String { named(.switchSelected, patient) }
+        public static func recording(_ patient: String) -> String { named(.switchRecording, patient) }
     }
 
     // MARK: Shared control text

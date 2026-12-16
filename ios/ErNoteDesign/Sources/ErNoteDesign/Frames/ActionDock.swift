@@ -37,18 +37,28 @@ public struct ActionDock: View {
     private let secondary: DockAction?
     private let caption: String?
     private let primarySize: ActionButton.Size
+    private let stacked: Bool
+    private let pinnedCaption: String?
 
-    /// - Parameter primarySize: `.hero` for Record and Pause.
+    /// - Parameters:
+    ///   - primarySize: `.hero` for Record and Pause.
+    ///   - stacked: Always one action per line, for two actions that need their full titles.
+    ///   - pinnedCaption: A few words that stay beside the primary action at accessibility sizes,
+    ///     where the full caption moves into the scrolling content.
     public init(
         primary: DockAction,
         secondary: DockAction? = nil,
         caption: String? = nil,
-        primarySize: ActionButton.Size = .regular
+        primarySize: ActionButton.Size = .regular,
+        stacked: Bool = false,
+        pinnedCaption: String? = nil
     ) {
         self.primary = primary
         self.secondary = secondary
         self.caption = caption
         self.primarySize = primarySize
+        self.stacked = stacked
+        self.pinnedCaption = pinnedCaption
     }
 
     public var body: some View {
@@ -56,10 +66,15 @@ public struct ActionDock: View {
             if let caption {
                 captionView(caption)
             }
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: Metrics.Space.sm) { buttons }
+            if stacked || typeSize.isAccessibilitySize {
+                column
             } else {
-                HStack(spacing: Metrics.Space.sm) { buttons }
+                // Side by side only while both titles fit on one line. At the larger text sizes
+                // half a screen wraps them.
+                ViewThatFits(in: .horizontal) {
+                    row
+                    column
+                }
             }
         }
         .padding(.horizontal, Metrics.gutter)
@@ -82,7 +97,7 @@ public struct ActionDock: View {
 
     /// The dock with only its primary action, for pinning at accessibility sizes.
     var primaryOnly: ActionDock {
-        ActionDock(primary: primary, primarySize: primarySize)
+        ActionDock(primary: primary, caption: pinnedCaption, primarySize: primarySize)
     }
 
     var hasOverflow: Bool {
@@ -111,12 +126,23 @@ public struct ActionDock: View {
         .foregroundStyle(Palette.Ink.secondary)
     }
 
-    @ViewBuilder
-    private var buttons: some View {
-        if let secondary {
-            button(secondary, size: primarySize)
+    private var row: some View {
+        HStack(spacing: Metrics.Space.sm) {
+            if let secondary {
+                button(secondary, size: primarySize)
+            }
+            button(primary, size: primarySize)
         }
-        button(primary, size: primarySize)
+    }
+
+    /// The primary action comes first in every stacked dock.
+    private var column: some View {
+        VStack(spacing: Metrics.Space.sm) {
+            button(primary, size: primarySize)
+            if let secondary {
+                button(secondary, size: .regular)
+            }
+        }
     }
 
     private func button(_ item: DockAction, size: ActionButton.Size) -> some View {

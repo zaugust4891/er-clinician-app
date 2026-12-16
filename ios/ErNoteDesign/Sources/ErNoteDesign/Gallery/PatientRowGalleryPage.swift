@@ -20,6 +20,16 @@ struct PatientRowGalleryPage: View {
                            active: false, encounters: 0, elapsed: 30,
                            status: "No encounters yet", symbol: .phaseRegistered, variant: .switcher)
             }
+            GallerySection("Switcher, choosing") {
+                PatientRow(room: "RM 12", complaint: "Shortness of breath", phase: .finalizing,
+                           active: false, encounters: 4, elapsed: 7320,
+                           status: "Draft awaiting review", symbol: .phaseFinalizing, tone: .info,
+                           variant: .switcher, chosen: true)
+                PatientRow(room: "RM 3", complaint: "Headache", phase: .pendingSignOff,
+                           active: false, encounters: 2, elapsed: 2880,
+                           status: "Ready to sign", symbol: .phasePendingSignOff, tone: .caution,
+                           variant: .switcher, chosen: false)
+            }
             GallerySection("Closeout") {
                 PatientRow(room: "RM 12", complaint: "Shortness of breath", phase: .finalizing,
                            active: false, encounters: 4, elapsed: 7320,

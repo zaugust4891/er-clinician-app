@@ -6,13 +6,14 @@ import SwiftUI
 ///
 /// Present it with `.sheet`. Swipe-to-dismiss stays on; a sheet that would lose typed text
 /// should add `.interactiveDismissDisabled` itself.
-public struct SheetScaffold<Content: View>: View {
+public struct SheetScaffold<Banner: View, Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let subtitle: String?
     private let detents: Set<PresentationDetent>
     private let dock: ActionDock?
     private let onCancel: () -> Void
+    private let banner: Banner
     private let content: Content
 
     public init(
@@ -21,6 +22,7 @@ public struct SheetScaffold<Content: View>: View {
         detents: Set<PresentationDetent> = [.large],
         dock: ActionDock? = nil,
         onCancel: @escaping () -> Void,
+        @ViewBuilder banner: () -> Banner = { EmptyView() },
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
@@ -28,6 +30,7 @@ public struct SheetScaffold<Content: View>: View {
         self.detents = detents
         self.dock = dock
         self.onCancel = onCancel
+        self.banner = banner()
         self.content = content()
     }
 
@@ -52,6 +55,8 @@ public struct SheetScaffold<Content: View>: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Palette.Surface.raised)
+            // Outside the stack a live strip covers Cancel and the sheet title.
+            .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { banner } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let dock {
                     typeSize.isAccessibilitySize ? dock.primaryOnly : dock

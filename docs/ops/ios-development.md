@@ -19,13 +19,15 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 |---|---|
 | None | The protected local store. The microphone is requested on Record. |
 | `-ErNoteFixture fivePatients` | A deterministic in-memory roster with RM 7 recording. Open RM 4 to verify the microphone stays with RM 7. |
+| `-ErNoteFixture interrupted` | RM 7's recording was interrupted. **Switch patient** blocks both actions until RM 7 is recovered. |
+| `-ErNoteFixture storageLow` | Selecting works, then every recording fails to start. Use **Switch and record** to see the alert. |
 | `-ErNoteFixture processing` | Five patients in roster order. RM 7 awaits a transcript, RM 4 awaits upload and RM 12 awaits a merge. |
 | `-ErNoteFixture offlineQueue` | The board's offline banner under the recording strip: 11 changes queued and the last sync time. `networkBlocked`, `signInNeeded` and `syncConflict` show the other three sync banners. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
 
 The other fixture names are `emptyShift`, `mdmRunning`, `staleDraft`,
-`pendingSignOff`, `signed` and `derivedDocumentReady`. Unknown fixture names
+`pendingSignOff`, `signed`, `stopping` and `derivedDocumentReady`. Unknown fixture names
 fail closed. All test launch arguments
 are ignored in Release. The Debug mode label distinguishes synthetic previews
 from a local core and a configured local server. Only the latter has a real
@@ -336,8 +338,8 @@ depend on the hardware. Revisit if device behaviour ever differs.
 Run the app (scheme **ErNote**, the phone as destination) and use only synthetic data:
 
 1. Tap **Start shift**, then **Add patient**. Enter a synthetic chief complaint
-   and type `Room 4` in **Room (optional)**. Tap **Add patient**. Repeat with
-   `Hall 3`. Only the chief complaint is required.
+   and type `Room 4` in **Room label (optional)**. Tap **Create only**, which returns
+   to the board. Repeat with `Hall 3`. Only the chief complaint is required.
 2. Open **Room 4**. This leaves the active patient unchanged. On **Record**, set
    consent to **Declined** and the mode to **Solo dictation**.
 3. On **Chart**, save a manual lab (the value must be a plain number) and add a
