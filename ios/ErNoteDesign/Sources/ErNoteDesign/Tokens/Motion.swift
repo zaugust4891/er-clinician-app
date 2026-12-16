@@ -10,8 +10,6 @@ public enum Motion {
         case slow = 0.32
     }
 
-    /// One period of the recording pulse, in seconds.
-    public static let pulsePeriod: Double = 1.6
     /// One pass of the generating sweep, in seconds.
     public static let sweepPeriod: Double = 2.4
 
@@ -63,9 +61,8 @@ public extension View {
     }
 }
 
-/// The recording mark: a dot that pulses inside a ring that expands. These are the only two
-/// ambient loops in the app and both mean "recording". Under Reduce Motion it is a still dot
-/// in a still ring. It carries no label; put the word beside it.
+/// Let SF Symbols animate the recording mark independently of the board layout.
+/// With Reduce Motion the mark stays still. The adjacent label names the recording.
 public struct RecordingPulse: View {
     @ReducedMotion private var reduceMotion
     @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 10
@@ -81,33 +78,15 @@ public struct RecordingPulse: View {
                 Circle().stroke(color.opacity(0.5), lineWidth: Metrics.Stroke.emphasis)
                 Circle().fill(color).frame(width: dot, height: dot)
             } else {
-                AnimatedPulse(color: color, dot: dot)
+                Symbol.record.image
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(color)
+                    .symbolEffect(.pulse, options: .repeating)
             }
         }
         .frame(width: dot * 2, height: dot * 2)
         .accessibilityHidden(true)
-    }
-}
-
-private struct AnimatedPulse: View {
-    let color: Color
-    let dot: CGFloat
-    @State private var isAnimating = false
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(color, lineWidth: Metrics.Stroke.emphasis)
-                .scaleEffect(isAnimating ? 1 : 0.5)
-                .opacity(isAnimating ? 0 : 0.6)
-                .animation(.linear(duration: Motion.pulsePeriod).repeatForever(autoreverses: false), value: isAnimating)
-            Circle()
-                .fill(color)
-                .frame(width: dot, height: dot)
-                .opacity(isAnimating ? 0.4 : 1)
-                .animation(.easeInOut(duration: Motion.pulsePeriod / 2).repeatForever(autoreverses: true), value: isAnimating)
-        }
-        .onAppear { isAnimating = true }
     }
 }
 

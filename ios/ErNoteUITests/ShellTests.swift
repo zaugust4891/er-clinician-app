@@ -29,6 +29,24 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    func testProcessingBoardIsReadableAndNavigable() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "processing"]
+        app.launch()
+        let rows = app.buttons.matching(identifier: "patientRow")
+        XCTAssertTrue(rows.element(boundBy: 4).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["5 patients · 3 processing"].exists)
+        XCTAssertTrue(rows.element(boundBy: 0).label.contains("Upload done, Transcript waiting"))
+        XCTAssertTrue(rows.element(boundBy: 1).label.contains("Upload waiting, Transcript waiting"))
+        XCTAssertTrue(rows.element(boundBy: 2).label.contains("Transcript done, Merge waiting"))
+        XCTAssertTrue(app.buttons["Add patient"].isEnabled)
+        try audit(app)
+        rows.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["RM 7"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
+    }
+
+    @MainActor
     func testIsolatedCore() {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteTestCore"]

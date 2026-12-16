@@ -11,23 +11,29 @@ struct RosterRow: Identifiable {
     let encounterCount: UInt32
     let createdAt: Date?
     let recordingStartedAt: Date?
+    let processing: Bool
+    let pipeline: RowPipeline?
     let status: String
     let symbol: Symbol
     let tone: Tone
 
     static func rows(_ snapshot: DeviceSnapshot) -> [Self] {
         snapshot.patients.enumerated().map { index, patient in
-            let state = status(for: patient)
+            let pipeline = RowPipeline(patient)
+            let state = status(for: patient, pipeline: pipeline)
             return Self(
                 id: patient.id, label: patient.displayLabel.isEmpty ? "Patient \(index + 1)" : patient.displayLabel,
                 complaint: patient.chiefComplaint, active: patient.id == snapshot.selectedPatientID,
                 phase: token(patient.phase), encounterCount: patient.encounterCount,
                 createdAt: patient.createdAt,
                 recordingStartedAt: patient.recorder == .recording ? patient.recordingStartedAt : nil,
-                status: state.0, symbol: state.1, tone: state.2
+                processing: patient.recorder == .waiting || pipeline?.processing == true,
+                pipeline: pipeline, status: state.0, symbol: state.1, tone: state.2
             )
         }
     }
+
+    var refreshInterval: TimeInterval { recordingStartedAt == nil ? 60 : 1 }
 
     func elapsed(at date: Date) -> TimeInterval? {
         guard let createdAt, createdAt <= date else { return nil }
@@ -55,26 +61,16 @@ struct RosterRow: Identifiable {
         }
     }
 
-    private static func status(for patient: PatientView) -> (String, Symbol, Tone) {
+    private static func status(for patient: PatientView, pipeline: RowPipeline?) -> (String, Symbol, Tone) {
         switch patient.recorder {
         case .recording: return ("Recording", .record, .live)
         case .pendingStop: return ("Stopping", .pause, .caution)
         case .interrupted: return ("Recording interrupted", .caution, .caution)
         default: break
         }
-        // The device queue includes other patients. Only this visit's encounters
-        // can establish that its audio is queued or needs attention.
-        if patient.encounters.contains(where: { ["failed", "missing", "unfinished"].contains($0.audioStatus) }) {
-            return ("Check audio", .caution, .caution)
-        }
-        if patient.mdmRunning { return ("MDM running", .phaseIdle, .info) }
+        if let pipeline, pipeline.needsAttention || patient.mdmRunning { return pipeline.status }
         if patient.mdmIsStale { return ("New results", .caution, .caution) }
-        if patient.encounters.contains(where: { $0.audioStatus == "recorded" }) {
-            return ("Waiting to upload", .syncQueued, .info)
-        }
-        if patient.encounters.contains(where: { $0.audioStatus == "uploaded" && !$0.transcriptReady }) {
-            return ("Awaiting transcript", .syncInProgress, .info)
-        }
+        if let pipeline { return pipeline.status }
         switch patient.phase {
         case .registered: return ("No encounters yet", .phaseRegistered, .neutral)
         case .encountering: return ("Encounter open", .info, .neutral)
@@ -166,12 +162,12 @@ struct CloseoutCounts {
     let processing: Int
 
     init(_ snapshot: DeviceSnapshot) {
-        signed = snapshot.patients.filter { $0.phase == .signed }.count
-        unsigned = snapshot.patients.count - signed
-        processing = snapshot.patients.filter { patient in
-            patient.mdmRunning || patient.recorder == .waiting || patient.encounters.contains {
-                ["recorded", "uploaded"].contains($0.audioStatus) || ($0.transcriptReady && !$0.summarized)
-            }
-        }.count
+        self.init(rows: RosterRow.rows(snapshot))
+    }
+
+    init(rows: [RosterRow]) {
+        signed = rows.filter { $0.phase == .signed }.count
+        unsigned = rows.count - signed
+        processing = rows.filter(\.processing).count
     }
 }

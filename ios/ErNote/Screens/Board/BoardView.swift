@@ -8,49 +8,53 @@ struct BoardView: View {
     @State private var confirmingEnd = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var open: Bool { model.snapshot.shiftID != nil }
-    private var dock: ActionDock {
+    private func dock(_ board: BoardPresentation) -> ActionDock {
         ActionDock(primary: DockAction(
-            open ? "Add patient" : "Start shift", symbol: open ? .add : nil,
-            isWorking: model.working.contains(.startShift)
+            board.primary.title, symbol: board.primary.symbol, isWorking: board.starting
         ) {
-            if open {
+            switch board.primary {
+            case .addPatient:
                 model.clearError(.createPatient)
                 router.sheet = .addPatient
-            } else {
+            case .startShift:
                 Task { await model.startShift() }
             }
         })
     }
 
     var body: some View {
-        let rows = RosterRow.rows(model.snapshot)
-        ScreenScaffold(title: "E-mDm", titleDisplay: .large, dock: dock) {
+        let board = model.board
+        ScreenScaffold(title: "E-mDm", titleDisplay: .large, dock: dock(board)) {
             LiveStrip(model: model)
         } content: {
-            syncSlot
+            syncSlot(board.sync)
             ActionErrors(model: model, actions: [.startShift, .endShift, .clearSelection, .sync])
-            if rows.isEmpty {
-                EmptyState(title: open ? "No patients yet" : "No open shift",
-                           message: open ? "Add a patient to start their note." : "Start a shift to add patients and record encounters.")
+            switch board.content {
+            case let .empty(title, message):
+                EmptyState(title: title, message: message)
                     .padding(.top, Metrics.Space.xxl)
-            } else {
-                Text("\(rows.count) \(rows.count == 1 ? "patient" : "patients")")
+            case let .roster(heading, rows):
+                Text(heading)
+                    .monospacedDigit()
                     .typeRole(.title)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: Metrics.Space.sm) {
                     ForEach(rows) { row in
                         NavigationLink(value: Router.Route.patient(row.id)) {
-                            TimelineView(.periodic(from: .now, by: row.recordingStartedAt == nil ? 60 : 1)) { tick in
+                            TimelineView(.periodic(from: .now, by: row.refreshInterval)) { tick in
                                 PatientRow(
                                     room: row.label, complaint: row.complaint, phase: row.phase,
                                     active: row.active, encounters: row.encounterCount, elapsed: row.elapsed(at: tick.date),
-                                    status: row.status(at: tick.date), symbol: row.symbol, tone: row.tone
+                                    status: row.status(at: tick.date), symbol: row.symbol, tone: row.tone,
+                                    pipeline: row.pipeline?.stages ?? [], pipelineDetail: row.pipeline?.detail
                                 )
                             }
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("patientRow")
+                        .onChange(of: row.status) {
+                            AccessibilityNotification.Announcement("\(row.label), \(row.status)").post()
+                        }
                     }
                 }
             }
@@ -58,17 +62,17 @@ struct BoardView: View {
         .toolbar {
             Menu {
                 NavigationLink("Preferences", value: Router.Route.preferences)
-                if model.capabilities.sync && model.availability == .localCore {
+                if board.canSynchronize {
                     Button("Synchronize") { Task { await model.synchronize() } }
                 }
                 #if DEBUG
-                if model.availability == .localCore {
+                if board.canConfigureConnection {
                     NavigationLink("Connection", value: Router.Route.connection)
                 }
                 Button("Components") { router.cover = .gallery }
                 #endif
-                if open {
-                    if model.snapshot.selectedPatientID != nil && RecorderPresentation.current(model.snapshot) == nil {
+                if board.endShiftMessage != nil {
+                    if board.canClearSelection {
                         Button("Clear patient selection") { Task { await model.clearSelection() } }
                     }
                     Button("End shift", role: .destructive) { confirmingEnd = true }
@@ -80,13 +84,12 @@ struct BoardView: View {
         .confirmationDialog("End shift?", isPresented: $confirmingEnd, titleVisibility: .visible) {
             Button("End shift", role: .destructive) { Task { await model.endShift() } }
         } message: {
-            Text("Any recording will stop. Unsigned notes: \(CloseoutCounts(model.snapshot).unsigned).")
+            if let message = board.endShiftMessage { Text(message) }
         }
     }
 
-    private var syncSlot: some View {
-        let sync = SyncSummary(model.snapshot)
-        return VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+    private func syncSlot(_ sync: SyncSummary) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.sm) {
             let layout = size.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.Space.sm))
                 : AnyLayout(HStackLayout(spacing: Metrics.Space.sm))

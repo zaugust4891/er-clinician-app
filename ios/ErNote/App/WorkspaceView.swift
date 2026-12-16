@@ -118,6 +118,9 @@ struct ActionErrors: View {
 #Preview("Empty shift") {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .emptyShift))).designRoot()
 }
+#Preview("Processing encounters") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .processing, referenceDate: .now))).designRoot()
+}
 #Preview("Offline") {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .offlineQueue, referenceDate: .now))).designRoot()
 }

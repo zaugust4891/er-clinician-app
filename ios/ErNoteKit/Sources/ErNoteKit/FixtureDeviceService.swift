@@ -20,7 +20,7 @@ public final class FixtureDeviceService: DeviceService {
     }
 
     public enum Scenario: String, CaseIterable, Sendable {
-        case emptyShift, fivePatients, offlineQueue, mdmRunning, staleDraft
+        case emptyShift, fivePatients, processing, offlineQueue, mdmRunning, staleDraft
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
     }
 
@@ -81,6 +81,24 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.selectedPatientID = snapshot.patients[0].id
         switch scenario {
         case .emptyShift, .fivePatients: break
+        case .processing:
+            snapshot.selectedPatientID = nil
+            for (index, status) in ["uploaded", "recorded", "transcribed"].enumerated() {
+                var patient = snapshot.patients[index]
+                let encounter = patient.encounters[0]
+                patient.phase = .idle
+                patient.recorder = .paused
+                patient.recordingStartedAt = nil
+                patient.sections = []
+                patient.encounters = [EncounterDto(
+                    id: encounter.id, number: 1, solo: false, startedAtMs: encounter.startedAtMs,
+                    stoppedAtMs: encounter.startedAtMs + 120_000, audioStatus: status,
+                    transcriptReady: status == "transcribed", summarized: false
+                )]
+                snapshot.patients[index] = patient
+            }
+            snapshot.sync = SyncPresentation(status: "pending")
+            snapshot.audio = AudioPresentation(awaitingUpload: 1, awaitingTranscript: 1)
         case .offlineQueue: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-1252), status: "offline", queued: 11)
         case .syncConflict: snapshot.sync = SyncPresentation(status: "conflict", conflicts: 1)
         case .mdmRunning: snapshot.patients[1].mdmRunning = true
@@ -89,7 +107,7 @@ public final class FixtureDeviceService: DeviceService {
         case .signed: snapshot.patients[2].phase = .signed
         case .derivedDocumentReady: snapshot.patients[4].separateDraft = "Synthetic discharge instructions for review."
         }
-        for index in snapshot.patients.indices where index >= 2 {
+        for index in snapshot.patients.indices where snapshot.patients[index].phase != .idle && index >= 2 {
             let encounter = snapshot.patients[index].encounters[0]
             snapshot.patients[index].sections.append(NoteSectionDto(
                 section: "mdm", content: "Synthetic decision making draft.", version: 2,

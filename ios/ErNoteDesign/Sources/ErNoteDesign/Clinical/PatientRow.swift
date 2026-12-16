@@ -16,12 +16,15 @@ public struct PatientRow: View {
     private let symbol: Symbol
     private let tone: Tone
     private let variant: Variant
+    private let pipeline: [PipelineStage]
+    private let pipelineDetail: String?
     @Environment(\.dynamicTypeSize) private var size
 
     public init(
         room: String, complaint: String, phase: NotePhaseToken, active: Bool,
         encounters: UInt32, elapsed: TimeInterval?, status: String, symbol: Symbol,
-        tone: Tone = .neutral, variant: Variant = .board
+        tone: Tone = .neutral, variant: Variant = .board,
+        pipeline: [PipelineStage] = [], pipelineDetail: String? = nil
     ) {
         self.room = room
         self.complaint = complaint
@@ -33,6 +36,8 @@ public struct PatientRow: View {
         self.symbol = symbol
         self.tone = tone
         self.variant = variant
+        self.pipeline = pipeline
+        self.pipelineDetail = pipelineDetail
     }
 
     public var body: some View {
@@ -62,6 +67,12 @@ public struct PatientRow: View {
                     } else {
                         complaintLine
                         pair { metadata } trailing: { statusLine }
+                    }
+                }
+                if !pipeline.isEmpty {
+                    PipelineMeter(pipeline)
+                    if let pipelineDetail {
+                        Text(pipelineDetail).typeRole(.meta).foregroundStyle(Palette.Ink.secondary)
                     }
                 }
             }
@@ -131,7 +142,8 @@ public struct PatientRow: View {
     private var spokenLabel: String {
         let count = encounters == 1 ? "1 encounter" : "\(encounters) encounters"
         return [room, active ? "Active" : nil, complaint, phase.title, status, count,
-                elapsed.map { Self.duration($0, spoken: true) + " elapsed" }]
+                elapsed.map { Self.duration($0, spoken: true) + " elapsed" }, pipelineDetail,
+                pipeline.isEmpty ? nil : pipeline.map(\.spokenLabel).joined(separator: ", ")]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

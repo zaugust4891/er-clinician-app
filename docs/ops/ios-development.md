@@ -19,6 +19,7 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 |---|---|
 | None | The protected local store. The microphone is requested on Record. |
 | `-ErNoteFixture fivePatients` | A deterministic in-memory roster with RM 7 recording. Open RM 4 to verify the microphone stays with RM 7. |
+| `-ErNoteFixture processing` | Five patients in roster order. RM 7 awaits a transcript, RM 4 awaits upload and RM 12 awaits a merge. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
 

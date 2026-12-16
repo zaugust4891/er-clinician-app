@@ -21,6 +21,11 @@ final class WorkspaceModel: ObservableObject {
     @Published private(set) var working: Set<Action> = []
     var isWorking: Bool { !working.isEmpty }
     var capabilities: DeviceCapabilities { service.capabilities }
+    var board: BoardPresentation {
+        BoardPresentation(snapshot, availability: availability, capabilities: capabilities,
+                          starting: working.contains(.startShift))
+    }
+
     private let service: any DeviceService
     /// The service's recorder, kept only so Debug builds can change its input.
     private let recorder: ChunkRecorder?

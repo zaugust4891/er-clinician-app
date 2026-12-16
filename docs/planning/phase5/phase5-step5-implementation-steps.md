@@ -655,9 +655,13 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   Preview all three with `-ErNoteDesignGallery patients`. Interface 5 reports chunk counts
   across the device. A live row says “Waiting to upload” when that patient's encounter has
   queued audio. The numbered example uses synthetic data.
-- [ ] **5.3.3 — Shift board** (Claude). States: no open shift (Start shift); empty (mockup 1d);
+- [x] **5.3.3 — Shift board** (Claude). States: no open shift (Start shift); empty (mockup 1d);
   roster (1a); rows still processing, with the pipeline bar (1e). Roster order is the core's
   order. *Done when:* each state has a preview and the board is driven only by presenters.
+  `WorkspaceView` previews cover all four states. Launch `-ErNoteFixture processing` to inspect
+  the bars. The board counts each processing patient once. Each row shows the oldest encounter
+  with an audio issue first, otherwise the oldest pending encounter, plus a count of the others.
+  Device-wide chunk counts stay in the sync summary.
 - [ ] **5.3.4 — Board filters** (Claude). All / Needs review / Signed, with counts. This
   replaces the mockup's Notes tab.
 - [ ] **5.3.5 — Sync status** (Claude). A status pill on the board, and a pinned StatusBanner
