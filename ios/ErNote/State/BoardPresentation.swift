@@ -3,6 +3,28 @@ import ErNoteDesign
 import ErNoteKit
 
 struct BoardPresentation {
+    enum Filter: String, CaseIterable {
+        case all = "All"
+        case needsReview = "Needs review"
+        case signed = "Signed"
+
+        var emptyTitle: String {
+            switch self {
+            case .all: "No patients yet"
+            case .needsReview: "No notes need review"
+            case .signed: "No signed notes"
+            }
+        }
+
+        func rows(in roster: [RosterRow]) -> [RosterRow] {
+            switch self {
+            case .all: roster
+            case .needsReview: roster.filter { $0.phase == .finalizing || $0.phase == .pendingSignOff }
+            case .signed: roster.filter { $0.phase == .signed }
+            }
+        }
+    }
+
     enum Action {
         case startShift, addPatient
 
@@ -16,6 +38,7 @@ struct BoardPresentation {
     }
 
     let content: Content
+    let filters: [SegmentItem<Filter>]
     let primary: Action
     let starting: Bool
     let sync: SyncSummary
@@ -25,13 +48,18 @@ struct BoardPresentation {
     let endShiftMessage: String?
 
     init(_ snapshot: DeviceSnapshot, availability: ServiceAvailability,
-         capabilities: DeviceCapabilities, starting: Bool = false) {
-        sync = SyncSummary(snapshot)
+         capabilities: DeviceCapabilities, starting: Bool = false, filter: Filter = .all,
+         synchronizing: Bool = false, now: Date = .now) {
         self.starting = starting
         canConfigureConnection = availability == .localCore
-        canSynchronize = canConfigureConnection && capabilities.sync
+        // Both manual entry points obey the core's sync_can_connect guards.
+        let recording = snapshot.patients.contains { $0.recorder == .recording || $0.recorder == .pendingStop }
+        let waiting = snapshot.sync.retryAt.map { $0 > now } ?? false
+        canSynchronize = canConfigureConnection && capabilities.sync && !synchronizing && !recording && !waiting
+        sync = SyncSummary(snapshot, canSynchronize: canSynchronize, now: now)
         guard snapshot.shiftID != nil else {
             primary = .startShift
+            filters = []
             content = .empty(title: "No open shift", message: "Start a shift to add patients and record encounters.")
             canClearSelection = false
             endShiftMessage = nil
@@ -44,11 +72,14 @@ struct BoardPresentation {
         let counts = CloseoutCounts(rows: rows)
         endShiftMessage = "Any recording will stop. Unsigned notes: \(counts.unsigned)."
         if rows.isEmpty {
-            content = .empty(title: "No patients yet", message: "Add a patient to start their note.")
+            filters = []
+            content = .empty(title: Filter.all.emptyTitle, message: "Add a patient to start their note.")
         } else {
+            // Keep the shift totals and fallback patient numbers stable across filters.
+            filters = Filter.allCases.map { SegmentItem($0, title: $0.rawValue, count: $0.rows(in: rows).count) }
             var heading = rows.count == 1 ? "1 patient" : "\(rows.count) patients"
             if counts.processing > 0 { heading += " · \(counts.processing) processing" }
-            content = .roster(heading: heading, rows: rows)
+            content = .roster(heading: heading, rows: filter.rows(in: rows))
         }
     }
 }

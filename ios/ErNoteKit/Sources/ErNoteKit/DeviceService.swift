@@ -166,12 +166,15 @@ public struct SavedPreference: Identifiable, Equatable, Sendable {
 
 public struct SyncPresentation: Equatable, Sendable {
     public var lastSuccessAt: Date?
+    public var retryAt: Date?
     public var status: String
     public var queued: UInt64
     public var awaitingConfirmation: UInt64
     public var conflicts: UInt64
-    public init(lastSuccessAt: Date? = nil, status: String = "not_connected", queued: UInt64 = 0, awaitingConfirmation: UInt64 = 0, conflicts: UInt64 = 0) {
+    public init(lastSuccessAt: Date? = nil, retryAt: Date? = nil, status: String = "not_connected",
+                queued: UInt64 = 0, awaitingConfirmation: UInt64 = 0, conflicts: UInt64 = 0) {
         self.lastSuccessAt = lastSuccessAt
+        self.retryAt = retryAt
         self.status = status; self.queued = queued; self.awaitingConfirmation = awaitingConfirmation; self.conflicts = conflicts
     }
     // The words for each status code live in the strings table: ErNoteDesign `Copy.syncStatus`.

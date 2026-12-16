@@ -662,12 +662,28 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   the bars. The board counts each processing patient once. Each row shows the oldest encounter
   with an audio issue first, otherwise the oldest pending encounter, plus a count of the others.
   Device-wide chunk counts stay in the sync summary.
-- [ ] **5.3.4 — Board filters** (Claude). All / Needs review / Signed, with counts. This
-  replaces the mockup's Notes tab.
-- [ ] **5.3.5 — Sync status** (Claude). A status pill on the board, and a pinned StatusBanner
+- [x] **5.3.4 — Board filters** (Claude). All / Needs review / Signed, with counts. This
+  replaces the mockup's Notes tab. Needs review includes Finalizing and Pending sign-off.
+  Filters preserve roster order, the live recording strip and shift-wide totals. Starting a
+  shift or adding a patient returns to All. Try `-ErNoteFixture fivePatients` for counts of
+  5 / 2 / 1. The `WorkspaceView` previews also cover both filters with zero matches.
+- [x] **5.3.5 — Sync status** (Claude). A status pill on the board, and a pinned StatusBanner
   for offline, network-blocked, sign-in-needed and conflict states, using the existing sync
   status codes. Counts are facts ("11 events queued"). No warning about data loss: the queue is
-  durable.
+  durable. `SyncSummary` maps each core status code to a pill and, for those four codes only,
+  a caution banner pinned under the recording strip. The recording strip stays on top. The
+  banner gives counts in changes (UI-7) and the time of the last successful sync, including
+  the date for earlier days. At accessibility sizes, the pinned strip uses a short title and
+  the full notice scrolls with the board. VoiceOver reads the full notice once. **Pending**
+  means work remains and does not imply a transfer is running. **Try again** appears only for
+  offline and network-blocked. Both manual sync actions require a configured core, no recording
+  or pending stop, no manual sync in progress, and an elapsed retry delay (`retryAtMs`). The
+  sign-in and conflict banners state the next step in words; sign-in arrives in 5.9 and
+  conflict review in 5.7.8. Until 5.7.8 the pill is a label, not a link. `rejected`,
+  `missing_on_server` and the rate-limit codes keep the pill and a detail line, with no
+  banner. VoiceOver announces a change of status, not each count. The sync strings, including
+  the old board literals, are now in the String Catalog. New fixtures: `networkBlocked`,
+  `signInNeeded`.
 - [ ] **5.3.6 — Add patient sheet** (Claude). Chief complaint and room label; the core's limits
   (1,024 and 128 bytes) enforced in the form; **Create and record** and **Create only**. The
   patient exists locally at once; nothing waits on the server.

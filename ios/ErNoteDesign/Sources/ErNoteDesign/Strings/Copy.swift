@@ -30,6 +30,29 @@ public enum Copy {
         case syncRejected = "sync.status.rejected"
         case syncPending = "sync.status.pending"
 
+        case syncPillUpToDate = "sync.pill.up_to_date"
+        case syncPillPending = "sync.pill.pending"
+        case syncPillLocalOnly = "sync.pill.local_only"
+        case syncPillOffline = "sync.pill.offline"
+        case syncPillNetworkBlocked = "sync.pill.network_blocked"
+        case syncPillSignIn = "sync.pill.sign_in"
+        case syncPillConflict = "sync.pill.conflict"
+        case syncPillWaiting = "sync.pill.waiting"
+        case syncPillCheck = "sync.pill.check"
+        case syncPillAccessibility = "sync.pill.accessibility"
+        case syncCountQueued = "sync.count.queued"
+        case syncCountAwaitingConfirmation = "sync.count.awaiting_confirmation"
+        case syncCountConflicts = "sync.count.conflicts"
+        case syncLastSuccess = "sync.last_success"
+        case syncLastSuccessNever = "sync.last_success.never"
+        case syncBannerOfflineTitle = "sync.banner.offline.title"
+        case syncBannerOfflineMessage = "sync.banner.offline.message"
+        case syncBannerNetworkBlockedTitle = "sync.banner.network_blocked.title"
+        case syncBannerNetworkBlockedMessage = "sync.banner.network_blocked.message"
+        case syncBannerSignInTitle = "sync.banner.sign_in.title"
+        case syncBannerSignInMessage = "sync.banner.sign_in.message"
+        case syncBannerConflictMessage = "sync.banner.conflict.message"
+
         case audioAwaitingUpload = "audio.awaiting_upload"
         case audioAwaitingTranscript = "audio.awaiting_transcript"
         case audioNeedsAttention = "audio.needs_attention"
@@ -75,6 +98,7 @@ public enum Copy {
 
         case commonCancel = "common.cancel"
         case commonWorking = "common.working"
+        case commonTryAgain = "common.try_again"
         case formMissing = "form.missing"
     }
 
@@ -133,6 +157,59 @@ public enum Copy {
         if awaitingTranscript > 0 { parts.append(counted(.audioAwaitingTranscript, awaitingTranscript)) }
         if needsAttention > 0 { parts.append(counted(.audioNeedsAttention, needsAttention)) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The board's sync pill and banner. Counts are stated as facts. The outbox is durable,
+    /// so nothing here warns about losing work.
+    public enum Sync {
+        public enum Pill: CaseIterable, Sendable {
+            case upToDate, pending, localOnly, offline, networkBlocked, signIn, conflict, waiting, check
+
+            public var title: String {
+                switch self {
+                case .upToDate: Copy.text(.syncPillUpToDate)
+                case .pending: Copy.text(.syncPillPending)
+                case .localOnly: Copy.text(.syncPillLocalOnly)
+                case .offline: Copy.text(.syncPillOffline)
+                case .networkBlocked: Copy.text(.syncPillNetworkBlocked)
+                case .signIn: Copy.text(.syncPillSignIn)
+                case .conflict: Copy.text(.syncPillConflict)
+                case .waiting: Copy.text(.syncPillWaiting)
+                case .check: Copy.text(.syncPillCheck)
+                }
+            }
+
+            /// "Sync: Offline". The word alone would not say what is offline.
+            public var spoken: String {
+                String.localizedStringWithFormat(Copy.text(.syncPillAccessibility), title)
+            }
+        }
+
+        public static func queued(_ count: UInt64) -> String { Copy.counted(.syncCountQueued, count) }
+        public static func awaitingConfirmation(_ count: UInt64) -> String {
+            Copy.counted(.syncCountAwaitingConfirmation, count)
+        }
+        public static func conflicts(_ count: UInt64) -> String { Copy.counted(.syncCountConflicts, count) }
+
+        /// "Last sync 1:09 AM", with the date when it was not today. An absolute time never
+        /// goes stale on a screen that is left open.
+        public static func lastSuccess(_ date: Date?, now: Date = .now, calendar: Calendar = .current) -> String {
+            guard let date else { return Copy.text(.syncLastSuccessNever) }
+            let time = calendar.isDate(date, inSameDayAs: now)
+                ? date.formatted(date: .omitted, time: .shortened)
+                : date.formatted(date: .abbreviated, time: .shortened)
+            return String.localizedStringWithFormat(Copy.text(.syncLastSuccess), time)
+        }
+
+        public enum Banner {
+            public static var offlineTitle: String { Copy.text(.syncBannerOfflineTitle) }
+            public static var offlineMessage: String { Copy.text(.syncBannerOfflineMessage) }
+            public static var networkBlockedTitle: String { Copy.text(.syncBannerNetworkBlockedTitle) }
+            public static var networkBlockedMessage: String { Copy.text(.syncBannerNetworkBlockedMessage) }
+            public static var signInTitle: String { Copy.text(.syncBannerSignInTitle) }
+            public static var signInMessage: String { Copy.text(.syncBannerSignInMessage) }
+            public static var conflictMessage: String { Copy.text(.syncBannerConflictMessage) }
+        }
     }
 
     // MARK: Failures
@@ -200,6 +277,7 @@ public enum Copy {
         public static var cancel: String { Copy.text(.commonCancel) }
         /// VoiceOver value for a button whose action is running.
         public static var working: String { Copy.text(.commonWorking) }
+        public static var tryAgain: String { Copy.text(.commonTryAgain) }
     }
 
     /// The submit caption that names what is missing, for example "Missing: test name and value."

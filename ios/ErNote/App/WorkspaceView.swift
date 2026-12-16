@@ -19,7 +19,7 @@ struct WorkspaceView: View {
                 } else if model.loaded {
                     BoardView(model: model, router: router)
                 } else if let error = model.errors[.load] {
-                    StatusBanner(.critical, title: error, primaryAction: .init("Try again") {
+                    StatusBanner(.critical, title: error, primaryAction: .init(Copy.Common.tryAgain) {
                         Task { await model.load() }
                     }).padding(Metrics.gutter)
                 } else {
@@ -115,6 +115,20 @@ struct ActionErrors: View {
 #Preview("Five patients") {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients, referenceDate: .now))).designRoot()
 }
+@MainActor
+private func filteredBoard(_ filter: BoardPresentation.Filter, newPatientOnly: Bool = false) -> some View {
+    let fixture = FixtureDeviceService(scenario: newPatientOnly ? .emptyShift : .fivePatients, referenceDate: .now)
+    if newPatientOnly {
+        _ = fixture.createPatient(displayLabel: "RM 9", chiefComplaint: "Synthetic")
+    }
+    let model = WorkspaceModel(service: fixture)
+    model.boardFilter = filter
+    return WorkspaceView(model: model).designRoot()
+}
+#Preview("Needs review") { filteredBoard(.needsReview) }
+#Preview("Signed notes") { filteredBoard(.signed) }
+#Preview("No notes need review") { filteredBoard(.needsReview, newPatientOnly: true) }
+#Preview("No signed notes") { filteredBoard(.signed, newPatientOnly: true) }
 #Preview("Empty shift") {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .emptyShift))).designRoot()
 }
@@ -123,5 +137,19 @@ struct ActionErrors: View {
 }
 #Preview("Offline") {
     WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .offlineQueue, referenceDate: .now))).designRoot()
+}
+#Preview("Network blocked") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .networkBlocked, referenceDate: .now))).designRoot()
+}
+#Preview("Sign-in needed") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .signInNeeded, referenceDate: .now))).designRoot()
+}
+#Preview("Sync conflict") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .syncConflict, referenceDate: .now))).designRoot()
+}
+#Preview("Offline, largest text") {
+    WorkspaceView(model: WorkspaceModel(service: FixtureDeviceService(scenario: .offlineQueue, referenceDate: .now)))
+        .designRoot()
+        .dynamicTypeSize(.accessibility5)
 }
 #endif

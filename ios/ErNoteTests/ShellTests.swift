@@ -58,10 +58,12 @@ final class ShellTests: XCTestCase {
 
     @MainActor
     func testSyncAndCloseoutCounts() {
-        let queue = FixtureDeviceService(scenario: .offlineQueue).snapshot
-        XCTAssertEqual(SyncSummary(queue).label, "Offline")
-        XCTAssertTrue(SyncSummary(queue).detail?.contains("11") == true)
-        XCTAssertEqual(SyncSummary(FixtureDeviceService(scenario: .syncConflict).snapshot).label, "Check sync")
+        // 5.3.5: the counts moved into the offline banner (SyncSummaryTests).
+        let queue = SyncSummary(FixtureDeviceService(scenario: .offlineQueue).snapshot)
+        XCTAssertEqual(queue.label, "Offline")
+        XCTAssertNil(queue.detail)
+        XCTAssertTrue(queue.banner?.detail.contains("11 changes queued") == true)
+        XCTAssertEqual(SyncSummary(FixtureDeviceService(scenario: .syncConflict).snapshot).label, "Sync conflict")
         let counts = CloseoutCounts(FixtureDeviceService(scenario: .mdmRunning).snapshot)
         XCTAssertEqual(counts.signed, 1)
         XCTAssertEqual(counts.unsigned, 4)

@@ -23,6 +23,35 @@
     "sync.status.rejected" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The server could not accept a pending change" } } } },
     "sync.status.pending" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Changes are waiting for confirmation" } } } },
 
+    "sync.pill.up_to_date" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Up to date" } } } },
+    "sync.pill.pending" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Pending" } } } },
+    "sync.pill.local_only" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local only" } } } },
+    "sync.pill.offline" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline" } } } },
+    "sync.pill.network_blocked" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Network blocked" } } } },
+    "sync.pill.sign_in" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign-in needed" } } } },
+    "sync.pill.conflict" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sync conflict" } } } },
+    "sync.pill.waiting" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting to retry" } } } },
+    "sync.pill.check" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Check sync" } } } },
+    "sync.pill.accessibility" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sync: %@" } } } },
+
+    "sync.count.queued" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : {
+      "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld change queued" } },
+      "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld changes queued" } } } } } } },
+    "sync.count.awaiting_confirmation" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld awaiting confirmation" } } } },
+    "sync.count.conflicts" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : {
+      "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld change needs review" } },
+      "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld changes need review" } } } } } } },
+    "sync.last_success" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Last sync %@" } } } },
+    "sync.last_success.never" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Not yet synced from this phone" } } } },
+
+    "sync.banner.offline.title" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Server unreachable" } } } },
+    "sync.banner.offline.message" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recording and charting keep working on this phone. Transcripts and MDMs wait for the connection." } } } },
+    "sync.banner.network_blocked.title" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Network blocking the server" } } } },
+    "sync.banner.network_blocked.message" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to the Wi-Fi or switch to cellular. Work stays saved on this phone." } } } },
+    "sync.banner.sign_in.title" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to resume syncing" } } } },
+    "sync.banner.sign_in.message" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Work keeps saving on this phone. Queued changes send after you sign in." } } } },
+    "sync.banner.conflict.message" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Held on this phone because the server's copy changed. Nothing is merged automatically."} } } },
+
     "audio.awaiting_upload" : { "extractionState" : "manual", "localizations" : { "en" : { "variations" : { "plural" : {
       "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld audio chunk waiting to upload" } },
       "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld audio chunks waiting to upload" } } } } } } },
@@ -72,6 +101,7 @@
 
     "common.cancel" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } } } },
     "common.working" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In progress" } } } },
+    "common.try_again" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Try again" } } } },
     "form.missing" : { "extractionState" : "manual", "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Missing: %@." } } } }
   },
   "version" : "1.0"

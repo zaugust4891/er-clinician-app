@@ -20,12 +20,13 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | None | The protected local store. The microphone is requested on Record. |
 | `-ErNoteFixture fivePatients` | A deterministic in-memory roster with RM 7 recording. Open RM 4 to verify the microphone stays with RM 7. |
 | `-ErNoteFixture processing` | Five patients in roster order. RM 7 awaits a transcript, RM 4 awaits upload and RM 12 awaits a merge. |
+| `-ErNoteFixture offlineQueue` | The board's offline banner under the recording strip: 11 changes queued and the last sync time. `networkBlocked`, `signInNeeded` and `syncConflict` show the other three sync banners. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
 
-The other fixture names are `emptyShift`, `offlineQueue`, `mdmRunning`,
-`staleDraft`, `pendingSignOff`, `signed`, `derivedDocumentReady` and
-`syncConflict`. Unknown fixture names fail closed. All test launch arguments
+The other fixture names are `emptyShift`, `mdmRunning`, `staleDraft`,
+`pendingSignOff`, `signed` and `derivedDocumentReady`. Unknown fixture names
+fail closed. All test launch arguments
 are ignored in Release. The Debug mode label distinguishes synthetic previews
 from a local core and a configured local server. Only the latter has a real
 sync connection configured. These builds are for synthetic data only.

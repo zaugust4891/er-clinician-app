@@ -127,29 +127,79 @@ struct RecorderPresentation {
     }
 }
 
+/// The board's sync pill and, for the four states the clinician has to know about (offline,
+/// network blocked, sign-in needed, conflict), a pinned banner. Mapped from the core's status
+/// code alone: the core already reports `conflict` first whenever a conflict exists.
+///
+/// Counts are facts. The outbox is durable, so nothing here warns about losing work.
 struct SyncSummary {
-    let label: String
+    struct Banner: Equatable {
+        let title: String
+        let message: String
+        /// Queued counts and the last successful sync.
+        let detail: String
+        /// Only when this build can start a sync and another attempt could help.
+        let canRetry: Bool
+    }
+
+    let code: String
+    let pill: Copy.Sync.Pill
     let symbol: Symbol
     let tone: Tone
+    /// The line under the pill. Nil while the banner carries the same counts.
     let detail: String?
     let audio: String?
+    let banner: Banner?
 
-    init(_ snapshot: DeviceSnapshot) {
+    var label: String { pill.title }
+
+    init(_ snapshot: DeviceSnapshot, canSynchronize: Bool = false, now: Date = .now) {
         let sync = snapshot.sync
-        var details = [String]()
+        code = sync.status
+        var counts = [String]()
+        if sync.queued > 0 { counts.append(Copy.Sync.queued(sync.queued)) }
+        if sync.awaitingConfirmation > 0 { counts.append(Copy.Sync.awaitingConfirmation(sync.awaitingConfirmation)) }
+        let lastSync = Copy.Sync.lastSuccess(sync.lastSuccessAt, now: now)
+        let facts = (counts + [lastSync]).joined(separator: " · ")
+        var note: String?
         switch sync.status {
-        case "up_to_date": (label, symbol, tone) = ("Up to date", .syncUpToDate, .ok)
-        case "not_connected": (label, symbol, tone) = ("Local only", .syncOffline, .neutral)
-        case "offline": (label, symbol, tone) = ("Offline", .syncOffline, .caution)
-        case "pending": (label, symbol, tone) = ("Pending", .syncQueued, .info)
+        case "up_to_date":
+            (pill, symbol, tone, banner) = (.upToDate, .syncUpToDate, .ok, nil)
+            if sync.lastSuccessAt != nil { counts.append(lastSync) }
+        case "pending":
+            (pill, symbol, tone, banner) = (.pending, .syncQueued, .info, nil)
+        case "not_connected":
+            (pill, symbol, tone, banner) = (.localOnly, .syncOffline, .neutral, nil)
+        case "offline":
+            (pill, symbol, tone) = (.offline, .syncOffline, .caution)
+            banner = Banner(title: Copy.Sync.Banner.offlineTitle, message: Copy.Sync.Banner.offlineMessage,
+                            detail: facts, canRetry: canSynchronize)
+        case "network_blocked":
+            (pill, symbol, tone) = (.networkBlocked, .syncOffline, .caution)
+            banner = Banner(title: Copy.Sync.Banner.networkBlockedTitle, message: Copy.Sync.Banner.networkBlockedMessage,
+                            detail: facts, canRetry: canSynchronize)
+        case "authentication":
+            // Sign-in arrives in 5.9; until then the banner names the step in words.
+            (pill, symbol, tone) = (.signIn, .syncNeedsAttention, .caution)
+            banner = Banner(title: Copy.Sync.Banner.signInTitle, message: Copy.Sync.Banner.signInMessage,
+                            detail: facts, canRetry: false)
+        case "conflict":
+            // Another attempt cannot resolve a conflict. Review arrives with 5.7.8.
+            (pill, symbol, tone) = (.conflict, .syncNeedsAttention, .caution)
+            let title = sync.conflicts > 0 ? Copy.Sync.conflicts(sync.conflicts) : Copy.syncStatus(sync.status)
+            banner = Banner(title: title, message: Copy.Sync.Banner.conflictMessage, detail: facts, canRetry: false)
+        case "budget_wait", "rate_limited":
+            (pill, symbol, tone, banner) = (.waiting, .syncQueued, .info, nil)
+            note = Copy.syncStatus(sync.status)
+        case "rejected", "missing_on_server":
+            (pill, symbol, tone, banner) = (.check, .syncNeedsAttention, .caution, nil)
+            note = Copy.syncStatus(sync.status)
         default:
-            (label, symbol, tone) = ("Check sync", .syncNeedsAttention, .caution)
-            details.append(Copy.syncStatus(sync.status))
+            // An unfamiliar code doesn't establish that any change is awaiting confirmation.
+            (pill, symbol, tone, banner) = (.check, .syncNeedsAttention, .caution, nil)
         }
-        if sync.queued > 0 { details.append("\(sync.queued) queued") }
-        if sync.awaitingConfirmation > 0 { details.append("\(sync.awaitingConfirmation) awaiting confirmation") }
-        if sync.conflicts > 0 { details.append("Conflicts: \(sync.conflicts)") }
-        detail = details.isEmpty ? nil : details.joined(separator: " · ")
+        let lines = banner == nil ? [note].compactMap { $0 } + counts : []
+        detail = lines.isEmpty ? nil : lines.joined(separator: " · ")
         audio = Copy.audioSummary(awaitingUpload: snapshot.audio.awaitingUpload,
                                   awaitingTranscript: snapshot.audio.awaitingTranscript,
                                   needsAttention: snapshot.audio.needsAttention)

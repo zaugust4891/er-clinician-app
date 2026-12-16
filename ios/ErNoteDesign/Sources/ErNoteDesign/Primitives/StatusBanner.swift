@@ -48,6 +48,7 @@ public struct StatusBanner: View {
 
     private let kind: Kind
     private let title: String
+    private let compactTitle: String?
     private let message: String?
     private let detail: String?
     private let placement: Placement
@@ -57,6 +58,7 @@ public struct StatusBanner: View {
     public init(
         _ kind: Kind,
         title: String,
+        compactTitle: String? = nil,
         message: String? = nil,
         detail: String? = nil,
         placement: Placement = .inline,
@@ -65,6 +67,7 @@ public struct StatusBanner: View {
     ) {
         self.kind = kind
         self.title = title
+        self.compactTitle = compactTitle
         self.message = message
         self.detail = detail
         self.placement = placement
@@ -85,7 +88,7 @@ public struct StatusBanner: View {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.md) {
                 mark
                 VStack(alignment: .leading, spacing: Metrics.Space.xs) {
-                    Text(title)
+                    Text(isCondensed ? (compactTitle ?? title) : title)
                         .typeRole(.headline)
                         .foregroundStyle(Palette.Ink.primary)
                         .lineLimit(isCondensed ? 1 : nil)

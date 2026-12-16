@@ -22,6 +22,7 @@ public final class FixtureDeviceService: DeviceService {
     public enum Scenario: String, CaseIterable, Sendable {
         case emptyShift, fivePatients, processing, offlineQueue, mdmRunning, staleDraft
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
+        case networkBlocked, signInNeeded
     }
 
     public init(
@@ -100,7 +101,9 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.sync = SyncPresentation(status: "pending")
             snapshot.audio = AudioPresentation(awaitingUpload: 1, awaitingTranscript: 1)
         case .offlineQueue: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-1252), status: "offline", queued: 11)
-        case .syncConflict: snapshot.sync = SyncPresentation(status: "conflict", conflicts: 1)
+        case .syncConflict: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-300), status: "conflict", conflicts: 1)
+        case .networkBlocked: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-640), status: "network_blocked", queued: 4)
+        case .signInNeeded: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-3_480), status: "authentication", queued: 1, awaitingConfirmation: 2)
         case .mdmRunning: snapshot.patients[1].mdmRunning = true
         case .staleDraft: snapshot.patients[2].mdmIsStale = true
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff

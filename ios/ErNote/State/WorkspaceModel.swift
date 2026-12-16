@@ -21,9 +21,11 @@ final class WorkspaceModel: ObservableObject {
     @Published private(set) var working: Set<Action> = []
     var isWorking: Bool { !working.isEmpty }
     var capabilities: DeviceCapabilities { service.capabilities }
+    @Published var boardFilter: BoardPresentation.Filter = .all
     var board: BoardPresentation {
         BoardPresentation(snapshot, availability: availability, capabilities: capabilities,
-                          starting: working.contains(.startShift))
+                          starting: working.contains(.startShift), filter: boardFilter,
+                          synchronizing: working.contains(.sync))
     }
 
     private let service: any DeviceService
@@ -93,7 +95,10 @@ final class WorkspaceModel: ObservableObject {
     }
 
     func startShift() async {
-        await perform(.startShift) { try await service.startShift() }
+        await perform(.startShift) {
+            try await service.startShift()
+            boardFilter = .all
+        }
     }
 
     func createPatient(displayLabel: String, chiefComplaint: String) async {
@@ -102,6 +107,8 @@ final class WorkspaceModel: ObservableObject {
                 displayLabel: displayLabel,
                 chiefComplaint: chiefComplaint
             )
+            // A newly registered patient would be hidden by either note filter.
+            boardFilter = .all
         }
     }
 

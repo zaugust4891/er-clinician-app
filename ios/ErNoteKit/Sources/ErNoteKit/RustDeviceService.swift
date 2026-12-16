@@ -415,7 +415,15 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         return SavedPreference(id: id, section: definition.name, instructions: definition.sections.first?.instructions ?? definition.instructions, isDefault: definition.isDefault, version: definition.version, kind: kind, archived: definition.archived)
     }
     let delivery = try device.syncStatus()
-    return DeviceSnapshot(sync: SyncPresentation(lastSuccessAt: delivery.lastSuccessAtMs.map(dateFromMilliseconds), status: delivery.status, queued: delivery.queuedEvents, awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts), shiftID: state.shift.flatMap { UUID(uuidString: $0.id) }, selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)), patients: patients, preferences: preferences, revision: state.revision, audio: audio)
+    let sync = SyncPresentation(
+        lastSuccessAt: delivery.lastSuccessAtMs.map(dateFromMilliseconds),
+        retryAt: delivery.retryAtMs.map(dateFromMilliseconds),
+        status: delivery.status, queued: delivery.queuedEvents,
+        awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts
+    )
+    return DeviceSnapshot(sync: sync, shiftID: state.shift.flatMap { UUID(uuidString: $0.id) },
+                          selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)),
+                          patients: patients, preferences: preferences, revision: state.revision, audio: audio)
 }
 
 private func dateFromMilliseconds(_ ms: Int64) -> Date {

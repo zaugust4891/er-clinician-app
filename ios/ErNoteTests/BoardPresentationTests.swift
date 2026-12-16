@@ -7,19 +7,73 @@ import ErNoteDesign
 
 @MainActor
 final class BoardPresentationTests: XCTestCase {
-    private func board(_ snapshot: DeviceSnapshot) -> BoardPresentation {
-        BoardPresentation(snapshot, availability: .syntheticPreview, capabilities: DeviceCapabilities())
+    private func board(_ snapshot: DeviceSnapshot, filter: BoardPresentation.Filter = .all) -> BoardPresentation {
+        BoardPresentation(snapshot, availability: .syntheticPreview, capabilities: DeviceCapabilities(), filter: filter)
     }
 
     func testStartShiftAndEmptyShiftHaveDifferentActions() {
         let closed = board(DeviceSnapshot())
         guard case .empty("No open shift", _) = closed.content else { return XCTFail("Expected closed board") }
         XCTAssertEqual(closed.primary.title, "Start shift")
+        XCTAssertTrue(closed.filters.isEmpty)
         XCTAssertNil(closed.endShiftMessage)
         let open = board(FixtureDeviceService(scenario: .emptyShift).snapshot)
         guard case .empty("No patients yet", _) = open.content else { return XCTFail("Expected empty roster") }
         XCTAssertEqual(open.primary.title, "Add patient")
+        XCTAssertTrue(open.filters.isEmpty)
         XCTAssertNotNil(open.endShiftMessage)
+    }
+
+    func testNewPatientAndNewShiftReturnToAll() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        model.boardFilter = .signed
+        model.refresh()
+        XCTAssertEqual(model.boardFilter, .signed)
+        await model.createPatient(displayLabel: "RM 9", chiefComplaint: "Synthetic")
+        XCTAssertEqual(model.boardFilter, .all)
+        guard case let .roster(_, rows) = model.board.content else { return XCTFail("Missing roster") }
+        XCTAssertEqual(rows.last?.label, "RM 9")
+
+        model.boardFilter = .signed
+        await model.endShift()
+        await model.startShift()
+        XCTAssertEqual(model.boardFilter, .all)
+    }
+
+    func testFiltersKeepShiftCountsOrderAndFallbackLabels() {
+        var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        var draft = PatientView(id: UUID(), displayLabel: "", chiefComplaint: "Synthetic", mdmIsStale: true)
+        draft.phase = .finalizing
+        snapshot.patients[2] = draft
+        let review = board(snapshot, filter: .needsReview)
+        XCTAssertEqual(review.filters.map(\.title), ["All", "Needs review", "Signed"])
+        XCTAssertEqual(review.filters.compactMap(\.count), [5, 2, 1])
+        guard case let .roster(heading, rows) = review.content else { return XCTFail("Missing roster") }
+        XCTAssertEqual(heading, "5 patients")
+        XCTAssertEqual(rows.map(\.label), ["Patient 3", "RM 3"])
+        XCTAssertEqual(rows.map(\.phase), [.finalizing, .pendingSignOff])
+        XCTAssertEqual(rows.first?.status, "New results")
+
+        snapshot.patients[2].phase = .signed
+        let signed = board(snapshot, filter: .signed)
+        XCTAssertEqual(signed.filters.compactMap(\.count), [5, 1, 2])
+        XCTAssertEqual(signed.endShiftMessage, board(snapshot).endShiftMessage)
+        guard case let .roster(_, locked) = signed.content else { return XCTFail("Missing roster") }
+        XCTAssertEqual(locked.map(\.label), ["Patient 3", "Hall 2"])
+        XCTAssertFalse(signed.canClearSelection)
+    }
+
+    func testZeroMatchesKeepFiltersAndProcessingTotal() {
+        var snapshot = FixtureDeviceService(scenario: .processing).snapshot
+        snapshot.patients.removeLast(2)
+        for filter in [BoardPresentation.Filter.needsReview, .signed] {
+            let filtered = board(snapshot, filter: filter)
+            guard case let .roster(heading, rows) = filtered.content else { return XCTFail("Missing filters") }
+            XCTAssertTrue(rows.isEmpty)
+            XCTAssertEqual(filtered.filters.compactMap(\.count), [3, 0, 0])
+            XCTAssertEqual(heading, "3 patients · 3 processing")
+            XCTAssertEqual(filtered.primary, .addPatient)
+        }
     }
 
     func testRosterKeepsCoreOrderAndDoesNotOfferClearWhileRecording() {
