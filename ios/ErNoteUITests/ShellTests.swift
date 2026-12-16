@@ -604,6 +604,87 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    private func choose(_ option: String, in picker: String, _ app: XCUIApplication) {
+        element(app, containing: picker).tap()
+        let item = app.buttons[option]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 5) || element(app, containing: picker).label.contains(option))
+    }
+
+    /// Part 1 of the Step 5 iPhone checklist (docs/ops/ios-development.md), on the device core
+    /// with a synthetic tone. A declined patient is recorded solo while someone else records.
+    @MainActor
+    func testDeclinedPatientIsRecordedSoloWhileAnotherRecordsOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "dark"]
+        app.launch()
+        let start = app.buttons["Start shift"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["No patients yet"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Left ankle pain", room: "RM 9")
+        createOnly(app, complaint: "Headache", room: "RM 2")
+        let rows = app.buttons.matching(identifier: "patientRow")
+        let active = rows.matching(NSPredicate(format: "label CONTAINS 'Active'"))
+        XCTAssertEqual(active.count, 0, "creating a patient selects nobody")
+
+        rows.element(boundBy: 1).tap()
+        let recordTab = app.segmentedControls.buttons["Record"]
+        XCTAssertTrue(recordTab.waitForExistence(timeout: 5))
+        recordTab.tap()
+        choose("Solo dictation", in: "Mode", app)
+        // The tab has the same name. The action is the one below it.
+        let named = app.buttons.matching(NSPredicate(format: "label == 'Record'"))
+        XCTAssertTrue(named.element(boundBy: 1).waitForExistence(timeout: 5))
+        named.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }?.tap()
+        XCTAssertTrue(app.staticTexts["Recording RM 2"].waitForExistence(timeout: 5))
+
+        // Reading another chart leaves the recording alone, and so does preparing that patient.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        rows.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["RM 9"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        _ = openSwitcher(app)
+        XCTAssertTrue(element(app, containing: "Switching stops the RM 2 recording").exists)
+        app.buttons["Switch and record"].tap()
+        XCTAssertTrue(recordTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(recordTab.isSelected)
+        XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        choose("Declined", in: "Ambient consent", app)
+        choose("Solo dictation", in: "Mode", app)
+        XCTAssertFalse(element(app, containing: "The change could not be completed").exists)
+        XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        captureBoard("Solo prepared while recording")
+        app.buttons["Switch and record"].tap()
+        XCTAssertTrue(app.staticTexts["Recording RM 9"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Recording RM 2"].exists)
+
+        let choices = openSwitcher(app)
+        choices.matching(NSPredicate(format: "label BEGINSWITH 'RM 2,'")).firstMatch.tap()
+        app.buttons["Select only"].tap()
+        XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Recording RM 9"].waitForNonExistence(timeout: 5))
+        recordTab.tap()
+        XCTAssertEqual(app.staticTexts["recorderStatus"].label, "Stopped when you switched patients")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        XCTAssertEqual(active.count, 1)
+        XCTAssertTrue(active.firstMatch.label.hasPrefix("RM 2,"))
+        for index in 0..<2 {
+            XCTAssertTrue(rows.element(boundBy: index).label.contains("Waiting to upload"), rows.element(boundBy: index).label)
+        }
+        captureBoard("Both waiting to upload")
+
+        app.buttons["Shift options"].tap()
+        app.buttons["End shift"].tap()
+        XCTAssertTrue(element(app, containing: "Unsigned notes: 2.").waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label == 'End shift'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testNobodyToSwitchToLeadsToAddPatient() {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteFixture", "emptyShift"]

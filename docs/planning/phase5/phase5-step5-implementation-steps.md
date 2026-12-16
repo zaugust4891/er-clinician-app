@@ -703,7 +703,8 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   open, so a sync cannot move a row under a finger.
   - **Select only** opens the note. **Switch and record** opens the Record tab.
   - Without ambient consent, **Switch and record** opens that patient's consent controls.
-    It neither selects them nor stops the live recording.
+    It neither selects them nor stops the live recording. Consent and solo dictation can both
+    be set there while the other patient records. Only the recorded patient's mode is fixed.
   - A locked note can be selected but not recorded. An interrupted recording blocks both
     actions until it is recovered, as the core does; the banner opens that chart.
   - If the new recording cannot start, an alert says so and names the recording that stopped.

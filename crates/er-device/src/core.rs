@@ -502,7 +502,9 @@ impl DeviceCore {
     pub fn set_mode(&mut self, patient: Uuid, solo: bool) -> Result<()> {
         self.editable(patient)?;
         let (s, v) = self.locate(patient)?;
-        if self.active_patient().is_some() {
+        // A segment keeps the mode it started with. Other patients can be prepared
+        // while one records, as with consent.
+        if self.active_patient() == Some(patient) {
             return Err(Error::InvalidState);
         }
         let mut staged = self.state.clone();

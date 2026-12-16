@@ -198,6 +198,10 @@ public final class FixtureDeviceService: DeviceService {
 
     public func setCaptureMode(_ mode: CaptureMode, for id: UUID) throws {
         let index = try index(of: id)
+        // Like the core: an open segment keeps its mode. Other patients can still change.
+        guard ![.recording, .pendingStop, .interrupted].contains(snapshot.patients[index].recorder) else {
+            throw FfiError.InvalidState
+        }
         snapshot.patients[index].captureMode = mode
     }
 

@@ -294,5 +294,58 @@ final class SwitchPatientTests: XCTestCase {
         await model.pauseRecording(for: first)
         try await service.close()
     }
+
+    /// Declining ambient consent leaves solo dictation. Choosing it can't depend on stopping
+    /// the patient who is recording.
+    func testRealCoreRecordsADeclinedPatientInSoloWhileAnotherRecords() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let service = RustDeviceService(
+            databaseURL: folder.appendingPathComponent("device.sqlite"),
+            accountScope: "synthetic-switch", recorder: ChunkRecorder(input: SyntheticAudioInput())
+        )
+        let model = WorkspaceModel(service: service)
+        await model.load()
+        await model.startShift()
+        let firstID = await model.createPatient(displayLabel: "RM 1", chiefComplaint: "Synthetic first")
+        let secondID = await model.createPatient(displayLabel: "RM 2", chiefComplaint: "Synthetic second")
+        let (first, second) = (try XCTUnwrap(firstID), try XCTUnwrap(secondID))
+        await model.setConsent(.granted, for: first)
+        let started = await model.switchPatient(to: first, recording: true)
+        XCTAssertEqual(started, .switched)
+
+        await model.setConsent(.declined, for: second)
+        XCTAssertEqual(sheet(model.snapshot).choice(second)?.recording, .needsConsent)
+        await model.setCaptureMode(.soloDictation, for: second)
+        XCTAssertNil(model.errors[.mode(second)])
+        XCTAssertEqual(sheet(model.snapshot).choice(second)?.recording, .ready)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, first, "the recording is untouched")
+
+        // The recorded patient's own mode is fixed until that recording stops.
+        await model.setCaptureMode(.soloDictation, for: first)
+        XCTAssertNotNil(model.errors[.mode(first)])
+        XCTAssertEqual(model.snapshot.patients.first { $0.id == first }?.captureMode, .ambient)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, first)
+
+        let switched = await model.switchPatient(to: second, recording: true)
+        XCTAssertEqual(switched, .switched)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, second)
+        XCTAssertEqual(model.snapshot.patients.first { $0.id == second }?.encounters.first?.solo, true)
+        await model.pauseRecording(for: second)
+        try await service.close()
+    }
+
+    /// Sample data follows the same rule, so a preview can't hide a refusal.
+    func testSampleDataFixesOnlyTheRecordedPatientsMode() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        let (live, other) = (model.snapshot.patients[0].id, model.snapshot.patients[1].id)
+        await model.setCaptureMode(.soloDictation, for: live)
+        XCTAssertNotNil(model.errors[.mode(live)])
+        XCTAssertEqual(model.snapshot.patients[0].captureMode, .ambient)
+        await model.setCaptureMode(.soloDictation, for: other)
+        XCTAssertNil(model.errors[.mode(other)])
+        XCTAssertEqual(model.snapshot.patients[1].captureMode, .soloDictation)
+    }
 }
 #endif

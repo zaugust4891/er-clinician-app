@@ -236,6 +236,47 @@ fn consent_segment_timeline_and_all_remote_exit_paths() {
     }
 }
 
+/// A patient who declined consent can be set to solo dictation while someone else is
+/// recording. Only the recorded patient's own mode is fixed until that recording stops.
+#[test]
+fn another_patients_mode_can_change_during_a_recording() {
+    let db = TestDb::new();
+    let (adapter, starts, stops) = capture();
+    let mut core = DeviceCore::open_with_capture(db.config(), adapter).unwrap();
+    core.start_shift(now()).unwrap();
+    let a = patient(&mut core, "Room 4");
+    let b = patient(&mut core, "Room 7");
+    core.select_patient(Some(a), now()).unwrap();
+    core.set_mode(a, true).unwrap();
+    core.start_capture(a, now()).unwrap();
+
+    core.set_consent(b, ConsentStatus::Declined, "synthetic".into(), 0, now())
+        .unwrap();
+    core.set_mode(b, true).unwrap();
+    assert_eq!(core.set_mode(a, false), Err(DeviceError::InvalidState));
+    let view = core.view();
+    assert!(view.patients[0].recording.solo && view.patients[1].recording.solo);
+    assert_eq!(view.patients[0].recording.status, RecorderStatus::Recording);
+    assert_eq!(stops.load(Ordering::SeqCst), 0);
+
+    // A stop that is not saved yet still holds every edit back.
+    db.sql("CREATE TRIGGER fail_stop BEFORE INSERT ON events WHEN NEW.event_type='AudioStopped' BEGIN SELECT RAISE(FAIL,'private sentinel'); END;");
+    assert_eq!(
+        core.select_patient(Some(b), now()),
+        Err(DeviceError::Storage)
+    );
+    assert_eq!(core.set_mode(b, false), Err(DeviceError::Recovery));
+    db.sql("DROP TRIGGER fail_stop;");
+
+    core.select_patient(Some(b), now()).unwrap();
+    core.start_capture(b, now()).unwrap();
+    assert_eq!(starts.load(Ordering::SeqCst), 2);
+    let view = core.view();
+    assert_eq!(view.patients[0].recording.status, RecorderStatus::Paused);
+    assert_eq!(view.patients[1].recording.status, RecorderStatus::Recording);
+    assert!(core.note_view(b).unwrap().encounters[0].solo);
+}
+
 #[test]
 fn failed_start_stop_and_selection_are_recoverable() {
     let db = TestDb::new();
