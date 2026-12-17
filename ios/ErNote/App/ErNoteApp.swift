@@ -25,7 +25,15 @@ struct ErNoteApp: App {
             }
             if arguments.contains("-ErNoteTestCore") {
                 // Never open ClinicalData or ask for microphone access in a UI drill.
-                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                // Each launch gets a new store unless a relaunch test names one to reopen.
+                var store = UUID()
+                if let index = arguments.firstIndex(of: "-ErNoteTestCoreStore") {
+                    guard let name = arguments.dropFirst(index + 1).first, let named = UUID(uuidString: name) else {
+                        return WorkspaceModel(service: UnavailableDeviceService())
+                    }
+                    store = named
+                }
+                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(store.uuidString)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 let recorder = ChunkRecorder(input: SyntheticAudioInput())
                 return WorkspaceModel(service: RustDeviceService(

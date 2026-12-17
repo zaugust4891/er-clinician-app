@@ -25,6 +25,7 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | `-ErNoteFixture processing` | Five patients in roster order. RM 7 awaits a transcript, RM 4 awaits upload and RM 12 awaits a merge. |
 | `-ErNoteFixture offlineQueue` | The board's offline banner under the recording strip: 11 changes queued and the last sync time. `networkBlocked`, `signInNeeded` and `syncConflict` show the other three sync banners. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
+| `-ErNoteTestCore -ErNoteTestCoreStore <UUID>` | The same test core on a named temporary database. Launch again with the same UUID to check that a shift survives a relaunch. Any other name opens nothing. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
 
 The other fixture names are `emptyShift`, `mdmRunning`, `staleDraft`,

@@ -10,3 +10,22 @@ final class PatientRowTests: XCTestCase {
         XCTAssertEqual(PatientRow.duration(93_600), "26h")
     }
 }
+
+final class PatientBannerTests: XCTestCase {
+    @MainActor
+    func testSpokenLabelNamesEveryFactOnce() {
+        func spoken(_ consent: ConsentToken, _ elapsed: TimeInterval?) -> String {
+            PatientBanner(room: "RM 4", complaint: "left ankle injury", phase: .idle,
+                          consent: consent, elapsed: elapsed).spokenLabel
+        }
+        XCTAssertEqual(spoken(.declined, 4920),
+                       "RM 4, left ankle injury, Idle, Consent declined, 1 hour, 22 minutes elapsed")
+        XCTAssertEqual(spoken(.unknown, nil), "RM 4, left ankle injury, Idle, Consent unknown")
+    }
+
+    func testConsentStatesNeverShareAWordOrASymbol() {
+        XCTAssertEqual(Set(ConsentToken.allCases.map(\.title)).count, 4)
+        XCTAssertEqual(Set(ConsentToken.allCases.map(\.symbol)).count, 4)
+        XCTAssertFalse(ConsentToken.allCases.contains { $0.tone == .live }, "red means recording")
+    }
+}

@@ -89,6 +89,32 @@ public enum Copy {
         case pauseReconciled = "recorder.paused.reconciled_interruption"
         case recordHintConsent = "recorder.hint.consent"
         case recordHintUnavailable = "recorder.hint.unavailable"
+        case recordHintSigned = "recorder.hint.signed"
+        case recordHintPendingSignOff = "recorder.hint.pending_sign_off"
+        case recordHintOpenEncounter = "recorder.hint.open_encounter"
+
+        case consentUnknown = "consent.unknown"
+        case consentGranted = "consent.granted"
+        case consentDeclined = "consent.declined"
+        case consentRevoked = "consent.revoked"
+        case visitElapsed = "visit.elapsed"
+
+        case actionRecord = "action.record"
+        case actionResume = "action.resume"
+        case actionPause = "action.pause"
+        case actionRecover = "action.recover"
+        case actionUseSolo = "action.use_solo"
+        case actionAddData = "action.add_data"
+        case actionGenerateMDM = "action.generate_mdm"
+        case actionReviewDraft = "action.review_draft"
+        case actionSign = "action.sign"
+        case actionCopyNote = "action.copy_note"
+        case actionShare = "action.share"
+        case actionRunPrompt = "action.run_prompt"
+        case actionNothingToGenerate = "action.blocked.nothing_to_generate"
+        case actionMDMRunning = "action.blocked.mdm_running"
+        case actionMDMNotInBuild = "action.blocked.mdm_not_in_build"
+        case actionPromptsNotInBuild = "action.blocked.prompts_not_in_build"
 
         case statusInfo = "status.info"
         case statusCaution = "status.caution"
@@ -200,6 +226,20 @@ public enum Copy {
         case .pendingSignOff: text(.phasePendingSignOff)
         case .signed: text(.phaseSigned)
         }
+    }
+
+    public static func consentTitle(_ consent: ConsentToken) -> String {
+        switch consent {
+        case .unknown: text(.consentUnknown)
+        case .granted: text(.consentGranted)
+        case .declined: text(.consentDeclined)
+        case .revoked: text(.consentRevoked)
+        }
+    }
+
+    /// "1h 26m elapsed", from an already formatted duration.
+    static func elapsed(_ duration: String) -> String {
+        String(format: text(.visitElapsed), locale: .current, duration)
     }
 
     // MARK: Sync and audio
@@ -339,6 +379,30 @@ public enum Copy {
         /// Why Record is disabled.
         public static var consentHint: String { Copy.text(.recordHintConsent) }
         public static var unavailableHint: String { Copy.text(.recordHintUnavailable) }
+        public static var signedHint: String { Copy.text(.recordHintSigned) }
+        public static var pendingSignOffHint: String { Copy.text(.recordHintPendingSignOff) }
+        public static var openEncounterHint: String { Copy.text(.recordHintOpenEncounter) }
+    }
+
+    /// The workspace's actions, and why one is disabled.
+    public enum Action {
+        public static var record: String { Copy.text(.actionRecord) }
+        public static var resume: String { Copy.text(.actionResume) }
+        public static var pause: String { Copy.text(.actionPause) }
+        public static var recover: String { Copy.text(.actionRecover) }
+        public static var useSoloDictation: String { Copy.text(.actionUseSolo) }
+        public static var addData: String { Copy.text(.actionAddData) }
+        public static var generateMDM: String { Copy.text(.actionGenerateMDM) }
+        public static var reviewDraft: String { Copy.text(.actionReviewDraft) }
+        public static var sign: String { Copy.text(.actionSign) }
+        public static var copyNote: String { Copy.text(.actionCopyNote) }
+        public static var share: String { Copy.text(.actionShare) }
+        public static var runPrompt: String { Copy.text(.actionRunPrompt) }
+
+        public static var nothingToGenerate: String { Copy.text(.actionNothingToGenerate) }
+        public static var mdmRunning: String { Copy.text(.actionMDMRunning) }
+        public static var mdmNotInBuild: String { Copy.text(.actionMDMNotInBuild) }
+        public static var promptsNotInBuild: String { Copy.text(.actionPromptsNotInBuild) }
     }
 
     public enum Closeout {

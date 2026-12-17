@@ -193,6 +193,31 @@ public enum NotePhaseToken: String, CaseIterable, Sendable {
     public var title: String { Copy.phaseTitle(self) }
 }
 
+/// Ambient consent for one visit. Red is kept for recording, so a refusal is a caution.
+/// Unknown is where every visit starts, not a problem yet, so it stays neutral.
+public enum ConsentToken: String, CaseIterable, Sendable {
+    case unknown, granted, declined, revoked
+
+    public var tone: Tone {
+        switch self {
+        case .unknown: .neutral
+        case .granted: .ok
+        case .declined, .revoked: .caution
+        }
+    }
+
+    public var symbol: Symbol {
+        switch self {
+        case .unknown: .consentUnknown
+        case .granted: .consentGranted
+        case .declined: .consentDeclined
+        case .revoked: .consentRevoked
+        }
+    }
+
+    public var title: String { Copy.consentTitle(self) }
+}
+
 /// One text color on one background that some component draws. The contrast test checks
 /// every pair in both appearances. Add a pair here when a component introduces a new one.
 struct ContrastPair: Hashable {

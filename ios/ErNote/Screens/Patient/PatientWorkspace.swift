@@ -7,6 +7,7 @@ import ErNoteKit
 struct PatientWorkspace: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
+    let row: RosterRow
     enum Page: Hashable { case record, note, chart }
     @Binding var page: Page
     @State private var category = ContextCategory.history
@@ -21,7 +22,10 @@ struct PatientWorkspace: View {
 
     var body: some View {
         Section {
-            Text(patient.chiefComplaint).typeRole(.headline)
+            PatientHeader(row: row)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Palette.Surface.raised)
+                .listRowSeparator(.hidden)
             if let live = RecorderPresentation.current(model.snapshot), live.id != patient.id {
                 StatusBanner(.caution, title: "Recording another patient", message: "Audio still belongs to \(live.label).",
                              primaryAction: .init("Pause \(live.label)") {
@@ -29,7 +33,6 @@ struct PatientWorkspace: View {
                 })
                 ActionErrors(model: model, actions: [.recording(live.id)])
             }
-            if patient.phase == .signed { StatusBanner(.info, title: "Signed note") }
             ActionErrors(model: model, actions: [.preview(patient.id)])
             Picker("Workspace", selection: $page) {
                 Text("Record").tag(Page.record)
@@ -139,7 +142,7 @@ struct PatientWorkspace: View {
                 }
                 if let disposition = patient.dispositionText ?? patient.disposition { Text(disposition) }
                 if patient.mdmRunning { ProgressView("Generating MDM") }
-                if !model.capabilities.mdmRequest { Text("MDM generation is unavailable in this build.").typeRole(.meta) }
+                if !model.capabilities.mdmRequest { Text(Copy.Action.mdmNotInBuild).typeRole(.meta) }
                 if let draft = patient.separateDraft {
                     DisclosureGroup("Separate synthetic draft") {
                         Text(draft)
@@ -191,6 +194,21 @@ struct PatientWorkspace: View {
             }
         }
         #endif
+    }
+}
+
+/// Who this chart belongs to, with the visit's running clock. The record screen uses it too.
+struct PatientHeader: View {
+    let row: RosterRow
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { tick in
+            PatientBanner(
+                room: row.label, complaint: row.complaint, phase: row.phase,
+                consent: row.consent, elapsed: row.elapsed(at: tick.date)
+            )
+        }
+        .accessibilityIdentifier("patientBanner")
     }
 }
 

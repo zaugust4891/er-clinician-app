@@ -726,8 +726,14 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   action warns when it will stop a recording and returns to the closed board after a
   successful local save. Use `processing`, `offlineQueue`, `closeoutComplete`, and
   `closeoutFailure` to check the [closeout variants](../../ops/phase5-step5-3-phone-test.md#c-check-end-shift-closeout-with-sample-data).
-- [ ] **5.3.9 — Tests** (Claude). Hosted tests for roster, filter and closeout presenters. UI
+- [x] **5.3.9 — Tests** (Claude). Hosted tests for roster, filter and closeout presenters. UI
   test: start shift → add two patients → end shift.
+  Presenter tests are in `BoardPresentationTests`, `PatientRowTests` and
+  `CloseoutPresentationTests`. `testTwoPatientShiftSurvivesRelaunchOnDeviceCore` runs the gate
+  below on the real core. It relaunches once with the shift open and once after it ends, and
+  reopens its own store with `-ErNoteTestCoreStore`. Closeout has its own accessibility audit.
+  The audit found that **End shift** was cut short at the two largest standard text sizes;
+  `ActionDock` now keeps the height its text needs.
 
 **Gate.** Start a shift, add patients, switch between them, end the shift, relaunch and see the
 same state, all on the real core, with the [definition of done](#definition-of-done-for-every-screen).
@@ -740,12 +746,37 @@ tabs, and a dock with the one right action.
 **Why here.** Capture, chart data and the note are all tabs or actions inside this frame. The
 frame and the action rules come first so those substeps only fill it in.
 
-- [ ] **5.4.1 — Primary-action rules** (Claude). The pure function behind the table in
+- [x] **5.4.1 — Primary-action rules** (Claude). The pure function behind the table in
   [One primary action per moment](#one-primary-action-per-moment), returning the action, the
   other actions, and a reason for anything disabled. *Done when:* a hosted test covers every
   combination of phase, recorder state, consent and capability.
-- [ ] **5.4.2 — PatientBanner** (Claude). Room label, chief complaint, phase badge, consent
+  `WorkspaceActions` is the function and `WorkspaceActionsTests` is the sweep. Nothing on
+  screen uses it until the dock in 5.4.3. It reuses `RecorderPresentation` for Record, so the
+  dock, the Record tab and the switch sheet share one set of recording rules. Where the table
+  is silent:
+  - An idle note with nothing to generate from leads with **Resume**. **Generate MDM** stays
+    in the list, disabled, with its reason. "Something" is the worker's own test: an HPI, a
+    result, medication, diagnosis or data reviewed, or a disposition. Pasted context and the
+    scratch note do not count.
+  - A stop that did not finish keeps **Pause**, because a second pause completes it. Until
+    then the core refuses edits on every note, so **Add data**, **Sign** and **Use solo
+    dictation** are disabled and name the patient.
+  - **Review draft** only opens the draft. The checks in `review_ready` belong to **Mark ready
+    to sign** (5.7).
+  - A note with an encounter still open elsewhere cannot be recorded. Before this task the
+    switch sheet offered it, and the refusal came after the other recording had stopped.
+  - The snapshot counts sync conflicts for the whole device, so a conflict on one patient is
+    not a disabled reason yet. The core still refuses the edit. Conflict review is 5.7.8.
+  - **Open for path D:** a patient with chart data and no recording stays Registered, and both
+    the core and the worker accept an MDM request only from Idle. The dock therefore offers
+    **Record** and **Add data** there. Step 7A has to allow the request before path D can work.
+- [x] **5.4.2 — PatientBanner** (Claude). Room label, chief complaint, phase badge, consent
   state, elapsed time. This is the header of the workspace and of the record screen.
+  It heads all three tabs of the current chart, and the record screen (5.5.4) reuses it.
+  `ConsentToken` gives each consent state one symbol, word and tone for 5.5.1 to share. Red
+  stays reserved for recording: declined and revoked are cautions, and unknown is neutral. The
+  complaint is never shortened. VoiceOver reads the banner as one heading. Preview every state
+  with `-ErNoteDesignGallery patientBanner`.
 - [ ] **5.4.3 — Workspace container** (Claude). Banner, SegmentBar tabs with counts (Overview,
   Chart data, Note), ActionDock. The selected tab is remembered per patient.
 - [ ] **5.4.4 — Overview tab** (Claude). "Note so far" (the HPI as a read-only section card with

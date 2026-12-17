@@ -134,7 +134,7 @@ public struct PatientRow: View {
                 .typeRole(.largeData)
                 .foregroundStyle(active ? Palette.Accent.text : Palette.Ink.primary)
             if active {
-                Text("Active").typeRole(.label).foregroundStyle(Palette.Accent.text)
+                Text(verbatim: "Active").typeRole(.label).foregroundStyle(Palette.Accent.text)
             }
         }
     }
@@ -181,7 +181,7 @@ public struct PatientRow: View {
 
 /// Measures the two labels at their natural widths. HStack's equal initial
 /// proposals can wrap a status even when the shorter label leaves enough room.
-private struct RowPair: Layout {
+struct RowPair: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         frames(proposal.width, subviews).reduce(CGRect.zero) { $0.union($1) }.size
     }

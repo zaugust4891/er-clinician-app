@@ -85,12 +85,13 @@ public struct LabeledField: View {
 
     @ViewBuilder
     private var field: some View {
+        // `String()`, not "": Xcode adds a literal title to the strings catalog.
         let placeholder = Text(prompt).foregroundStyle(Palette.Ink.disabled)
         if isMultiline {
-            TextField("", text: $text, prompt: placeholder, axis: .vertical)
+            TextField(String(), text: $text, prompt: placeholder, axis: .vertical)
                 .lineLimit(3...8)
         } else {
-            TextField("", text: $text, prompt: placeholder)
+            TextField(String(), text: $text, prompt: placeholder)
         }
     }
 

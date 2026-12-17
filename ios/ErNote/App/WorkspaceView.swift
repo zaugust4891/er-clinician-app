@@ -101,7 +101,7 @@ struct WorkspaceView: View {
             if let patient = model.snapshot.patients.first(where: { $0.id == id }),
                let row = RosterRow.rows(model.snapshot).first(where: { $0.id == id }) {
                 Form {
-                    PatientWorkspace(model: model, patient: patient, page: $router.page)
+                    PatientWorkspace(model: model, patient: patient, row: row, page: $router.page)
                 }
                 .id(id)
                 .navigationTitle(row.label)

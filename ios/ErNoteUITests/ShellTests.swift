@@ -10,13 +10,15 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
-    private func audit(_ app: XCUIApplication, wrapping title: XCUIElement? = nil) throws {
+    private func audit(
+        _ app: XCUIApplication, dock pinned: String = "Switch patient", wrapping title: XCUIElement? = nil
+    ) throws {
         // XCTest sets a deadline per call. Give the font-size sweep its own
         // window on slower Simulators and retain every other audit as well.
         //
         // Some findings are the audit's own mistakes. They are matched by frame, because the
         // font-size sweep leaves button titles in capitals.
-        let dock = app.buttons["Switch patient"]
+        let dock = app.buttons[pinned]
         // Under a sheet the board's dock still exists but covers nothing.
         let dockFrame = dock.exists && dock.isHittable ? dock.frame : .null
         let cancel = app.navigationBars.buttons["Cancel"]
@@ -26,8 +28,10 @@ final class ShellTests: XCTestCase {
             guard let element = issue.element else { return false }
             let frame = element.frame
             // The audit samples the screen, so a row scrolled under the pinned dock is measured
-            // against the dock button that covers it.
-            if issue.auditType == .contrast, frame.intersects(dockFrame), !dockFrame.contains(frame) { return true }
+            // against the dock button that covers it, or the bare dock below that button.
+            let covered = frame.intersects(dockFrame) && !dockFrame.contains(frame)
+            let belowButton = !dockFrame.isNull && frame.minY >= dockFrame.maxY
+            if issue.auditType == .contrast, covered || belowButton { return true }
             // The system draws Cancel: its title stops growing with the text size like every bar
             // item, and the audit misreads its glass. The rendered title measures 5.19:1.
             if [.contrast, .dynamicType].contains(issue.auditType), frame == cancelFrame { return true }
@@ -691,10 +695,14 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 5))
     }
 
+    /// The Substep 5.3 gate: start, add, switch and end a shift, with a relaunch before and
+    /// after the end. Only these launches share a store.
     @MainActor
-    func testCloseoutEndsTwoPatientShiftOnDeviceCore() {
+    func testTwoPatientShiftSurvivesRelaunchOnDeviceCore() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launchArguments = [
+            "-ErNoteTestCore", "-ErNoteTestCoreStore", UUID().uuidString, "-appearancePreference", "light"
+        ]
         app.launch()
         let start = app.buttons["Start shift"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
@@ -702,6 +710,27 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No patients yet"].waitForExistence(timeout: 5))
         createOnly(app, complaint: "Synthetic ankle pain", room: "RM 9")
         createOnly(app, complaint: "Synthetic headache", room: "RM 2")
+        let rows = app.buttons.matching(identifier: "patientRow")
+        for room in ["RM 9", "RM 2"] {
+            openSwitcher(app).matching(NSPredicate(format: "label BEGINSWITH %@", room + ",")).firstMatch.tap()
+            app.buttons["Select only"].tap()
+            XCTAssertTrue(app.navigationBars[room].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        }
+
+        for relaunched in [false, true] {
+            if relaunched {
+                app.terminate()
+                app.launch()
+                XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 10))
+            }
+            XCTAssertEqual(rows.count, 2)
+            XCTAssertTrue(rows.element(boundBy: 0).label.hasPrefix("RM 9, Synthetic ankle pain"))
+            XCTAssertTrue(rows.element(boundBy: 1).label.hasPrefix("RM 2, Active, Synthetic headache"))
+        }
+        captureBoard("Shift after relaunch")
+
         openCloseout(app)
         XCTAssertEqual(app.buttons.matching(identifier: "closeoutReviewRow").count, 2)
         let end = app.buttons["End shift with 2 unsigned notes"]
@@ -709,7 +738,22 @@ final class ShellTests: XCTestCase {
         captureBoard("Closeout on device core")
         end.tap()
         XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons.matching(identifier: "patientRow").firstMatch.exists)
+        XCTAssertFalse(rows.firstMatch.exists)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["No open shift"].exists)
+        XCTAssertFalse(rows.firstMatch.exists)
+    }
+
+    @MainActor
+    func testCloseoutAccessibility() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "offlineQueue", "-ErNoteOpenCloseout"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
+        try audit(app, dock: "End shift with 4 unsigned notes")
     }
 
     @MainActor
@@ -785,6 +829,49 @@ final class ShellTests: XCTestCase {
         captureBoard("Closeout largest text scrolled")
         end.tap()
         XCTAssertTrue(app.staticTexts["No open shift"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testPatientBannerHeadsEveryTabAndFollowsConsent() {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", appearance]
+            app.launch()
+            let rows = app.buttons.matching(identifier: "patientRow")
+            XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 10))
+            rows.element(boundBy: 1).tap()
+            let banner = element(app, containing: "RM 4, Left ankle injury, Idle, Consent granted, ")
+            XCTAssertTrue(banner.waitForExistence(timeout: 5))
+            XCTAssertTrue(banner.label.hasSuffix(" elapsed"))
+            captureBoard("Patient banner \(appearance)")
+            for tab in ["Chart", "Record"] {
+                app.segmentedControls.buttons[tab].tap()
+                XCTAssertTrue(banner.exists, tab)
+            }
+            choose("Declined", in: "Ambient consent", app)
+            XCTAssertTrue(element(app, containing: "RM 4, Left ankle injury, Idle, Consent declined").waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    /// Regression: at the larger standard sizes the dock reserved room for two lines, drew one,
+    /// cut the title short and left rows showing underneath.
+    @MainActor
+    func testCloseoutActionWrapsAtLargeStandardText() {
+        for (size, lines) in [("L", 1), ("XXXL", 2)] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-ErNoteFixture", "offlineQueue", "-ErNoteOpenCloseout", "-appearancePreference", "light",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
+            ]
+            app.launch()
+            let end = app.buttons["End shift with 4 unsigned notes"]
+            XCTAssertTrue(end.waitForExistence(timeout: 10))
+            captureBoard("Closeout \(size)")
+            if lines == 2 { XCTAssertGreaterThan(end.frame.height, 60, "the title takes two lines") }
+            XCTAssertLessThan(app.frame.maxY - end.frame.maxY, 60, "nothing shows under the dock at \(size)")
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -910,6 +997,15 @@ final class ShellTests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(start.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testPatientBannerAccessibility() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteDesignGallery", "patientBanner"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Synthetic patient banners"].waitForExistence(timeout: 10))
+        try audit(app)
     }
 
     @MainActor

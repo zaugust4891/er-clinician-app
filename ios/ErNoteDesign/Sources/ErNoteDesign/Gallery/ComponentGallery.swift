@@ -78,7 +78,7 @@ public struct ComponentGallery: View {
 
 enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
     case colors, type, metrics, motion, symbols
-    case buttons, badges, banners, lists, tiles, empty, timeline, patients
+    case buttons, badges, banners, lists, tiles, empty, timeline, patients, patientBanner
     case scaffolds, segments
     case fields, choices
 
@@ -104,7 +104,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .colors, .type, .metrics, .motion, .symbols: .tokens
         case .buttons, .badges, .banners, .lists, .tiles, .empty, .timeline: .primitives
-        case .patients: .clinical
+        case .patients, .patientBanner: .clinical
         case .scaffolds, .segments: .frames
         case .fields, .choices: .forms
         }
@@ -120,6 +120,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .buttons: "Buttons"
         case .badges: "Cards and badges"
         case .patients: "Patient rows"
+        case .patientBanner: "Patient banner"
         case .banners: "Status banner"
         case .lists: "Fact list and key-value list"
         case .tiles: "Stat tiles"
@@ -142,6 +143,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .buttons: "Primary, secondary, text, live"
         case .badges: "3 card emphases, the 6 note phases"
         case .patients: "Board, switcher and closeout"
+        case .patientBanner: "Workspace header, 4 consent states"
         case .banners: "Info, caution, critical, success, live"
         case .lists: "What still works; what will be signed"
         case .tiles: "Counts with a label and a detail"
@@ -165,6 +167,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .buttons: ButtonGalleryPage()
         case .badges: BadgeGalleryPage()
         case .patients: PatientRowGalleryPage()
+        case .patientBanner: PatientBannerGalleryPage()
         case .banners: BannerGalleryPage()
         case .lists: ListGalleryPage()
         case .tiles: TileGalleryPage()

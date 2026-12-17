@@ -80,6 +80,9 @@ public struct ActionDock: View {
                 }
             }
         }
+        // Keep the height the text needs. Otherwise a title that has to wrap is cut to one line,
+        // and the dock floats above the space reserved for it.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, Metrics.Space.md)
         .padding(.bottom, Metrics.Space.sm)

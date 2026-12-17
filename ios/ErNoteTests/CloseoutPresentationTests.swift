@@ -63,6 +63,47 @@ final class CloseoutPresentationTests: XCTestCase {
         XCTAssertEqual(interrupted.outstanding.first?.row.status, "Recording interrupted")
     }
 
+    func testUnfinishedStopOpensRecordEvenWhenSigned() {
+        var snapshot = FixtureDeviceService(scenario: .stopping).snapshot
+        let stopping = CloseoutPresentation(snapshot)
+        XCTAssertNil(stopping.recording)
+        XCTAssertEqual(stopping.outstanding.first?.row.status, "Stopping")
+        XCTAssertEqual(stopping.outstanding.first?.page, .record)
+        XCTAssertEqual(stopping.outstanding.first?.action, "Open recording")
+        XCTAssertEqual(stopping.outstanding.last?.page, .note)
+        XCTAssertEqual(stopping.outstanding.last?.action, "Review note")
+
+        snapshot.patients[0].phase = .signed
+        XCTAssertEqual(CloseoutPresentation(snapshot).outstanding.first?.page, .record)
+    }
+
+    func testSignedNoteWithMissingAudioStaysOutstanding() {
+        var snapshot = FixtureDeviceService(scenario: .closeoutComplete).snapshot
+        snapshot.patients[0].encounters = [EncounterDto(
+            id: UUID().uuidString, number: 1, solo: false, startedAtMs: 1000, stoppedAtMs: 2000,
+            audioStatus: "missing", transcriptReady: false, summarized: false
+        )]
+        let closeout = CloseoutPresentation(snapshot)
+        XCTAssertEqual(closeout.outstanding.map(\.row.status), ["Check audio"])
+        XCTAssertEqual(closeout.done.count, 4)
+        XCTAssertEqual(closeout.counts.unsigned, 0)
+        XCTAssertEqual(closeout.endTitle, "End shift")
+    }
+
+    func testIdleNoteIsIncompleteOnlyInCloseoutAndCountsStayLocal() {
+        var patient = PatientView(id: UUID(), displayLabel: "RM 4", chiefComplaint: "Synthetic")
+        patient.phase = .idle
+        var snapshot = DeviceSnapshot(shiftID: UUID(), patients: [patient, patient])
+        snapshot.sync.status = "not_connected"
+        let closeout = CloseoutPresentation(snapshot)
+        XCTAssertEqual(closeout.outstanding.map(\.row.status), ["Note incomplete", "Note incomplete"])
+        XCTAssertEqual(RosterRow.rows(snapshot).map(\.status), ["Between encounters", "Between encounters"])
+        XCTAssertTrue(closeout.localOnly)
+        XCTAssertTrue(closeout.syncUnverified)
+        XCTAssertEqual(closeout.endTitle, "End shift with 2 unsigned notes")
+        XCTAssertEqual(closeout.shortEndTitle, "End shift with 2 unsigned")
+    }
+
     func testEndFailureKeepsRosterAndStaysScopedToCloseout() async {
         let model = WorkspaceModel(service: FixtureDeviceService(scenario: .closeoutFailure))
         let openShift = model.snapshot.shiftID

@@ -1,11 +1,181 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
+    "action.add_data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add data"
+          }
+        }
+      }
     },
-    "Active" : {
-
+    "action.blocked.mdm_not_in_build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDM generation isn't available in this build."
+          }
+        }
+      }
+    },
+    "action.blocked.mdm_running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MDM is already being generated."
+          }
+        }
+      }
+    },
+    "action.blocked.nothing_to_generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MDM needs an HPI, chart data or a disposition."
+          }
+        }
+      }
+    },
+    "action.blocked.prompts_not_in_build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved prompts can't run in this build."
+          }
+        }
+      }
+    },
+    "action.copy_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy note"
+          }
+        }
+      }
+    },
+    "action.generate_mdm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate MDM"
+          }
+        }
+      }
+    },
+    "action.pause" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "action.record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record"
+          }
+        }
+      }
+    },
+    "action.recover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recover recording"
+          }
+        }
+      }
+    },
+    "action.resume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "action.review_draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review draft"
+          }
+        }
+      }
+    },
+    "action.run_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run a saved prompt"
+          }
+        }
+      }
+    },
+    "action.share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "action.sign" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign"
+          }
+        }
+      }
+    },
+    "action.use_solo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use solo dictation"
+          }
+        }
+      }
     },
     "add_patient.complaint" : {
       "extractionState" : "manual",
@@ -516,6 +686,50 @@
         }
       }
     },
+    "consent.declined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent declined"
+          }
+        }
+      }
+    },
+    "consent.granted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent granted"
+          }
+        }
+      }
+    },
+    "consent.revoked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent revoked"
+          }
+        }
+      }
+    },
+    "consent.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent unknown"
+          }
+        }
+      }
+    },
     "failure.busy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -721,6 +935,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ambient recording needs granted consent. Solo dictation doesn't."
+          }
+        }
+      }
+    },
+    "recorder.hint.open_encounter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An encounter is still open on this note."
+          }
+        }
+      }
+    },
+    "recorder.hint.pending_sign_off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is ready to sign. It can't take another recording."
+          }
+        }
+      }
+    },
+    "recorder.hint.signed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording is locked for this note."
           }
         }
       }
@@ -1724,6 +1971,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting before the next connection attempt"
+          }
+        }
+      }
+    },
+    "visit.elapsed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ elapsed"
           }
         }
       }

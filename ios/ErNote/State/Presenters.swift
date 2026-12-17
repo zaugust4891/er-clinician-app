@@ -8,6 +8,7 @@ struct RosterRow: Identifiable {
     let complaint: String
     let active: Bool
     let phase: NotePhaseToken
+    let consent: ConsentToken
     let encounterCount: UInt32
     let createdAt: Date?
     let recordingStartedAt: Date?
@@ -24,7 +25,7 @@ struct RosterRow: Identifiable {
             return Self(
                 id: patient.id, label: patient.displayLabel.isEmpty ? "Patient \(index + 1)" : patient.displayLabel,
                 complaint: patient.chiefComplaint, active: patient.id == snapshot.selectedPatientID,
-                phase: token(patient.phase), encounterCount: patient.encounterCount,
+                phase: token(patient.phase), consent: token(patient.consent), encounterCount: patient.encounterCount,
                 createdAt: patient.createdAt,
                 recordingStartedAt: patient.recorder == .recording ? patient.recordingStartedAt : nil,
                 processing: patient.recorder == .waiting || pipeline?.processing == true,
@@ -61,6 +62,15 @@ struct RosterRow: Identifiable {
         }
     }
 
+    private static func token(_ consent: ConsentStatus) -> ConsentToken {
+        switch consent {
+        case .unknown: .unknown
+        case .granted: .granted
+        case .declined: .declined
+        case .revoked: .revoked
+        }
+    }
+
     private static func status(for patient: PatientView, pipeline: RowPipeline?,
                                variant: PatientRow.Variant) -> (String, Symbol, Tone) {
         switch patient.recorder {
@@ -90,11 +100,14 @@ struct RosterRow: Identifiable {
 struct RecorderPresentation {
     /// Why this patient can't be recorded now. The same order as the checks before Record.
     enum Block {
+        /// The note is pending sign-off or signed.
+        case locked
         /// No recorder in the build, no microphone, or this patient is already being recorded.
         case notReady
-        case locked, consent
+        case consent
         /// Another recording was interrupted or has not finished stopping.
         case unfinished
+        /// The core would refuse a start, for example while an encounter is still open.
         case notNow
     }
 
@@ -121,17 +134,35 @@ struct RecorderPresentation {
         }
         let switching = snapshot.selectedPatientID != patient.id
         let other = Self.current(snapshot)
-        action = switching && other != nil
-            ? Copy.SwitchPatient.record : (patient.recorder == .paused ? "Resume" : "Record")
+        let locked = patient.phase == .signed || patient.phase == .pendingSignOff
+        // An idle or finalizing note has been recorded before, even if another device did it.
+        let resuming = patient.recorder == .paused || patient.phase == .idle || patient.phase == .finalizing
+        if locked {
+            action = Copy.Action.record
+        } else if switching && other != nil {
+            action = Copy.SwitchPatient.record
+        } else {
+            action = resuming ? Copy.Action.resume : Copy.Action.record
+        }
         let ready = patient.recorder == .ready || patient.recorder == .paused
-        if !ready || !capabilities.recording {
+        let unfinished = zip(RosterRow.rows(snapshot), snapshot.patients)
+            .first { $0.1.recorder == .interrupted || $0.1.recorder == .pendingStop }
+        if locked {
+            block = .locked
+            hint = patient.phase == .signed ? Copy.Recorder.signedHint : Copy.Recorder.pendingSignOffHint
+        } else if !ready || !capabilities.recording {
             (block, hint) = (.notReady, nil)
-        } else if patient.phase == .signed || patient.phase == .pendingSignOff {
-            (block, hint) = (.locked, "Recording is locked for this note.")
+        } else if patient.phase == .encountering {
+            // Recorded elsewhere and not closed yet. The core refuses a second open encounter,
+            // and finding that out after the switch would stop another patient's recording.
+            (block, hint) = (.notNow, Copy.Recorder.openEncounterHint)
         } else if patient.captureMode == .ambient && patient.consent != .granted {
             (block, hint) = (.consent, Copy.Recorder.consentHint)
-        } else if snapshot.patients.contains(where: { $0.recorder == .interrupted || $0.recorder == .pendingStop }) {
-            (block, hint) = (.unfinished, "Finish the interrupted recording first.")
+        } else if let unfinished {
+            let (row, stopped) = unfinished
+            block = .unfinished
+            hint = stopped.recorder == .interrupted
+                ? Copy.SwitchPatient.recover(row.label) : Copy.SwitchPatient.stopping(row.label)
         } else if !switching && !patient.canRecord {
             (block, hint) = (.notNow, Copy.Recorder.unavailableHint)
         } else {

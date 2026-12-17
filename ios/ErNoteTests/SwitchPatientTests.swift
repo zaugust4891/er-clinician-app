@@ -114,6 +114,17 @@ final class SwitchPatientTests: XCTestCase {
         }
     }
 
+    /// An encounter another device left open. Refusing only after the switch would already have
+    /// stopped the live recording.
+    func testOpenEncounterElsewhereIsBlockedBeforeAnythingStops() {
+        var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        snapshot.patients[1].phase = .encountering
+        snapshot.patients[1].recorder = .ready
+        let choice = sheet(snapshot).choice(snapshot.patients[1].id)
+        XCTAssertEqual(choice?.recording, .blocked)
+        XCTAssertEqual(choice?.caption, "An encounter is still open on this note. Select only stops RM 7.")
+    }
+
     func testEveryBlockedRecordingGivesAReason() {
         var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
         let id = snapshot.patients[1].id

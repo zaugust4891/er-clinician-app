@@ -74,6 +74,8 @@ final class BoardPresentationTests: XCTestCase {
             XCTAssertEqual(heading, "3 patients · 3 processing")
             XCTAssertEqual(filtered.primary, .addPatient)
         }
+        XCTAssertEqual(BoardPresentation.Filter.allCases.map(\.emptyTitle),
+                       ["No patients yet", "No notes need review", "No signed notes"])
     }
 
     func testRosterKeepsCoreOrderAndDoesNotOfferClearWhileRecording() {

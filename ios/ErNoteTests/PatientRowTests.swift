@@ -49,6 +49,34 @@ final class PatientRowTests: XCTestCase {
         XCTAssertEqual(RosterRow.rows(snapshot)[1].status, "Recording interrupted")
     }
 
+    func testRecorderStatesSetTheStatusAndClockRate() {
+        var patient = PatientView(id: UUID(), displayLabel: "RM 4", chiefComplaint: "Synthetic")
+        patient.phase = .idle
+        patient.recordingStartedAt = .now
+        // A recorder that needs attention outranks the draft. A pause does not.
+        for (recorder, status, stale, processing) in [
+            (RecorderStatus.ready, "Between encounters", "New results", false),
+            (.paused, "Recording paused", "New results", false),
+            (.waiting, "Waiting", "New results", true),
+            (.recording, "Recording", "Recording", false),
+            (.pendingStop, "Stopping", "Stopping", false),
+            (.interrupted, "Recording interrupted", "Recording interrupted", false)
+        ] {
+            patient.recorder = recorder
+            patient.mdmIsStale = false
+            let row = RosterRow.rows(DeviceSnapshot(patients: [patient]))[0]
+            XCTAssertEqual(row.status, status)
+            XCTAssertEqual(row.processing, processing, status)
+            XCTAssertEqual(row.refreshInterval, recorder == .recording ? 1 : 60, status)
+            patient.mdmIsStale = true
+            XCTAssertEqual(RosterRow.rows(DeviceSnapshot(patients: [patient]))[0].status, stale, status)
+        }
+        patient.recorder = .ready
+        patient.mdmIsStale = false
+        patient.phase = .encountering
+        XCTAssertEqual(RosterRow.rows(DeviceSnapshot(patients: [patient]))[0].status, "Encounter open")
+    }
+
     func testDraftStateTakesPrecedenceOverPhaseFallback() {
         let running = FixtureDeviceService(scenario: .mdmRunning).snapshot
         let stale = FixtureDeviceService(scenario: .staleDraft).snapshot
