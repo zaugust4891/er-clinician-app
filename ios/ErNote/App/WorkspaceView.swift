@@ -65,14 +65,14 @@ struct WorkspaceView: View {
                     router.sheet = nil
                     if intent == .record {
                         // Visit the consent controls without moving a live recording.
-                        router.showPatient(id, page: .record)
+                        router.showPatient(id, recordingSetup: true)
                     }
                     return true
                 }
             case .switchPatient:
                 SwitchPatientSheet(
                     model: model, viewing: router.viewedPatientID,
-                    showPatient: { router.showPatient($0, page: $1) },
+                    showPatient: { router.showPatient($0, recordingSetup: $1) },
                     addPatient: {
                         model.clearError(.createPatient)
                         router.sheet = .addPatient
@@ -98,20 +98,17 @@ struct WorkspaceView: View {
     @ViewBuilder private func destination(_ route: Router.Route) -> some View {
         switch route {
         case .patient(let id, _):
-            if let patient = model.snapshot.patients.first(where: { $0.id == id }),
-               let row = RosterRow.rows(model.snapshot).first(where: { $0.id == id }) {
-                Form {
-                    PatientWorkspace(model: model, patient: patient, row: row, page: $router.page)
-                }
-                .id(id)
-                .navigationTitle(row.label)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    Button(Copy.SwitchPatient.short) { router.sheet = .switchPatient }
-                        .accessibilityLabel(Copy.SwitchPatient.title)
-                }
-            } else {
-                EmptyState(title: "Patient unavailable", message: "Return to the shift board.")
+            chart(id) { patient, row in
+                PatientWorkspace(
+                    model: model, patient: patient, row: row,
+                    tab: Binding { router.tab(for: id) } set: { router.setTab($0, for: id) },
+                    openRecordingSetup: { router.showPatient(id, recordingSetup: true) },
+                    switchPatient: { router.sheet = .switchPatient }
+                )
+            }
+        case .recording(let id):
+            chart(id) { patient, row in
+                RecordingSetupView(model: model, patient: patient, row: row)
             }
         case .preferences:
             PreferencesView(model: model, router: router)
@@ -121,6 +118,24 @@ struct WorkspaceView: View {
         case .connection:
             DevelopmentConnectionView(connection: connection, model: model)
         #endif
+        }
+    }
+}
+
+extension WorkspaceView {
+    @ViewBuilder private func chart<Content: View>(
+        _ id: UUID, @ViewBuilder content: (PatientView, RosterRow) -> Content
+    ) -> some View {
+        if let patient = model.snapshot.patients.first(where: { $0.id == id }),
+           let row = RosterRow.rows(model.snapshot).first(where: { $0.id == id }) {
+            content(patient, row)
+                .id(id)
+                .toolbar {
+                    Button(Copy.SwitchPatient.short) { router.sheet = .switchPatient }
+                        .accessibilityLabel(Copy.SwitchPatient.title)
+                }
+        } else {
+            EmptyState(title: "Patient unavailable", message: "Return to the shift board.")
         }
     }
 }

@@ -1,0 +1,122 @@
+import SwiftUI
+import ErNoteDesign
+import ErNoteKit
+
+/// The chart's first tab: what the note says so far, what the MDM has to work from, and the
+/// recordings behind it.
+struct OverviewTab: View {
+    @ObservedObject var model: WorkspaceModel
+    let patient: PatientView
+    let openRecordingSetup: () -> Void
+
+    var body: some View {
+        let overview = OverviewPresentation(patient)
+        let recorder = RecorderPresentation(patient, in: model.snapshot, capabilities: model.capabilities)
+        // Consent is the next step when it is what stops Record, so it leads.
+        let consentFirst = recorder.block == .consent
+
+        if consentFirst { recordingSetup }
+        if let note = overview.note {
+            NoteSectionCard(
+                Copy.Overview.note, text: note.text, source: note.source,
+                placeholder: Copy.Overview.notePending
+            )
+            .accessibilityIdentifier("noteSoFar")
+        }
+        if overview.isEmpty {
+            EmptyState(title: Copy.Overview.emptyTitle, message: Copy.Overview.emptyMessage)
+        }
+        if !overview.tiles.isEmpty {
+            StatTileGrid {
+                ForEach(overview.tiles) { tile in
+                    StatTile(
+                        label: tile.label, value: tile.value,
+                        valueTone: tile.valueIsGap ? .caution : nil, detail: tile.detail,
+                        detailSymbol: tile.needsAttention ? .caution : nil,
+                        detailTone: tile.needsAttention ? .caution : nil
+                    )
+                }
+            }
+        }
+        if !overview.encounters.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(Copy.Overview.encounters)
+                    .typeRole(.title)
+                    .foregroundStyle(Palette.Ink.primary)
+                    .accessibilityAddTraits(.isHeader)
+                TimelineList(overview.encounters, stamp: {
+                    TimelineStamp($0.startedAt.formatted(date: .omitted, time: .shortened), detail: $0.duration)
+                }) { encounter in
+                    // 5.4.5 replaces this with EncounterRow, which adds a status and a summary.
+                    VStack(alignment: .leading, spacing: Metrics.Space.hair) {
+                        Text(Copy.Overview.encounter(encounter.number))
+                            .typeRole(.headline)
+                            .foregroundStyle(Palette.Ink.primary)
+                        HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
+                            (encounter.solo ? Symbol.soloDictation : .ambient).image.accessibilityHidden(true)
+                            Text(Copy.Workspace.mode(solo: encounter.solo))
+                        }
+                        .typeRole(.meta)
+                        .foregroundStyle(Palette.Ink.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("encounterRow")
+                }
+            }
+            .padding(.top, Metrics.Space.sm)
+        }
+        if !consentFirst { recordingSetup }
+    }
+
+    private var recordingSetup: some View {
+        let solo = patient.captureMode == .soloDictation
+        return ChoiceRow(
+            title: Copy.Workspace.recordingSetup,
+            detail: Copy.consentTitle(RosterRow.token(patient.consent)) + " · " + Copy.Workspace.mode(solo: solo),
+            symbol: solo ? .soloDictation : .ambient,
+            action: openRecordingSetup
+        )
+        .accessibilityIdentifier("recordingSetup")
+    }
+}
+
+#if DEBUG
+/// - Parameter index: The roster position of the patient whose chart is open.
+@MainActor
+private func workspacePreview(
+    _ scenario: FixtureDeviceService.Scenario = .fivePatients, at index: Int,
+    tab: WorkspaceTab = .overview, capabilities: DeviceCapabilities? = nil,
+    prepare: (FixtureDeviceService) -> Void = { _ in }
+) -> some View {
+    let fixture = FixtureDeviceService(scenario: scenario, capabilities: capabilities, referenceDate: .now)
+    prepare(fixture)
+    let model = WorkspaceModel(service: fixture)
+    return NavigationStack {
+        PatientWorkspace(
+            model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
+            tab: .constant(tab), openRecordingSetup: {}, switchPatient: {}
+        )
+        .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
+    }
+    .designRoot()
+}
+
+#Preview("Registered, no audio") {
+    workspacePreview(.emptyShift, at: 0) { _ = $0.createPatient(displayLabel: "RM 9", chiefComplaint: "Synthetic") }
+}
+#Preview("Recording") { workspacePreview(at: 0) }
+#Preview("Idle, another recording") { workspacePreview(at: 1) }
+#Preview("Idle, full chart") { workspacePreview(.chartData, at: 1) }
+#Preview("Processing, no HPI") { workspacePreview(.processing, at: 1) }
+#Preview("MDM running") { workspacePreview(.mdmRunning, at: 1) }
+#Preview("Draft to review") { workspacePreview(at: 2) }
+#Preview("Pending sign-off") { workspacePreview(at: 3) }
+#Preview("Signed") { workspacePreview(at: 4) }
+#Preview("Interrupted") { workspacePreview(.interrupted, at: 0) }
+#Preview("Stopping") { workspacePreview(.stopping, at: 1) }
+#Preview("Offline") { workspacePreview(.offlineQueue, at: 1) }
+#Preview("No recorder") { workspacePreview(at: 1, capabilities: DeviceCapabilities()) }
+#Preview("Chart data") { workspacePreview(.chartData, at: 1, tab: .chart) }
+#Preview("Note") { workspacePreview(at: 2, tab: .note) }
+#Preview("Largest text") { workspacePreview(.chartData, at: 1).dynamicTypeSize(.accessibility5) }
+#endif

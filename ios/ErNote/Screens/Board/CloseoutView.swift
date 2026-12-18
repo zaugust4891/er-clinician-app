@@ -60,7 +60,7 @@ struct CloseoutView: View {
             VStack(alignment: .leading, spacing: Metrics.Space.sm) {
                 heading(Copy.Closeout.outstanding)
                 ForEach(closeout.outstanding) { item in
-                    NavigationLink(value: Router.Route.patient(item.id, page: item.page)) {
+                    NavigationLink(value: Router.Route.patient(item.id, tab: item.tab)) {
                         RosterRowView(row: item.row, variant: .closeout, actionLabel: item.action)
                     }
                     .buttonStyle(.plain)

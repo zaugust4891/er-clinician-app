@@ -27,7 +27,8 @@ struct SwitchPatientSheet: View {
     }
 
     @ObservedObject var model: WorkspaceModel
-    let showPatient: (UUID, PatientWorkspace.Page) -> Void
+    /// Opens a chart, or with `true` that patient's consent and mode.
+    let showPatient: (UUID, Bool) -> Void
     let addPatient: () -> Void
 
     @State private var order: SwitchPresentation.Order
@@ -47,7 +48,7 @@ struct SwitchPatientSheet: View {
     ///   - submitting: For previews, as is `failure`.
     init(
         model: WorkspaceModel, viewing: UUID?, submitting: Action? = nil, failure: Failure? = nil,
-        showPatient: @escaping (UUID, PatientWorkspace.Page) -> Void,
+        showPatient: @escaping (UUID, Bool) -> Void,
         addPatient: @escaping () -> Void
     ) {
         self.model = model
@@ -103,7 +104,7 @@ struct SwitchPatientSheet: View {
         }
         .tint(showingFailure ? Palette.Ink.primary : Palette.Accent.fill)
         .onChange(of: showingFailure) {
-            if !showingFailure, let id = failure?.opens { showPatient(id, .record) }
+            if !showingFailure, let id = failure?.opens { showPatient(id, false) }
         }
         .onChange(of: chosen) {
             if let caption = presentation.choice(chosen)?.caption {
@@ -138,7 +139,7 @@ struct SwitchPatientSheet: View {
             StatusBanner(
                 .caution, title: Copy.SwitchPatient.interruptedTitle(label),
                 message: Copy.SwitchPatient.interruptedMessage,
-                primaryAction: .init(Copy.SwitchPatient.open(label)) { showPatient(id, .record) }
+                primaryAction: .init(Copy.SwitchPatient.open(label)) { showPatient(id, false) }
             )
             .accessibilityIdentifier("switchNotice")
         }
@@ -194,12 +195,12 @@ struct SwitchPatientSheet: View {
                 ?? Copy.Failure.generic.message
             switch result {
             case .needsConsent:
-                showPatient(choice.id, .record)
+                showPatient(choice.id, true)
             case .switched:
                 let done = action == .record
                     ? Copy.SwitchPatient.recording(choice.label) : Copy.SwitchPatient.selected(choice.label)
                 AccessibilityNotification.Announcement(done).post()
-                showPatient(choice.id, action == .record ? .record : .note)
+                showPatient(choice.id, false)
             case .notSwitched:
                 settled = nil
                 submitting = nil

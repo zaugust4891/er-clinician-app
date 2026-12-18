@@ -115,6 +115,53 @@ public enum Copy {
         case actionMDMRunning = "action.blocked.mdm_running"
         case actionMDMNotInBuild = "action.blocked.mdm_not_in_build"
         case actionPromptsNotInBuild = "action.blocked.prompts_not_in_build"
+        case actionSigningNotInBuild = "action.blocked.signing_not_in_build"
+        case actionExportNotInBuild = "action.blocked.export_not_in_build"
+        case actionStopsRecording = "action.stops_recording"
+        case actionPinnedNotInBuild = "action.pinned.not_in_build"
+        case actionPinnedConsent = "action.pinned.consent"
+        case actionPinnedMDMRunning = "action.pinned.mdm_running"
+        case actionPinnedStops = "action.pinned.stops"
+
+        case workspaceOverview = "workspace.tab.overview"
+        case workspaceChart = "workspace.tab.chart"
+        case workspaceNote = "workspace.tab.note"
+        case recordingSetupTitle = "recording_setup.title"
+        case modeAmbient = "mode.ambient"
+        case modeSolo = "mode.solo"
+
+        case overviewNote = "overview.note"
+        case overviewNotePending = "overview.note.pending"
+        case overviewResults = "overview.results"
+        case overviewAbnormal = "overview.results.abnormal"
+        case overviewCritical = "overview.results.critical"
+        case overviewMedications = "overview.medications"
+        case overviewDiagnoses = "overview.diagnoses"
+        case overviewDisposition = "overview.disposition"
+        case overviewDispositionNotSet = "overview.disposition.not_set"
+        case overviewDispositionWhy = "overview.disposition.why"
+        case overviewEncounters = "overview.encounters"
+        case overviewEncounter = "overview.encounter"
+        case overviewEmptyTitle = "overview.empty.title"
+        case overviewEmptyMessage = "overview.empty.message"
+
+        case dispositionDischarge = "disposition.discharge"
+        case dispositionAdmit = "disposition.admit"
+        case dispositionTransfer = "disposition.transfer"
+        case dispositionAMA = "disposition.ama"
+        case dispositionLWBS = "disposition.lwbs"
+        case dispositionOther = "disposition.other"
+
+        case sectionHPI = "section.hpi"
+        case sectionROS = "section.ros"
+        case sectionExam = "section.exam"
+        case sectionMDM = "section.mdm"
+        case sectionDisposition = "section.disposition"
+        case sectionVersion = "section.version"
+        case sectionSourceOne = "section.sources.one"
+        case sectionSourceRange = "section.sources.range"
+        case sectionSourceList = "section.sources.list"
+        case sectionSourceCount = "section.sources.count"
 
         case statusInfo = "status.info"
         case statusCaution = "status.caution"
@@ -403,6 +450,91 @@ public enum Copy {
         public static var mdmRunning: String { Copy.text(.actionMDMRunning) }
         public static var mdmNotInBuild: String { Copy.text(.actionMDMNotInBuild) }
         public static var promptsNotInBuild: String { Copy.text(.actionPromptsNotInBuild) }
+        public static var signingNotInBuild: String { Copy.text(.actionSigningNotInBuild) }
+        public static var exportNotInBuild: String { Copy.text(.actionExportNotInBuild) }
+
+        /// The caption beside an enabled Switch and record.
+        public static func stopsRecording(_ patient: String) -> String {
+            String(format: Copy.text(.actionStopsRecording), locale: .current, patient)
+        }
+
+        // Short enough to stay pinned above the button at accessibility text sizes.
+        public static var pinnedNotInBuild: String { Copy.text(.actionPinnedNotInBuild) }
+        public static var pinnedConsent: String { Copy.text(.actionPinnedConsent) }
+        public static var pinnedMDMRunning: String { Copy.text(.actionPinnedMDMRunning) }
+        public static func pinnedStops(_ patient: String) -> String {
+            String(format: Copy.text(.actionPinnedStops), locale: .current, patient)
+        }
+    }
+
+    /// The patient workspace: its tabs, and the screen that holds consent and mode.
+    public enum Workspace {
+        public static var overview: String { Copy.text(.workspaceOverview) }
+        public static var chart: String { Copy.text(.workspaceChart) }
+        public static var note: String { Copy.text(.workspaceNote) }
+        public static var recordingSetup: String { Copy.text(.recordingSetupTitle) }
+        public static func mode(solo: Bool) -> String { Copy.text(solo ? .modeSolo : .modeAmbient) }
+    }
+
+    public enum Overview {
+        public static var note: String { Copy.text(.overviewNote) }
+        public static var notePending: String { Copy.text(.overviewNotePending) }
+        public static var results: String { Copy.text(.overviewResults) }
+        public static func abnormal(_ count: Int) -> String { Copy.counted(.overviewAbnormal, UInt64(count)) }
+        public static func critical(_ count: Int) -> String { Copy.counted(.overviewCritical, UInt64(count)) }
+        public static var medications: String { Copy.text(.overviewMedications) }
+        public static var diagnoses: String { Copy.text(.overviewDiagnoses) }
+        public static var disposition: String { Copy.text(.overviewDisposition) }
+        public static var dispositionNotSet: String { Copy.text(.overviewDispositionNotSet) }
+        /// Why an unset disposition matters. The MDM can still be generated without one.
+        public static var dispositionWhy: String { Copy.text(.overviewDispositionWhy) }
+        public static var encounters: String { Copy.text(.overviewEncounters) }
+        public static func encounter(_ number: UInt32) -> String { Copy.counted(.overviewEncounter, UInt64(number)) }
+        public static var emptyTitle: String { Copy.text(.overviewEmptyTitle) }
+        public static var emptyMessage: String { Copy.text(.overviewEmptyMessage) }
+    }
+
+    /// The word for a disposition kind from the device core.
+    public static func dispositionTitle(_ kind: String) -> String {
+        switch kind {
+        case "discharge": text(.dispositionDischarge)
+        case "admit": text(.dispositionAdmit)
+        case "transfer": text(.dispositionTransfer)
+        case "ama": text(.dispositionAMA)
+        case "lwbs": text(.dispositionLWBS)
+        default: text(.dispositionOther)
+        }
+    }
+
+    /// A generated note section: its name, its version and the encounters it came from.
+    public enum Section {
+        public static func title(_ code: String) -> String {
+            switch code {
+            case "hpi": Copy.text(.sectionHPI)
+            case "ros": Copy.text(.sectionROS)
+            case "exam": Copy.text(.sectionExam)
+            case "mdm": Copy.text(.sectionMDM)
+            case "disposition": Copy.text(.sectionDisposition)
+            default: code.capitalized
+            }
+        }
+
+        public static func version(_ version: UInt64) -> String { Copy.counted(.sectionVersion, version) }
+
+        /// "from encounter 2", "from encounters 1–3" or "from encounters 1 and 3". Nil for none.
+        public static func sources(_ numbers: [UInt32]) -> String? {
+            let sorted = Set(numbers).sorted()
+            guard let first = sorted.first, let last = sorted.last else { return nil }
+            if sorted.count == 1 { return Copy.counted(.sectionSourceOne, UInt64(first)) }
+            if Int(last - first) == sorted.count - 1 {
+                return String.localizedStringWithFormat(Copy.text(.sectionSourceRange), Int(first), Int(last))
+            }
+            let list = ListFormatter.localizedString(byJoining: sorted.map { $0.formatted() })
+            return String.localizedStringWithFormat(Copy.text(.sectionSourceList), list)
+        }
+
+        /// For sources whose encounter numbers are not known.
+        public static func sources(count: Int) -> String { Copy.counted(.sectionSourceCount, UInt64(count)) }
     }
 
     public enum Closeout {

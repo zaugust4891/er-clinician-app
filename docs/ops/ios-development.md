@@ -24,6 +24,7 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | `-ErNoteFixture storageLow` | Selecting works, then every recording fails to start. Use **Switch and record** to see the alert. |
 | `-ErNoteFixture processing` | Five patients in roster order. RM 7 awaits a transcript, RM 4 awaits upload and RM 12 awaits a merge. |
 | `-ErNoteFixture offlineQueue` | The board's offline banner under the recording strip: 11 changes queued and the last sync time. `networkBlocked`, `signInNeeded` and `syncConflict` show the other three sync banners. |
+| `-ErNoteFixture chartData` | RM 4 has three encounters, an HPI, flagged results, medications and a diagnosis, with no disposition. Open it for a full Overview. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteTestCore -ErNoteTestCoreStore <UUID>` | The same test core on a named temporary database. Launch again with the same UUID to check that a shift survives a relaunch. Any other name opens nothing. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
@@ -41,9 +42,10 @@ the last successful sync time. Only a drained, verified sync advances the
 timestamp. An older ledger has no timestamp until that happens. Missing flags
 stay absent for vitals and noncritical imaging. The device exposes the current
 version of each section. The server event contract is unchanged.
-The patient workspace still uses the existing forms while screens 5.3–5.8
-are built. Start a recording from the Record pane. Opening a chart never
-selects its patient.
+The patient workspace has three tabs (Overview, Chart data, Note) and one dock.
+Start a recording from the dock. **Consent and mode** on the Overview opens the
+consent and mode controls until 5.5 replaces them. Chart entry and the note keep
+their existing forms until 5.6 and 5.7. Opening a chart never selects its patient.
 
 ### Earlier steps
 
@@ -120,8 +122,8 @@ confirmed business team before provisioning.
 | `ios/ErNote/App/ErNoteApp.swift` | Selects the service and prepares the protected storage directory. |
 | `ios/ErNote/State/WorkspaceModel.swift` | Publishes snapshots, handles commands, and retains failed note edits per patient. |
 | `ios/ErNote/App/WorkspaceView.swift` | Launch gate, live strip, destinations, sheets and privacy cover slot. |
-| `ios/ErNote/State/Router.swift`, `Presenters.swift` | Viewed patient and navigation state, roster, recorder, sync and closeout projections. |
-| `ios/ErNote/Screens/Board`, `Screens/Patient` | Scaffolded board and existing patient tools. |
+| `ios/ErNote/State/Router.swift`, `Presenters.swift`, `WorkspacePresentation.swift` | Viewed patient, its tab and navigation state; roster, recorder, sync, closeout, dock and Overview projections. |
+| `ios/ErNote/Screens/Board`, `Screens/Patient` | Scaffolded board, and the patient workspace: its tabs, dock, and consent and mode. |
 | `ios/ErNoteTests/ShellTests.swift`, `ios/ErNoteUITests/ShellTests.swift` | Hosted presenter tests, fixture navigation, scratch core and accessibility audits. |
 | `ios/ErNote/Screens/Patient/NoteEditor.swift` | Editable note binding and failed-save retry. |
 | `ios/ErNote/Screens/Preferences/PreferencesView.swift` | Creates and edits preference/prompt definitions without executing them. |
@@ -343,9 +345,9 @@ Run the app (scheme **ErNote**, the phone as destination) and use only synthetic
    and type `Room 4` in **Room label (optional)**. Tap **Create only**, which returns
    to the board. Repeat with `Hall 3`. Only the chief complaint is required.
 2. Tap **Switch patient**, choose **Room 4** and tap **Select only**. This makes Room 4
-   the active patient and opens its chart. On **Record**, set consent to **Declined** and
+   the active patient and opens its chart. On **Consent and mode**, set consent to **Declined** and
    the mode to **Solo dictation**.
-3. On **Chart**, save a manual lab (the value must be a plain number) and add a
+3. On **Chart data**, save a manual lab (the value must be a plain number) and add a
    manual context item. Return to the board and open **Shift options → Preferences**.
    Add a section template and a saved prompt (an admission message).
 4. Reopen **Room 4**. On **Note**, write a manual draft.
@@ -547,7 +549,7 @@ same server path.
    words "chest pain" in the transcript. That is the T19 decoding check.
 5. **By hand (either source):**
    - Choose the recording source and connect.
-   - Add a patient, open their chart and go to **Record**.
+   - Add a patient, open their chart and tap **Consent and mode**.
      Choose Solo dictation (or grant consent for ambient), tap
      **Record**, speak or let the synthetic speech play, then tap **Pause**.
    - Return to the board to see chunks waiting to upload, then waiting for a transcript.

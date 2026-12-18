@@ -5,10 +5,11 @@ import Foundation
 struct CloseoutPresentation {
     struct Item: Identifiable {
         let row: RosterRow
-        let page: PatientWorkspace.Page
+        /// The Note tab to review a note. Overview for a recording, whose action is in the dock.
+        let tab: WorkspaceTab
 
         var id: UUID { row.id }
-        var action: String { page == .record ? Copy.Closeout.openRecording : Copy.Closeout.reviewNote }
+        var action: String { tab == .overview ? Copy.Closeout.openRecording : Copy.Closeout.reviewNote }
     }
 
     let counts: CloseoutCounts
@@ -36,7 +37,7 @@ struct CloseoutPresentation {
             if row.phase == .signed && !row.processing && row.pipeline?.needsAttention != true && !unfinishedRecording {
                 done.append(row)
             } else {
-                outstanding.append(Item(row: row, page: unfinishedRecording ? .record : .note))
+                outstanding.append(Item(row: row, tab: unfinishedRecording ? .overview : .note))
             }
         }
         self.outstanding = outstanding

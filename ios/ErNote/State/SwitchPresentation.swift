@@ -51,7 +51,7 @@ struct SwitchPresentation {
 
     enum Recording: Equatable {
         case ready
-        /// Opens the Record tab for consent or solo dictation. Nothing is selected or stopped.
+        /// Opens consent and mode for that patient. Nothing is selected or stopped.
         case needsConsent
         case blocked
     }

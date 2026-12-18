@@ -35,23 +35,24 @@ Use these two visits. Enter the complaints as shown so you can check the roster 
    blank, both create buttons are disabled. Enter RM 9 and its complaint, then tap
    **Create only**. The board returns to **All**. RM 9 is **Registered**, with the
    complaint you entered and no active patient.
-3. [ ] **Create RM 2 and open Record.** Add RM 2 with **Create and record**. Its
-   **Record** tab opens and waits for your input. Set **Mode → Solo dictation**, then
-   tap the **Record** action below the mode controls. The top strip says
+3. [ ] **Create RM 2 and open its consent.** Add RM 2 with **Create and record**. Its
+   **Consent and mode** screen opens and waits for your input. Set **Mode → Solo dictation**,
+   then tap the **Record** action below the mode controls. The top strip says
    **Recording RM 2**. Wait a few seconds before switching so the recorder has audio to save.
-4. [ ] **Read a different chart during recording.** Return to the board and tap
+4. [ ] **Read a different chart during recording.** Go Back to RM 2's chart. Its dock
+   offers **Pause**. Return to the board and tap
    RM 9. Its chart opens and the strip still says **Recording RM 2**.
 5. [ ] **Prepare a switch, then start it.** On RM 9’s chart, tap **Switch**. At
    standard text sizes, RM 9 starts selected in the sheet. At accessibility text
    sizes, tap RM 9 yourself. The sheet names the RM 2 recording that a switch will
    stop. Tap **Switch and record** while RM 9’s ambient consent is still **Unknown**.
-   RM 9’s **Record** tab opens with the consent controls and RM 2 keeps recording.
+   RM 9’s **Consent and mode** screen opens and RM 2 keeps recording.
    Set **Ambient consent → Declined** and **Mode → Solo dictation**. Confirm RM 2
    still appears in the live strip, then tap **Switch and record**. The strip
    changes to **Recording RM 9**.
 6. [ ] **Select without starting another recording.** After a few seconds, tap
-   **Switch**, choose RM 2 and tap **Select only**. RM 2’s **Note** tab opens and
-   the recording strip disappears. On RM 2’s **Record** tab, look for
+   **Switch**, choose RM 2 and tap **Select only**. RM 2’s chart opens and
+   the recording strip disappears. On RM 2’s **Consent and mode** screen, look for
    **Stopped when you switched patients**. Back on the board, RM 2 is **Active**.
    With a local-only install, saved audio should show **Waiting to upload**.
 7. [ ] **Check filters and persistence.** Tap **Needs review** and **Signed**.
@@ -87,7 +88,7 @@ between runs without changing the checked-in scheme.
 | [ ] Processing | `processing` | Confirm **5 patients · 3 processing**. Check **Awaiting transcript** on RM 7, **Waiting to upload** on RM 4 and **Awaiting merge** on RM 12, each with a pipeline bar. |
 | [ ] Offline add and validation | `offlineQueue` | Confirm **Server unreachable**, **11 changes queued**, a last-sync time and the recording strip above the banner. Select **Signed**, then open **Add patient**. Check the save-to-phone notice and that whitespace alone keeps both buttons disabled. Enter a synthetic complaint, leave Room blank and tap **Create only**. Verify the new row has a fallback patient label, the filter returns to **All**, and RM 7 keeps recording. |
 | [ ] Other sync notices | `networkBlocked`, `signInNeeded`, `syncConflict` | Relaunch each fixture separately. Expect **Network blocking the server**, **Sign in to resume syncing**, and **1 change needs review**, respectively. Verify the notices appear below the live strip. |
-| [ ] Interrupted recording | `interrupted` | Open **Switch patient**, then choose RM 4. Both actions are blocked. Tap **Open RM 7** and verify its **Record** tab offers **Recover recording**. |
+| [ ] Interrupted recording | `interrupted` | Open **Switch patient**, then choose RM 4. Both actions are blocked. Tap **Open RM 7** and verify its dock offers **Recover recording**. |
 | [ ] Recording still stopping | `stopping` | Open **Switch patient** and choose RM 4. The sheet explains that RM 7 has not finished stopping. **Select only** is available and **Switch and record** is disabled. |
 | [ ] Failed switch-and-record | `storageLow` | Choose RM 4 and tap **Switch and record**. An alert identifies RM 4 as not recording, RM 7 as stopped and low storage as the reason. |
 
@@ -110,7 +111,7 @@ argument to open closeout directly.
 | [ ] Offline with live recording | `offlineQueue` | Look for **Counts from this iPhone** and **11 changes queued**. Open RM 4’s **Review note**, then go Back. **Recording RM 7** stays visible throughout. The end action warns that ending stops the RM 7 recording. Tap **End shift with 4 unsigned notes** and confirm the board says **No open shift** with the live strip gone. |
 | [ ] All signed | `closeoutComplete` | Expect **Signed 5**, **Unsigned 0**, **Processing 0**, an all-clear message and five rows under **Done**. Tap **End shift** and confirm the board says **No open shift**. |
 | [ ] Empty shift | `emptyShift` | Expect all counts at zero and **No patients on this shift**. **End shift** returns to the board with no open shift. |
-| [ ] Recover from closeout | `interrupted` | RM 7’s outstanding row says **Recording interrupted**. Tap **Open recording** and confirm RM 7’s **Record** tab offers **Recover recording**. |
+| [ ] Recover from closeout | `interrupted` | RM 7’s outstanding row says **Recording interrupted**. Tap **Open recording** and confirm RM 7’s dock offers **Recover recording**. |
 | [ ] Save failure | `closeoutFailure` | Scroll down, then tap **End shift with 4 unsigned notes**. Closeout stays open and brings **The local store could not be read or saved.** into view. The action is available again. |
 
 ## D. Check appearance, Dynamic Type and VoiceOver

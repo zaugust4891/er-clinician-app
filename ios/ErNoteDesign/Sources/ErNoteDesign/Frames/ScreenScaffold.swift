@@ -59,16 +59,10 @@ public struct ScreenScaffold<Banner: View, Content: View>: View {
             .padding(.vertical, Metrics.Space.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Palette.Surface.base)
         // The VStack matters: a bare EmptyView as a top inset claims the whole screen height
         // and pushes the content off the bottom (`ScaffoldLayoutTests`).
         .safeAreaInset(edge: .top, spacing: 0) { VStack(spacing: 0) { banner } }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let dock {
-                typeSize.isAccessibilitySize ? dock.primaryOnly : dock
-            }
-        }
+        .modifier(ScaffoldFrame(dock: dock))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(titleDisplay == .large ? .large : .inline)
         .toolbar {
@@ -87,6 +81,92 @@ public struct ScreenScaffold<Banner: View, Content: View>: View {
                 }
             }
         }
+    }
+}
+
+/// What every scaffold shares: the ground, and the dock pinned within thumb reach.
+private struct ScaffoldFrame: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let dock: ActionDock?
+
+    func body(content: Content) -> some View {
+        content
+            .scrollDismissesKeyboard(.interactively)
+            .background(Palette.Surface.base)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let dock {
+                    typeSize.isAccessibilitySize ? dock.primaryOnly : dock
+                }
+            }
+    }
+}
+
+/// A pushed screen whose content is split into tabs: a full-width header, a `SegmentBar`, the
+/// chosen tab and an `ActionDock`.
+///
+/// The header scrolls away, because a chief complaint can be long, and the tabs then stay under
+/// the navigation bar. At accessibility text sizes the stacked tabs scroll away as well: pinned,
+/// they would leave no room for the content.
+public struct TabbedScaffold<Tab: Hashable, Header: View, Content: View>: View {
+    private enum Anchor { case top }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let title: String
+    private let tabs: [SegmentItem<Tab>]
+    @Binding private var selection: Tab
+    private let dock: ActionDock?
+    private let header: Header
+    private let content: Content
+
+    public init(
+        title: String,
+        tabs: [SegmentItem<Tab>],
+        selection: Binding<Tab>,
+        dock: ActionDock? = nil,
+        @ViewBuilder header: () -> Header,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.tabs = tabs
+        _selection = selection
+        self.dock = dock
+        self.header = header()
+        self.content = content()
+    }
+
+    public var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(
+                    alignment: .leading, spacing: 0,
+                    pinnedViews: typeSize.isAccessibilitySize ? [] : .sectionHeaders
+                ) {
+                    header.id(Anchor.top)
+                    Section {
+                        VStack(alignment: .leading, spacing: Metrics.Space.lg) {
+                            content
+                            if typeSize.isAccessibilitySize, let dock, dock.hasOverflow {
+                                dock.overflow
+                            }
+                        }
+                        .padding(.horizontal, Metrics.gutter)
+                        .padding(.vertical, Metrics.Space.lg)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } header: {
+                        // A tapped tab opens at its top. Keeping the last tab's offset would
+                        // start it midway.
+                        SegmentBar(tabs, selection: Binding { selection } set: {
+                            selection = $0
+                            scroll.scrollTo(Anchor.top, anchor: .top)
+                        })
+                        .background(Palette.Surface.raised)
+                    }
+                }
+            }
+        }
+        .modifier(ScaffoldFrame(dock: dock))
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

@@ -1,199 +1,146 @@
-import Foundation
 import SwiftUI
 import ErNoteDesign
 import ErNoteKit
 
+/// One patient's chart: who they are, three tabs, and the one right action in the dock.
 @MainActor
 struct PatientWorkspace: View {
+    enum Anchor { case notices, entry, draft }
+
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
     let row: RosterRow
-    enum Page: Hashable { case record, note, chart }
-    @Binding var page: Page
-    @State private var category = ContextCategory.history
-    @State private var contextText = ""
-    #if DEBUG
-    @State private var generationPreview = "Unavailable"
-    #endif
+    @Binding var tab: WorkspaceTab
+    let openRecordingSetup: () -> Void
+    let switchPatient: () -> Void
+    /// Half-typed context. It lives here so that reading another tab does not clear it.
+    @State private var context = ContextDraft()
+    /// Where the dock is taking the clinician, until the tab that holds it is on screen.
+    @State private var destination: Anchor?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var recorder: RecorderPresentation {
-        RecorderPresentation(patient, in: model.snapshot, capabilities: model.capabilities)
+    private var recordingActions: [WorkspaceModel.Action] {
+        [.recording(patient.id), .mode(patient.id), .consent(patient.id), .recover(patient.id)]
     }
 
     var body: some View {
-        Section {
-            PatientHeader(row: row)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Palette.Surface.raised)
-                .listRowSeparator(.hidden)
-            if let live = RecorderPresentation.current(model.snapshot), live.id != patient.id {
-                StatusBanner(.caution, title: "Recording another patient", message: "Audio still belongs to \(live.label).",
-                             primaryAction: .init("Pause \(live.label)") {
-                    Task { await model.pauseRecording(for: live.id) }
-                })
-                ActionErrors(model: model, actions: [.recording(live.id)])
+        ScrollViewReader { scroll in
+            TabbedScaffold(
+                title: row.label, tabs: WorkspaceTab.items(patient), selection: $tab,
+                dock: dock(scroll)
+            ) {
+                PatientHeader(row: row)
+            } content: {
+                notices
+                switch tab {
+                case .overview:
+                    OverviewTab(model: model, patient: patient, openRecordingSetup: openRecordingSetup)
+                case .chart:
+                    ChartDataTab(model: model, patient: patient, draft: $context)
+                case .note:
+                    NoteTab(model: model, patient: patient)
+                }
             }
-            ActionErrors(model: model, actions: [.preview(patient.id)])
-            Picker("Workspace", selection: $page) {
-                Text("Record").tag(Page.record)
-                Text("Note").tag(Page.note)
-                Text("Chart").tag(Page.chart)
+            .onChange(of: tab) {
+                if let destination { scroll.scrollTo(destination, anchor: noticeAnchor) }
+                destination = nil
             }
-            .pickerStyle(.segmented)
+            .onChange(of: recordingActions.compactMap { model.errors[$0] }) { _, errors in
+                // The dock is at the bottom and its failure is at the top.
+                if !errors.isEmpty { scroll.scrollTo(Anchor.notices, anchor: noticeAnchor) }
+            }
         }
+    }
 
-        switch page {
-        case .record:
-            Section("Recording") {
-                Picker("Ambient consent", selection: Binding(
-                    get: { patient.consent },
-                    set: { value in Task { await model.setConsent(value, for: patient.id) } }
-                )) {
-                    Text("Unknown").tag(ConsentStatus.unknown)
-                    Text("Granted").tag(ConsentStatus.granted)
-                    Text("Declined").tag(ConsentStatus.declined)
-                    Text("Revoked").tag(ConsentStatus.revoked)
-                }
-                Picker("Mode", selection: Binding(
-                    get: { patient.captureMode },
-                    set: { value in Task { await model.setCaptureMode(value, for: patient.id) } }
-                )) {
-                    Text("Ambient").tag(CaptureMode.ambient)
-                    Text("Solo dictation").tag(CaptureMode.soloDictation)
-                }
-                Text("Solo dictation means clinician-only narration.")
-                    .typeRole(.meta)
-                Text(recorder.line)
-                    .accessibilityIdentifier("recorderStatus")
-                if let hint = recorder.hint { Text(hint).typeRole(.meta).foregroundStyle(.secondary) }
-                ActionErrors(model: model, actions: [.recording(patient.id), .mode(patient.id), .consent(patient.id), .recover(patient.id)])
-                if patient.recorder == .recording || patient.recorder == .pendingStop {
-                    Button("Pause") { Task { await model.pauseRecording(for: patient.id) } }
-                } else if recorder.canStart {
-                    Button(recorder.action) { Task { await model.startRecording(for: patient.id) } }
-                        .disabled(model.isWorking)
-                }
-                if patient.recorder == .paused {
-                    Text("Resume starts a new segment on the same visit.").typeRole(.meta)
-                }
-                if patient.recorder == .interrupted {
-                    Text("The app closed while recording. Recovery keeps every finished chunk and never restarts the microphone.")
-                        .typeRole(.meta)
-                    Button("Recover recording") { Task { await model.recoverRecording(for: patient.id) } }
-                        .disabled(model.isWorking)
-                }
-            }
-        case .chart:
-            Section("Chart context") {
-                Text("EMR disconnected • manual and synthetic context only")
-                ForEach(patient.objectiveItems, id: \.id) { Text($0.summary) }
-                ActionErrors(model: model, actions: [.context(patient.id), .objective(patient.id)])
-                ObjectiveEntry(model: model, patientID: patient.id)
-                ForEach(patient.context) { item in
-                    VStack(alignment: .leading, spacing: Metrics.Space.xs) {
-                        Text(item.category.rawValue.capitalized).typeRole(.headline)
-                        Text(item.text)
-                        Text(item.source).typeRole(.meta)
-                        if let observed = item.observedAt { Text(observed, style: .date).typeRole(.meta) } else { Text("Clinical time unverified").typeRole(.meta) }
-                        if item.isStale { Text("Stale context") }
-                        if item.needsReview { Text("Needs review") }
-                    }
-                }
-                Picker("Category", selection: $category) {
-                    ForEach(ContextCategory.allCases, id: \.self) { value in
-                        Text(value.rawValue.capitalized).tag(value)
-                    }
-                }
-                TextField("Manual context", text: $contextText, axis: .vertical)
-                Button("Add context") {
-                    let item = ContextItem(
-                        category: category,
-                        text: contextText,
-                        source: "Clinician supplied — entered now; clinical time unverified",
-                        observedAt: nil,
-                        needsReview: true
+    /// Below the pinned tabs. At accessibility sizes nothing is pinned there.
+    private var noticeAnchor: UnitPoint { typeSize.isAccessibilitySize ? .top : .center }
+
+    @ViewBuilder
+    private var notices: some View {
+        let live = RecorderPresentation.current(model.snapshot).flatMap { $0.id == patient.id ? nil : $0 }
+        let shown = recordingActions + [.preview(patient.id)] + (live.map { [.recording($0.id)] } ?? [])
+        if live != nil || shown.contains(where: { model.errors[$0] != nil }) {
+            VStack(spacing: Metrics.Space.sm) {
+                ActionErrors(model: model, actions: shown)
+                if let live {
+                    StatusBanner(
+                        .caution, title: "Recording another patient", message: "Audio still belongs to \(live.label).",
+                        primaryAction: .init("Pause \(live.label)") {
+                            Task { await model.pauseRecording(for: live.id) }
+                        }
                     )
-                    Task {
-                        await model.replaceContext(patient.context + [item], for: patient.id)
-                        if model.snapshot.patients.first(where: {
-                            $0.id == patient.id
-                        })?.context.contains(where: { $0.id == item.id }) == true {
-                            contextText = ""
-                        }
-                    }
-                }
-                .disabled(
-                    contextText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
-            }
-        case .note:
-            Section {
-                NoteEditor(model: model, patientID: patient.id)
-                if !patient.sections.isEmpty {
-                    DisclosureGroup("Generated sections") {
-                        ForEach(patient.sections, id: \.section) { section in
-                            Text(section.section.uppercased()).typeRole(.label)
-                            Text(section.content).typeRole(.prose)
-                        }
-                    }
-                }
-                if patient.mdmIsStale {
-                    Text("New context needs review. Existing note text is preserved.")
-                }
-                if let disposition = patient.dispositionText ?? patient.disposition { Text(disposition) }
-                if patient.mdmRunning { ProgressView("Generating MDM") }
-                if !model.capabilities.mdmRequest { Text(Copy.Action.mdmNotInBuild).typeRole(.meta) }
-                if let draft = patient.separateDraft {
-                    DisclosureGroup("Separate synthetic draft") {
-                        Text(draft)
-                        Text("This draft has not replaced the note.")
-                            .typeRole(.meta)
-                    }
                 }
             }
+            .id(Anchor.notices)
         }
+    }
 
-        #if DEBUG
-        if model.availability == .syntheticPreview {
-            Section("Synthetic previews") {
-                Text("These controls change preview data only.")
-                Menu("Preview patient state") {
-                    Button("Consent declined → solo") {
-                        model.preview(.consentDeclinedSolo, for: patient.id)
-                    }
-                    Button("Paused") { model.preview(.paused, for: patient.id) }
-                    Button("Interrupted") { model.preview(.interrupted, for: patient.id) }
-                    Button("Waiting") { model.preview(.waiting, for: patient.id) }
-                    Button("Corrected result") {
-                        model.preview(.correctedResult, for: patient.id)
-                    }
-                    Button("Stale MDM") { model.preview(.staleMdm, for: patient.id) }
-                    Button("Separate discharge draft") {
-                        model.preview(.dischargeDraft, for: patient.id)
-                    }
-                }
-                Button("Append synthetic chart categories") {
-                    let items = ContextCategory.allCases.map {
-                        ContextItem(
-                            category: $0,
-                            text: "Synthetic \($0.rawValue) example — not clinical data",
-                            source: "Synthetic fixture — EMR disconnected",
-                            observedAt: Date(timeIntervalSince1970: 0),
-                            needsReview: true,
-                            isStale: true
-                        )
-                    }
-                    Task { await model.replaceContext(patient.context + items, for: patient.id) }
-                }
-                Picker("Generation preview", selection: $generationPreview) {
-                    Text("Unavailable").tag("Unavailable")
-                    Text("Offline").tag("Offline")
-                    Text("Failed").tag("Failed")
-                }
-                Text("Synthetic generation status: \(generationPreview). Note remains editable.")
-            }
+    // MARK: Dock
+
+    private func dock(_ scroll: ScrollViewProxy) -> ActionDock {
+        let dock = WorkspaceDock(patient, in: model.snapshot, capabilities: model.capabilities)
+        let microphone = [.record, .pause].contains(dock.primary.action)
+        return ActionDock(
+            primary: action(dock.primary, kind: microphone ? .live : .primary, scroll),
+            secondary: dock.secondary.map { action($0, kind: .secondary, scroll) },
+            caption: dock.caption,
+            primarySize: microphone ? .hero : .regular,
+            pinnedCaption: dock.pinnedCaption
+        )
+    }
+
+    private func action(
+        _ item: WorkspaceActions.Item, kind: ActionButton.Kind, _ scroll: ScrollViewProxy
+    ) -> DockAction {
+        DockAction(
+            item.title, symbol: symbol(item.action), kind: kind,
+            isEnabled: item.isEnabled, isWorking: isWorking(item.action)
+        ) {
+            perform(item.action, scroll)
         }
-        #endif
+    }
+
+    private func symbol(_ action: WorkspaceActions.Action) -> Symbol? {
+        switch action {
+        case .record: .record
+        case .pause: .pause
+        case .useSoloDictation: .soloDictation
+        case .addData: .add
+        default: nil
+        }
+    }
+
+    private func isWorking(_ action: WorkspaceActions.Action) -> Bool {
+        switch action {
+        case .record, .pause: model.working.contains(.recording(patient.id))
+        case .recover: model.working.contains(.recover(patient.id))
+        case .useSoloDictation: model.working.contains(.mode(patient.id))
+        default: false
+        }
+    }
+
+    private func perform(_ action: WorkspaceActions.Action, _ scroll: ScrollViewProxy) {
+        switch action {
+        case .record: Task { await model.startRecording(for: patient.id) }
+        case .pause: Task { await model.pauseRecording(for: patient.id) }
+        case .recover: Task { await model.recoverRecording(for: patient.id) }
+        case .useSoloDictation: Task { await model.setCaptureMode(.soloDictation, for: patient.id) }
+        case .switchPatient: switchPatient()
+        case .addData: open(.chart, at: .entry, scroll)
+        case .reviewDraft: open(.note, at: .draft, scroll)
+        // `WorkspaceDock` keeps these disabled until their screens exist.
+        case .generateMDM, .sign, .copyNote, .share, .runPrompt: break
+        }
+    }
+
+    private func open(_ next: WorkspaceTab, at anchor: Anchor, _ scroll: ScrollViewProxy) {
+        if tab == next {
+            // Already there, perhaps scrolled away from it.
+            scroll.scrollTo(anchor, anchor: noticeAnchor)
+        } else {
+            destination = anchor
+            tab = next
+        }
     }
 }
 
@@ -209,26 +156,5 @@ struct PatientHeader: View {
             )
         }
         .accessibilityIdentifier("patientBanner")
-    }
-}
-
-@MainActor
-private struct ObjectiveEntry: View {
-    @ObservedObject var model: WorkspaceModel
-    let patientID: UUID
-    @State private var name = ""
-    @State private var value = ""
-    @State private var unit = ""
-    var body: some View {
-        DisclosureGroup("Add manual lab") {
-            TextField("Lab name", text: $name)
-            TextField("Value", text: $value).keyboardType(.numbersAndPunctuation)
-            TextField("Unit", text: $unit)
-            Button("Save lab") {
-                guard let number = Double(value) else { return }
-                Task { await model.recordObjective(.lab(name: name, value: number, unit: unit, abnormal: false), for: patientID) }
-            }
-            .disabled(name.isEmpty || value.isEmpty || unit.isEmpty)
-        }
     }
 }

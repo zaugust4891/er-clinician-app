@@ -713,6 +713,8 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   - If the new recording cannot start, an alert says so and names the recording that stopped.
   - At accessibility text sizes nobody starts chosen, because the rows begin off screen. A
     short caption stays beside the pinned button; the full one follows the list.
+  - Since 5.4.3 the sheet opens the chart on that patient's own tab, not always on the note.
+    Missing consent opens **Consent and mode** instead of the old Record tab.
   - Try `-ErNoteFixture fivePatients` for a live recording, `interrupted` for the block
     and `storageLow` for the alert.
 - [x] **5.3.8 — End-shift closeout** (Claude). Three tiles (signed, unsigned, processing); a
@@ -777,12 +779,36 @@ frame and the action rules come first so those substeps only fill it in.
   stays reserved for recording: declined and revoked are cautions, and unknown is neutral. The
   complaint is never shortened. VoiceOver reads the banner as one heading. Preview every state
   with `-ErNoteDesignGallery patientBanner`.
-- [ ] **5.4.3 — Workspace container** (Claude). Banner, SegmentBar tabs with counts (Overview,
+- [x] **5.4.3 — Workspace container** (Claude). Banner, SegmentBar tabs with counts (Overview,
   Chart data, Note), ActionDock. The selected tab is remembered per patient.
-- [ ] **5.4.4 — Overview tab** (Claude). "Note so far" (the HPI as a read-only section card with
+  `TabbedScaffold` is the frame and `PatientWorkspace` fills it. The banner scrolls away and the
+  tabs stay under the navigation bar; at accessibility text sizes both scroll.
+  - A chart opens on Overview the first time, then where it was left until the app closes.
+    Closeout's **Review note** asks for the Note tab.
+  - Chart data counts the entries that tab lists: results, medications, diagnoses, reviewed data
+    and pasted context. Note counts generated sections. Zero is not drawn.
+  - `WorkspaceDock` draws the first two actions from `WorkspaceActions`, with every reason beside
+    them. An enabled **Switch and record** names the recording it stops.
+  - **Generate MDM**, **Sign**, **Copy note**, **Share** and **Run a saved prompt** lead where the
+    rules say, but stay disabled with "not available in this build" until 5.7.2, 5.7.6, 5.7.7 and
+    5.8 add their screens. Remove each one from `WorkspaceDock.withScreen` as it lands.
+  - **Add data** opens the existing entry forms on the Chart data tab until 5.6.3.
+  - The old Record tab is now **Consent and mode**, a screen above the chart. It opens from the
+    Overview, **Create and record** and a switch that needs consent. 5.5 replaces it.
+- [x] **5.4.4 — Overview tab** (Claude). "Note so far" (the HPI as a read-only section card with
   its sources); four StatTiles (results, medications, diagnoses, disposition — "not set" is
   stated, with why it matters to the MDM); the encounter list; the empty state for a registered
   patient with no audio (2e).
+  `OverviewPresentation` decides what is shown and `NoteSectionCard` draws the HPI in full.
+  - Chart data entered without a recording still shows its tiles, below the empty state (path D).
+  - Results state "critical" and "abnormal" from the core's flags. A missing flag is never called
+    normal. The mockup's "2 given in ED" and "primary set" are left out, because the snapshot has
+    those facts only inside display text.
+  - If any source encounter is unknown, the card gives a count, not a partial list.
+  - The encounter list shows time, duration, number and mode. Status and the summary line are
+    5.4.5.
+  - Try `-ErNoteFixture chartData` (RM 4) for a full Overview, and `-ErNoteDesignGallery
+    noteSection` for the card.
 - [ ] **5.4.5 — EncounterRow** (Claude). Start time, duration, mode with symbol and word, one
   status (recording, waiting to upload, transcribing, merged, interrupted, gap), and the summary
   line. A row opens the encounter detail built in 5.5.

@@ -25,6 +25,8 @@ public final class FixtureDeviceService: DeviceService {
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
         case networkBlocked, signInNeeded, interrupted, stopping, storageLow
         case closeoutComplete, closeoutFailure
+        /// RM 4 has three encounters, results, medications and diagnoses, with no disposition yet.
+        case chartData
     }
 
     public init(
@@ -131,6 +133,7 @@ public final class FixtureDeviceService: DeviceService {
         case .staleDraft: snapshot.patients[2].mdmIsStale = true
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
         case .signed: snapshot.patients[2].phase = .signed
+        case .chartData: addChart(to: 1, referenceDate: referenceDate)
         case .derivedDocumentReady: snapshot.patients[4].separateDraft = "Synthetic discharge instructions for review."
         }
         for index in snapshot.patients.indices where snapshot.patients[index].phase != .idle && index >= 2 {
@@ -162,6 +165,53 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[i].recorder = .paused
         snapshot.patients[i].recordingStartedAt = nil
         snapshot.patients[i].phase = .idle
+        guard let open = snapshot.patients[i].encounters.last, open.stoppedAtMs == nil else { return }
+        snapshot.patients[i].encounters.removeLast()
+        snapshot.patients[i].encounters.append(EncounterDto(
+            id: open.id, number: open.number, solo: open.solo, startedAtMs: open.startedAtMs,
+            stoppedAtMs: max(open.startedAtMs, Self.now), audioStatus: "recorded",
+            transcriptReady: false, summarized: false
+        ))
+    }
+
+    private static var now: Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
+
+    private func addChart(to index: Int, referenceDate: Date) {
+        let reference = Int64(referenceDate.timeIntervalSince1970 * 1000)
+        func item(_ number: Int, _ category: ChartCategory, _ summary: String, flag: String? = nil) -> ObjectiveDto {
+            ObjectiveDto(
+                flag: flag, value: nil, unit: nil, id: Self.seedID(60 + number).uuidString, category: category,
+                summary: summary, source: "manual", clinicalAtMs: category == .diagnosis ? nil : reference - 1_200_000
+            )
+        }
+        var patient = snapshot.patients[index]
+        patient.createdAt = Date(timeIntervalSince1970: Double(reference) / 1000 - 5_160)
+        patient.encounters = [(5_000, 450, false), (2_400, 311, false), (900, 48, true)].enumerated().map { offset, visit in
+            let start = reference - Int64(visit.0) * 1000
+            return EncounterDto(
+                id: Self.seedID(50 + offset).uuidString, number: UInt32(offset + 1), solo: visit.2, startedAtMs: start,
+                stoppedAtMs: start + Int64(visit.1) * 1000, audioStatus: "transcribed",
+                transcriptReady: true, summarized: true
+            )
+        }
+        patient.encounterCount = 3
+        patient.sections = [NoteSectionDto(
+            section: "hpi",
+            content: "Synthetic adult with left ankle pain after a misstep on stairs about two hours before arrival. "
+                + "Pain is over the lateral malleolus, 6/10, worse with weight. No numbness and no other injury.",
+            version: 4, generatedAtMs: reference - 600_000, sourceEncounterIds: patient.encounters.map(\.id)
+        )]
+        patient.objectiveItems = [
+            item(0, .imaging, "Synthetic ankle X-ray: lateral malleolus fracture", flag: "critical"),
+            item(1, .lab, "Synthetic potassium: 3.1 mmol/L", flag: "abnormal"),
+            item(2, .lab, "Synthetic sodium: 139 mmol/L", flag: "normal"),
+            item(3, .vital, "Synthetic heart rate: 88 bpm"),
+            item(4, .medication, "Synthetic ibuprofen 400 mg PO"),
+            item(5, .medication, "Synthetic lisinopril 10 mg"),
+            item(6, .diagnosis, "Synthetic left ankle fracture")
+        ]
+        patient.dataReviewed = ["Synthetic outside record reviewed"]
+        snapshot.patients[index] = patient
     }
 
     public func pauseRecording(for id: UUID) async throws {
@@ -180,6 +230,11 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[i].recorder = .recording
         snapshot.patients[i].recordingStartedAt = .now
         snapshot.patients[i].encounterCount += 1
+        snapshot.patients[i].encounters.append(EncounterDto(
+            id: UUID().uuidString, number: snapshot.patients[i].encounterCount, solo: patient.captureMode == .soloDictation,
+            startedAtMs: Self.now, stoppedAtMs: nil, audioStatus: "recording",
+            transcriptReady: false, summarized: false
+        ))
         snapshot.patients[i].phase = .encountering
     }
 

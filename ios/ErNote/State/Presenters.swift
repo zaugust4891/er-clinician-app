@@ -62,7 +62,7 @@ struct RosterRow: Identifiable {
         }
     }
 
-    private static func token(_ consent: ConsentStatus) -> ConsentToken {
+    static func token(_ consent: ConsentStatus) -> ConsentToken {
         switch consent {
         case .unknown: .unknown
         case .granted: .granted

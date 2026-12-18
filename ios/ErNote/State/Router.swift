@@ -4,7 +4,11 @@ import ErNoteKit
 @MainActor
 final class Router: ObservableObject {
     enum Route: Hashable {
-        case patient(UUID, page: PatientWorkspace.Page = .note), preferences, closeout
+        /// Without a tab, the chart opens where the clinician left it.
+        case patient(UUID, tab: WorkspaceTab? = nil)
+        /// Consent, mode and the recorder, on top of that patient's chart.
+        case recording(UUID)
+        case preferences, closeout
         #if DEBUG
         case connection
         #endif
@@ -26,31 +30,40 @@ final class Router: ObservableObject {
 
     @Published var path: [Route] = [] {
         didSet {
-            // A chart opens on its route's page. Closing one leaves the page alone, so the
-            // chart does not change while it slides away.
-            if path.last != oldValue.last, case let .patient(_, page) = path.last { self.page = page }
+            // Only a chart that just opened follows its route. Coming back to one keeps the tab
+            // the clinician chose there.
+            if let opened = path.last, !oldValue.contains(opened), case let .patient(id, tab?) = opened {
+                tabs[id] = tab
+            }
         }
     }
-    /// The open chart's page. It lives here so that switching can turn the page without
-    /// rebuilding the chart.
-    @Published var page = PatientWorkspace.Page.note
+    /// The tab each chart was left on, until the app closes. It lives here so that it can be
+    /// turned from outside the chart without rebuilding it.
+    @Published private var tabs: [UUID: WorkspaceTab] = [:]
     @Published var sheet: Sheet?
     @Published var cover: Cover?
 
     init(path: [Route] = []) { self.path = path }
 
+    func tab(for id: UUID) -> WorkspaceTab { tabs[id] ?? .overview }
+    func setTab(_ tab: WorkspaceTab, for id: UUID) { tabs[id] = tab }
+
     // Popping the stack also changes the viewed patient. It never mutates the core.
     var viewedPatientID: UUID? {
-        guard case let .patient(id, _) = path.last else { return nil }
-        return id
+        switch path.last {
+        case let .patient(id, _), let .recording(id): return id
+        default: return nil
+        }
     }
 
     /// Leaves the sheet for one chart. Replacing the path keeps Back one step from the board
-    /// however many times the clinician switches. A chart that is already open only turns to
-    /// the page, so what was typed there survives.
-    func showPatient(_ id: UUID, page: PatientWorkspace.Page = .note) {
-        if viewedPatientID != id { path = [.patient(id, page: page)] }
-        self.page = page
+    /// however many times the clinician switches. A chart that is already open stays as it is,
+    /// so what was typed there survives.
+    func showPatient(_ id: UUID, recordingSetup: Bool = false) {
+        if viewedPatientID != id { path = [.patient(id)] }
+        let onSetup = path.last == .recording(id)
+        if recordingSetup && !onSetup { path.append(.recording(id)) }
+        if !recordingSetup && onSetup { path.removeLast() }
         sheet = nil
     }
 }

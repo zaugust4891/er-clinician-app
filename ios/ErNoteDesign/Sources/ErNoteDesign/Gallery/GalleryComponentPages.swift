@@ -186,7 +186,7 @@ struct TileGalleryPage: View {
                 StatTile(label: "Results", value: "4", detail: "1 abnormal", detailSymbol: .caution, detailTone: .caution)
                 StatTile(label: "Medications", value: "3", detail: "2 given in ED")
                 StatTile(label: "Diagnoses", value: "1", detail: "Primary set")
-                StatTile(label: "Disposition", value: "Not set", valueTone: .caution, detail: "Needed for the MDM", detailSymbol: .caution, detailTone: .caution)
+                StatTile(label: "Disposition", value: "Not set", valueTone: .caution, detail: Copy.Overview.dispositionWhy, detailSymbol: .caution, detailTone: .caution)
             }
             GallerySection("Closeout") {
                 StatTileGrid {

@@ -16,7 +16,7 @@ final class CloseoutPresentationTests: XCTestCase {
         XCTAssertEqual(closeout.outstanding.map(\.row.status), [
             "Awaiting transcript", "Waiting to upload", "Awaiting merge", "Ready to sign"
         ])
-        XCTAssertTrue(closeout.outstanding.allSatisfy { $0.page == .note })
+        XCTAssertTrue(closeout.outstanding.allSatisfy { $0.tab == .note })
         XCTAssertEqual(closeout.done.map(\.label), ["Hall 2"])
         XCTAssertEqual(closeout.endTitle, "End shift with 4 unsigned notes")
     }
@@ -59,7 +59,7 @@ final class CloseoutPresentationTests: XCTestCase {
 
         let interrupted = CloseoutPresentation(FixtureDeviceService(scenario: .interrupted).snapshot)
         XCTAssertNil(interrupted.recording)
-        XCTAssertEqual(interrupted.outstanding.first?.page, .record)
+        XCTAssertEqual(interrupted.outstanding.first?.tab, .overview)
         XCTAssertEqual(interrupted.outstanding.first?.row.status, "Recording interrupted")
     }
 
@@ -68,13 +68,13 @@ final class CloseoutPresentationTests: XCTestCase {
         let stopping = CloseoutPresentation(snapshot)
         XCTAssertNil(stopping.recording)
         XCTAssertEqual(stopping.outstanding.first?.row.status, "Stopping")
-        XCTAssertEqual(stopping.outstanding.first?.page, .record)
+        XCTAssertEqual(stopping.outstanding.first?.tab, .overview)
         XCTAssertEqual(stopping.outstanding.first?.action, "Open recording")
-        XCTAssertEqual(stopping.outstanding.last?.page, .note)
+        XCTAssertEqual(stopping.outstanding.last?.tab, .note)
         XCTAssertEqual(stopping.outstanding.last?.action, "Review note")
 
         snapshot.patients[0].phase = .signed
-        XCTAssertEqual(CloseoutPresentation(snapshot).outstanding.first?.page, .record)
+        XCTAssertEqual(CloseoutPresentation(snapshot).outstanding.first?.tab, .overview)
     }
 
     func testSignedNoteWithMissingAudioStaysOutstanding() {

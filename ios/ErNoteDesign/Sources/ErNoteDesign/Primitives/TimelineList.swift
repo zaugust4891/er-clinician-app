@@ -17,7 +17,8 @@ public struct TimelineStamp: Sendable {
 /// of its own. Pass items newest first or oldest first; the list keeps the order it is given.
 public struct TimelineList<Item: Identifiable, Row: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .callout) private var gutter: CGFloat = 64
+    /// Wide enough for "11:58 PM" on one line.
+    @ScaledMetric(relativeTo: .callout) private var gutter: CGFloat = 80
     private let items: [Item]
     private let stamp: (Item) -> TimelineStamp
     private let row: (Item) -> Row

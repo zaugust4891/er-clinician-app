@@ -235,21 +235,41 @@ final class SwitchPatientTests: XCTestCase {
         let (first, second) = (UUID(), UUID())
         router.path = [.patient(first)]
         router.sheet = .switchPatient
-        router.showPatient(second, page: .record)
-        XCTAssertEqual(router.path, [.patient(second, page: .record)])
+        router.showPatient(second, recordingSetup: true)
+        XCTAssertEqual(router.path, [.patient(second), .recording(second)], "Back leads to their chart")
+        XCTAssertEqual(router.viewedPatientID, second)
         XCTAssertNil(router.sheet)
-        XCTAssertEqual(router.page, .record)
-        // The clinician turned to another page. The same chart goes back to Record without
-        // being rebuilt, which would clear half-typed entries.
-        router.page = .chart
-        router.showPatient(second, page: .record)
-        XCTAssertEqual(router.path, [.patient(second, page: .record)])
-        XCTAssertEqual(router.page, .record)
-        // The next chart opened from the board starts on its own page.
-        router.path = []
-        XCTAssertEqual(router.page, .record, "the closing chart keeps its page")
+        // Asking again changes nothing, and asking for the chart closes only the setup.
+        router.showPatient(second, recordingSetup: true)
+        XCTAssertEqual(router.path, [.patient(second), .recording(second)])
+        router.showPatient(second)
+        XCTAssertEqual(router.path, [.patient(second)])
+        router.showPatient(first)
+        XCTAssertEqual(router.path, [.patient(first)], "one step from the board")
+    }
+
+    func testEachPatientKeepsTheirOwnTab() {
+        let router = Router()
+        let (first, second) = (UUID(), UUID())
         router.path = [.patient(first)]
-        XCTAssertEqual(router.page, .note)
+        XCTAssertEqual(router.tab(for: first), .overview)
+        router.setTab(.chart, for: first)
+        router.showPatient(second)
+        XCTAssertEqual(router.tab(for: second), .overview)
+        router.path = []
+        router.path = [.patient(first)]
+        XCTAssertEqual(router.tab(for: first), .chart)
+
+        // A link can ask for a tab. Coming back from a screen above the chart does not ask again.
+        router.path = [.closeout, .patient(second, tab: .note)]
+        XCTAssertEqual(router.tab(for: second), .note)
+        router.setTab(.overview, for: second)
+        router.path.append(.recording(second))
+        router.path.removeLast()
+        XCTAssertEqual(router.tab(for: second), .overview)
+        router.path.removeLast()
+        router.path.append(.patient(second, tab: .note))
+        XCTAssertEqual(router.tab(for: second), .note)
     }
 
     func testBoardOffersSwitchOnlyWithPatients() {
