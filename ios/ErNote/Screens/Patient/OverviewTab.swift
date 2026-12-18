@@ -15,6 +15,10 @@ struct OverviewTab: View {
         // Consent is the next step when it is what stops Record, so it leads.
         let consentFirst = recorder.block == .consent
 
+        // A stale draft leads with what the MDM has not seen yet, then what came before it (2a).
+        let afterDraft = overview.changes.map { !$0.items.isEmpty } ?? false
+        if let changes = overview.changes { changeFeed(changes) }
+        if afterDraft { encounterList(overview) }
         if consentFirst { recordingSetup }
         if let note = overview.note {
             NoteSectionCard(
@@ -38,34 +42,66 @@ struct OverviewTab: View {
                 }
             }
         }
+        if !afterDraft { encounterList(overview) }
+        if !consentFirst { recordingSetup }
+    }
+
+    /// The recordings, newest first. 5.5.7 wraps each row in a link to the encounter detail.
+    @ViewBuilder
+    private func encounterList(_ overview: OverviewPresentation) -> some View {
         if !overview.encounters.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Copy.Overview.encounters)
-                    .typeRole(.title)
-                    .foregroundStyle(Palette.Ink.primary)
-                    .accessibilityAddTraits(.isHeader)
-                TimelineList(overview.encounters, stamp: {
-                    TimelineStamp($0.startedAt.formatted(date: .omitted, time: .shortened), detail: $0.duration)
-                }) { encounter in
-                    // 5.4.5 replaces this with EncounterRow, which adds a status and a summary.
-                    VStack(alignment: .leading, spacing: Metrics.Space.hair) {
-                        Text(Copy.Overview.encounter(encounter.number))
-                            .typeRole(.headline)
-                            .foregroundStyle(Palette.Ink.primary)
-                        HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
-                            (encounter.solo ? Symbol.soloDictation : .ambient).image.accessibilityHidden(true)
-                            Text(Copy.Workspace.mode(solo: encounter.solo))
-                        }
-                        .typeRole(.meta)
-                        .foregroundStyle(Palette.Ink.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("encounterRow")
+                heading(overview.encountersTitle)
+                TimelineList(overview.encounters, stamp: stamp) { encounter in
+                    row(encounter).accessibilityIdentifier("encounterRow")
                 }
             }
             .padding(.top, Metrics.Space.sm)
         }
-        if !consentFirst { recordingSetup }
+    }
+
+    /// The banner names the draft; the list is what the core says arrived after it, newest first.
+    @ViewBuilder
+    private func changeFeed(_ changes: OverviewPresentation.Changes) -> some View {
+        // Information, as in 2a. The caution above it belongs to the recording, so two warnings
+        // never read as one alert twice; a critical result carries its own solid flag.
+        StatusBanner(.info, title: changes.title, message: changes.message)
+            .accessibilityIdentifier("changesSinceDraft")
+        if !changes.items.isEmpty {
+            // The feed keeps a name once the banner scrolls away, and pairs with "Before the draft".
+            VStack(alignment: .leading, spacing: 0) {
+                heading(Copy.Overview.afterDraft)
+                TimelineList(changes.items, stamp: { item in
+                    let time = item.arrivedAt.formatted(date: .omitted, time: .shortened)
+                    guard case .encounter(let encounter) = item.row else { return TimelineStamp(time) }
+                    return TimelineStamp(time, detail: encounter.duration)
+                }) { item in
+                    switch item.row {
+                    case .data(let category, let text, let flag):
+                        DataRow(category: category, text: text, flag: flag)
+                    case .encounter(let encounter):
+                        row(encounter)
+                    }
+                }
+                .accessibilityIdentifier("changeFeed")
+            }
+            .padding(.top, Metrics.Space.sm)
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .typeRole(.title)
+            .foregroundStyle(Palette.Ink.primary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func stamp(_ encounter: OverviewPresentation.Encounter) -> TimelineStamp {
+        TimelineStamp(encounter.startedAt.formatted(date: .omitted, time: .shortened), detail: encounter.duration)
+    }
+
+    private func row(_ encounter: OverviewPresentation.Encounter) -> some View {
+        EncounterRow(number: encounter.number, solo: encounter.solo, status: encounter.status, summary: encounter.summary)
     }
 
     private var recordingSetup: some View {
@@ -109,6 +145,10 @@ private func workspacePreview(
 #Preview("Idle, full chart") { workspacePreview(.chartData, at: 1) }
 #Preview("Processing, no HPI") { workspacePreview(.processing, at: 1) }
 #Preview("MDM running") { workspacePreview(.mdmRunning, at: 1) }
+#Preview("Changes since the draft") { workspacePreview(.staleDraft, at: 2) }
+#Preview("Stale, no list") {
+    workspacePreview(at: 2) { try? $0.preview(.staleMdm, for: $0.snapshot.patients[2].id) }
+}
 #Preview("Draft to review") { workspacePreview(at: 2) }
 #Preview("Pending sign-off") { workspacePreview(at: 3) }
 #Preview("Signed") { workspacePreview(at: 4) }

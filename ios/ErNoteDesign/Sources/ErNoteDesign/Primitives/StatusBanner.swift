@@ -38,10 +38,14 @@ public struct StatusBanner: View {
 
     public struct Action {
         let title: String
+        let isEnabled: Bool
+        let isWorking: Bool
         let action: () -> Void
 
-        public init(_ title: String, action: @escaping () -> Void) {
+        public init(_ title: String, isEnabled: Bool = true, isWorking: Bool = false, action: @escaping () -> Void) {
             self.title = title
+            self.isEnabled = isEnabled
+            self.isWorking = isWorking
             self.action = action
         }
     }
@@ -112,8 +116,8 @@ public struct StatusBanner: View {
 
             if primaryAction != nil || secondaryAction != nil {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Metrics.Space.sm) { actionButtons }
-                    VStack(alignment: .leading, spacing: Metrics.Space.sm) { actionButtons }
+                    HStack(spacing: Metrics.Space.sm) { actionButtons(stacked: false) }
+                    VStack(alignment: .leading, spacing: Metrics.Space.sm) { actionButtons(stacked: true) }
                 }
             }
         }
@@ -155,13 +159,17 @@ public struct StatusBanner: View {
     }
 
     @ViewBuilder
-    private var actionButtons: some View {
-        if let primaryAction {
-            ActionButton(primaryAction.title, kind: .secondary, size: .compact, fillsWidth: false, action: primaryAction.action)
-        }
-        if let secondaryAction {
-            ActionButton(secondaryAction.title, kind: .secondary, size: .compact, fillsWidth: false, action: secondaryAction.action)
-        }
+    private func actionButtons(stacked: Bool) -> some View {
+        if let primaryAction { button(primaryAction, fillsWidth: stacked) }
+        if let secondaryAction { button(secondaryAction, fillsWidth: stacked) }
+    }
+
+    private func button(_ item: Action, fillsWidth: Bool) -> some View {
+        ActionButton(
+            item.title, kind: .secondary, size: .compact, isWorking: item.isWorking,
+            fillsWidth: fillsWidth, action: item.action
+        )
+        .disabled(!item.isEnabled)
     }
 
     @ViewBuilder

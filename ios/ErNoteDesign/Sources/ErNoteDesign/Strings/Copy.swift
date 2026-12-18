@@ -123,6 +123,11 @@ public enum Copy {
         case actionPinnedMDMRunning = "action.pinned.mdm_running"
         case actionPinnedStops = "action.pinned.stops"
 
+        case mismatchDuplicate = "workspace.mismatch.duplicate"
+        case mismatchRecording = "workspace.mismatch.recording"
+        case mismatchReading = "workspace.mismatch.reading"
+        case mismatchPause = "workspace.mismatch.pause"
+        case mismatchSwitch = "workspace.mismatch.switch"
         case workspaceOverview = "workspace.tab.overview"
         case workspaceChart = "workspace.tab.chart"
         case workspaceNote = "workspace.tab.note"
@@ -144,6 +149,37 @@ public enum Copy {
         case overviewEncounter = "overview.encounter"
         case overviewEmptyTitle = "overview.empty.title"
         case overviewEmptyMessage = "overview.empty.message"
+        case overviewBeforeDraft = "overview.before_draft"
+        case overviewChangesCounted = "overview.changes.title"
+        case overviewChangesUncounted = "overview.changes.title_uncounted"
+        case overviewChangesDraft = "overview.changes.draft"
+        case overviewChangesDraftSources = "overview.changes.draft_sources"
+        case overviewAfterDraft = "overview.after_draft"
+
+        case encounterRecording = "encounter.status.recording"
+        case encounterStopping = "encounter.status.stopping"
+        case encounterInterrupted = "encounter.status.interrupted"
+        case encounterWaitingToUpload = "encounter.status.waiting_to_upload"
+        case encounterAwaitingTranscript = "encounter.status.awaiting_transcript"
+        case encounterAwaitingMerge = "encounter.status.awaiting_merge"
+        case encounterMerged = "encounter.status.merged"
+        case encounterGap = "encounter.status.gap"
+        case encounterNoAudio = "encounter.status.no_audio"
+        case encounterOtherDevice = "encounter.status.other_device"
+        case encounterUnassigned = "encounter.status.unassigned"
+        case encounterUsedIn = "encounter.used_in"
+        case encounterGapDetail = "encounter.gap_detail"
+
+        case dataLab = "data.category.lab"
+        case dataImaging = "data.category.imaging"
+        case dataVital = "data.category.vital"
+        case dataMedication = "data.category.medication"
+        case dataDiagnosis = "data.category.diagnosis"
+        case dataHistory = "data.category.history"
+        case dataTreatment = "data.category.treatment"
+        case dataReviewed = "data.category.data_reviewed"
+        case dataFlagAbnormal = "data.flag.abnormal"
+        case dataFlagCritical = "data.flag.critical"
 
         case dispositionDischarge = "disposition.discharge"
         case dispositionAdmit = "disposition.admit"
@@ -469,6 +505,22 @@ public enum Copy {
 
     /// The patient workspace: its tabs, and the screen that holds consent and mode.
     public enum Workspace {
+        public static func distinguish(_ patient: String, position: Int) -> String {
+            String(format: Copy.text(.mismatchDuplicate), locale: .current, patient, position.formatted())
+        }
+        public static func recording(_ patient: String) -> String {
+            String(format: Copy.text(.mismatchRecording), locale: .current, patient)
+        }
+        public static func reading(_ patient: String) -> String {
+            String(format: Copy.text(.mismatchReading), locale: .current, patient)
+        }
+        public static func pause(_ patient: String) -> String {
+            String(format: Copy.text(.mismatchPause), locale: .current, patient)
+        }
+        public static func switchRecording(to patient: String) -> String {
+            String(format: Copy.text(.mismatchSwitch), locale: .current, patient)
+        }
+
         public static var overview: String { Copy.text(.workspaceOverview) }
         public static var chart: String { Copy.text(.workspaceChart) }
         public static var note: String { Copy.text(.workspaceNote) }
@@ -492,6 +544,79 @@ public enum Copy {
         public static func encounter(_ number: UInt32) -> String { Copy.counted(.overviewEncounter, UInt64(number)) }
         public static var emptyTitle: String { Copy.text(.overviewEmptyTitle) }
         public static var emptyMessage: String { Copy.text(.overviewEmptyMessage) }
+        /// The encounter list's heading once the core has said what came after the draft.
+        public static var beforeDraft: String { Copy.text(.overviewBeforeDraft) }
+
+        /// "3 changes since this draft", or without a count when the list is not known.
+        public static func changesTitle(_ count: Int?) -> String {
+            guard let count, count > 0 else { return Copy.text(.overviewChangesUncounted) }
+            return Copy.counted(.overviewChangesCounted, UInt64(count))
+        }
+
+        /// "MDM version 7 was generated at 00:58 from encounters 1–3."
+        /// - Parameters:
+        ///   - time: The draft's generated time, already formatted.
+        ///   - sources: "from encounters 1–3", or nil when they are not known.
+        public static func changesDraft(version: UInt64, time: String, sources: String?) -> String {
+            guard let sources else {
+                return String.localizedStringWithFormat(Copy.text(.overviewChangesDraft), Int(clamping: version), time)
+            }
+            return String.localizedStringWithFormat(
+                Copy.text(.overviewChangesDraftSources), Int(clamping: version), time, sources
+            )
+        }
+
+        /// The change feed's heading, paired with `beforeDraft`.
+        public static var afterDraft: String { Copy.text(.overviewAfterDraft) }
+    }
+
+    /// One encounter's audio and where its content went.
+    public enum Encounter {
+        /// "Used in HPI and Physical exam". The names are already localized.
+        public static func usedIn(_ sections: [String]) -> String? {
+            guard !sections.isEmpty else { return nil }
+            return String.localizedStringWithFormat(
+                Copy.text(.encounterUsedIn), ListFormatter.localizedString(byJoining: sections)
+            )
+        }
+
+        public static var gapDetail: String { Copy.text(.encounterGapDetail) }
+    }
+
+    public static func encounterStatusTitle(_ status: EncounterStatusToken) -> String {
+        switch status {
+        case .recording: text(.encounterRecording)
+        case .stopping: text(.encounterStopping)
+        case .interrupted: text(.encounterInterrupted)
+        case .waitingToUpload: text(.encounterWaitingToUpload)
+        case .awaitingTranscript: text(.encounterAwaitingTranscript)
+        case .awaitingMerge: text(.encounterAwaitingMerge)
+        case .merged: text(.encounterMerged)
+        case .gap: text(.encounterGap)
+        case .noAudio: text(.encounterNoAudio)
+        case .otherDevice: text(.encounterOtherDevice)
+        case .unassigned: text(.encounterUnassigned)
+        }
+    }
+
+    public static func dataCategoryTitle(_ category: DataCategoryToken) -> String {
+        switch category {
+        case .lab: text(.dataLab)
+        case .imaging: text(.dataImaging)
+        case .vital: text(.dataVital)
+        case .medication: text(.dataMedication)
+        case .diagnosis: text(.dataDiagnosis)
+        case .history: text(.dataHistory)
+        case .treatment: text(.dataTreatment)
+        case .dataReviewed: text(.dataReviewed)
+        }
+    }
+
+    public static func dataFlagTitle(_ flag: DataFlagToken) -> String {
+        switch flag {
+        case .abnormal: text(.dataFlagAbnormal)
+        case .critical: text(.dataFlagCritical)
+        }
     }
 
     /// The word for a disposition kind from the device core.

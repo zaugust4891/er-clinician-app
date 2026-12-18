@@ -146,7 +146,7 @@ struct LiveStrip: View {
     var body: some View {
         VStack(spacing: 0) {
             if let live = RecorderPresentation.current(model.snapshot) {
-                StatusBanner(.live, title: "Recording \(live.label)", placement: .pinned)
+                StatusBanner(.live, title: Copy.Workspace.recording(live.label), placement: .pinned)
                     .accessibilityIdentifier("liveRecording")
             }
         }

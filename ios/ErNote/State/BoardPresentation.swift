@@ -140,14 +140,19 @@ struct RowPipeline {
             status = ("Check audio", .caution, .caution)
             stages = [.init("Audio", .failed), .init("Upload", .blocked), .init("Transcript", .blocked)]
         case .upload:
-            status = ("Waiting to upload", .syncQueued, .info)
+            status = Self.token(.waitingToUpload)
             stages = [.init("Audio", .done), .init("Upload", .waiting), .init("Transcript", .waiting)]
         case .transcript:
-            status = ("Awaiting transcript", .syncInProgress, .info)
+            status = Self.token(.awaitingTranscript)
             stages = [.init("Audio", .done), .init("Upload", .done), .init("Transcript", .waiting)]
         case .merge:
-            status = ("Awaiting merge", .phaseIdle, .info)
+            status = Self.token(.awaitingMerge)
             stages = [.init("Audio", .done), .init("Transcript", .done), .init("Merge", .waiting)]
         }
+    }
+
+    /// The encounter row says the same words for the same audio (`OverviewPresentation.status`).
+    static func token(_ status: EncounterStatusToken) -> (String, Symbol, Tone) {
+        (status.title, status.symbol, status.tone)
     }
 }

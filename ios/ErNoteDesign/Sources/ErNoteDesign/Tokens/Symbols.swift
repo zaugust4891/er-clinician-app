@@ -28,6 +28,12 @@ public enum Symbol: String, CaseIterable, Sendable {
     case consentRevoked = "shield.slash"
     case consentUnknown = "questionmark.circle"
 
+    // Encounter audio
+    case audioGap = "waveform.badge.exclamationmark"
+    case noAudio = "mic.slash"
+    case otherDevice = "iphone"
+    case unassignedAudio = "questionmark.square.dashed"
+
     // Note phases
     case phaseRegistered = "circle.dashed"
     case phaseEncountering = "waveform"

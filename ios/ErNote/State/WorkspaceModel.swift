@@ -128,10 +128,14 @@ final class WorkspaceModel: ObservableObject {
     }
 
     @discardableResult
-    func startRecording(for id: UUID) async -> SwitchResult {
+    func startRecording(for id: UUID, switchingFrom expected: UUID? = nil) async -> SwitchResult {
         var needsConsent = false
+        var stopped: String?
         await perform(.recording(id)) {
             let before = service.snapshot
+            // A delayed tap may stop only the recording named by the warning.
+            let live = RecorderPresentation.current(before)
+            if let expected, live?.id != expected { throw FfiError.InvalidState }
             guard let target = before.patients.first(where: { $0.id == id }) else {
                 throw FfiError.InvalidState
             }
@@ -143,6 +147,7 @@ final class WorkspaceModel: ObservableObject {
             guard recorder.canStart else { throw FfiError.InvalidState }
             if before.selectedPatientID != id {
                 try await service.selectPatient(id)
+                if expected != nil { stopped = live?.label }
             }
             // Selection can stop another recorder. Read this patient's consent
             // and eligibility again after the switch, even on a retry.
@@ -155,7 +160,12 @@ final class WorkspaceModel: ObservableObject {
         }
         if needsConsent { return .needsConsent }
         guard snapshot.selectedPatientID == id else { return .notSwitched }
-        return snapshot.patients.first { $0.id == id }?.recorder == .recording ? .switched : .notRecording
+        if snapshot.patients.first(where: { $0.id == id })?.recorder == .recording { return .switched }
+        // Unlike the switch sheet, the workspace stays on the same chart after a failed start.
+        if let stopped, let failure = errors[.recording(id)] {
+            errors[.recording(id)] = Copy.SwitchPatient.stopped(stopped) + " " + failure
+        }
+        return .notRecording
     }
 
     enum SwitchResult: Equatable {
@@ -252,6 +262,12 @@ final class WorkspaceModel: ObservableObject {
     #endif
 
     private func perform(_ action: Action, _ command: () async throws -> Void) async {
+        // Pause and Switch target different visits but share one microphone.
+        if case .recording = action {
+            for pending in working {
+                if case .recording = pending { return }
+            }
+        }
         guard working.insert(action).inserted else { return }
         errors[action] = nil
         defer {

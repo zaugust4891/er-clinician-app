@@ -25,11 +25,12 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | `-ErNoteFixture processing` | Five patients in roster order. RM 7 awaits a transcript, RM 4 awaits upload and RM 12 awaits a merge. |
 | `-ErNoteFixture offlineQueue` | The board's offline banner under the recording strip: 11 changes queued and the last sync time. `networkBlocked`, `signInNeeded` and `syncConflict` show the other three sync banners. |
 | `-ErNoteFixture chartData` | RM 4 has three encounters, an HPI, flagged results, medications and a diagnosis, with no disposition. Open it for a full Overview. |
+| `-ErNoteFixture staleDraft` | RM 12's MDM draft is stale. Its Overview leads with four changes since the draft, then the encounters before it. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteTestCore -ErNoteTestCoreStore <UUID>` | The same test core on a named temporary database. Launch again with the same UUID to check that a shift survives a relaunch. Any other name opens nothing. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
 
-The other fixture names are `emptyShift`, `mdmRunning`, `staleDraft`,
+The other fixture names are `emptyShift`, `mdmRunning`,
 `pendingSignOff`, `signed`, `stopping` and `derivedDocumentReady`. Unknown fixture names
 fail closed. All test launch arguments
 are ignored in Release. The Debug mode label distinguishes synthetic previews
@@ -46,6 +47,13 @@ The patient workspace has three tabs (Overview, Chart data, Note) and one dock.
 Start a recording from the dock. **Consent and mode** on the Overview opens the
 consent and mode controls until 5.5 replaces them. Chart entry and the note keep
 their existing forms until 5.6 and 5.7. Opening a chart never selects its patient.
+
+To check the recording warning, open RM 4 in `fivePatients` and visit all three tabs.
+**Pause RM 7** stops the recording and leaves RM 4 open. Relaunch and choose
+**Switch recording to RM 4**. The strip should now name RM 4 and the warning
+should disappear. On a fresh launch, open Hall 2. Its signed note explains why
+switching is disabled, and **Pause RM 7** still works. In `storageLow`, a switch
+to RM 4 reports both the stopped recording and the storage failure.
 
 ### Earlier steps
 

@@ -27,6 +27,7 @@ public final class FixtureDeviceService: DeviceService {
         case closeoutComplete, closeoutFailure
         /// RM 4 has three encounters, results, medications and diagnoses, with no disposition yet.
         case chartData
+        // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
     }
 
     public init(
@@ -130,7 +131,8 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.patients[0].recorder = .pendingStop
             snapshot.patients[0].recordingStartedAt = nil
         case .mdmRunning: snapshot.patients[1].mdmRunning = true
-        case .staleDraft: snapshot.patients[2].mdmIsStale = true
+        // RM 12 gets its changes once its MDM exists, below.
+        case .staleDraft: break
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
         case .signed: snapshot.patients[2].phase = .signed
         case .chartData: addChart(to: 1, referenceDate: referenceDate)
@@ -143,6 +145,51 @@ public final class FixtureDeviceService: DeviceService {
                 generatedAtMs: encounter.startedAtMs + 180_000, sourceEncounterIds: [encounter.id]
             ))
         }
+        if scenario == .staleDraft { addChangesSinceDraft(to: 2, referenceDate: referenceDate) }
+    }
+
+    /// RM 12's MDM draft was generated from encounter 1. A re-evaluation, a lab, a medication
+    /// and a consult arrived after it. The lab was drawn before the draft and resulted after,
+    /// so its clinical time is earlier than the draft's: the list, not the times, says it is new.
+    private func addChangesSinceDraft(to index: Int, referenceDate: Date) {
+        let reference = Int64(referenceDate.timeIntervalSince1970 * 1000)
+        func date(_ msBefore: Int64) -> Date { Date(timeIntervalSince1970: Double(reference - msBefore) / 1000) }
+        var patient = snapshot.patients[index]
+        let first = patient.encounters[0]
+        let reevaluation = EncounterDto(
+            id: Self.seedID(80).uuidString, number: 2, solo: true, startedAtMs: reference - 900_000,
+            stoppedAtMs: reference - 805_000, audioStatus: "transcribed", transcriptReady: true, summarized: true
+        )
+        let troponin = ObjectiveDto(
+            flag: "abnormal", value: 0.08, unit: "ng/mL", id: Self.seedID(81).uuidString, category: .lab,
+            summary: "Synthetic troponin I: 0.08 ng/mL", source: "manual",
+            clinicalAtMs: first.startedAtMs + 60_000
+        )
+        let aspirin = ObjectiveDto(
+            flag: nil, value: nil, unit: nil, id: Self.seedID(82).uuidString, category: .medication,
+            summary: "Synthetic aspirin 324 mg PO", source: "manual", clinicalAtMs: reference - 1_000_000
+        )
+        let consult = "Synthetic cardiology consult, agrees with observation admission for serial troponins."
+
+        patient.mdmIsStale = true
+        patient.encounters.append(reevaluation)
+        patient.encounterCount = 2
+        if let hpi = patient.sections.firstIndex(where: { $0.section == "hpi" }) {
+            patient.sections[hpi] = NoteSectionDto(
+                section: "hpi",
+                content: "Synthetic visit for shortness of breath. On re-evaluation, breathing is easier after treatment.",
+                version: 2, generatedAtMs: reference - 780_000, sourceEncounterIds: [first.id, reevaluation.id]
+            )
+        }
+        patient.objectiveItems += [troponin, aspirin]
+        patient.dataReviewed.append(consult)
+        patient.changesSinceDraft = [
+            DraftChange(id: "reviewed-0", item: .dataReviewed(consult), arrivedAt: date(360_000)),
+            DraftChange(id: troponin.id, item: .objective(troponin), arrivedAt: date(600_000)),
+            DraftChange(id: reevaluation.id, item: .encounter(id: reevaluation.id), arrivedAt: date(805_000)),
+            DraftChange(id: aspirin.id, item: .objective(aspirin), arrivedAt: date(1_000_000))
+        ]
+        snapshot.patients[index] = patient
     }
 
     private static func seedID(_ number: Int) -> UUID {

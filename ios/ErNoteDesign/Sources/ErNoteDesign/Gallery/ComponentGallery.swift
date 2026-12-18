@@ -79,6 +79,7 @@ public struct ComponentGallery: View {
 enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
     case colors, type, metrics, motion, symbols
     case buttons, badges, banners, lists, tiles, empty, timeline, patients, patientBanner, noteSection
+    case encounterRow, dataRow
     case scaffolds, segments
     case fields, choices
 
@@ -104,7 +105,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .colors, .type, .metrics, .motion, .symbols: .tokens
         case .buttons, .badges, .banners, .lists, .tiles, .empty, .timeline: .primitives
-        case .patients, .patientBanner, .noteSection: .clinical
+        case .patients, .patientBanner, .noteSection, .encounterRow, .dataRow: .clinical
         case .scaffolds, .segments: .frames
         case .fields, .choices: .forms
         }
@@ -122,6 +123,8 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .patients: "Patient rows"
         case .patientBanner: "Patient banner"
         case .noteSection: "Note section card"
+        case .encounterRow: "Encounter rows"
+        case .dataRow: "Data rows"
         case .banners: "Status banner"
         case .lists: "Fact list and key-value list"
         case .tiles: "Stat tiles"
@@ -146,6 +149,8 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .patients: "Board, switcher and closeout"
         case .patientBanner: "Workspace header, 4 consent states"
         case .noteSection: "Read-only text with its sources"
+        case .encounterRow: "\(EncounterStatusToken.allCases.count) audio states in a timeline"
+        case .dataRow: "Categories and the two flags"
         case .banners: "Info, caution, critical, success, live"
         case .lists: "What still works; what will be signed"
         case .tiles: "Counts with a label and a detail"
@@ -171,6 +176,8 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .patients: PatientRowGalleryPage()
         case .patientBanner: PatientBannerGalleryPage()
         case .noteSection: NoteSectionGalleryPage()
+        case .encounterRow: EncounterRowGalleryPage()
+        case .dataRow: DataRowGalleryPage()
         case .banners: BannerGalleryPage()
         case .lists: ListGalleryPage()
         case .tiles: TileGalleryPage()

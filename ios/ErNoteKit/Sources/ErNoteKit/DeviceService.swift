@@ -84,6 +84,32 @@ public struct DeviceCapabilities: Equatable, Sendable {
     public init() {}
 }
 
+/// Something that reached the chart after the current MDM draft.
+///
+/// Which items belong here is the core's decision (Step 7B). Swift never works it out by
+/// comparing times: a lab drawn before the draft can still arrive after it. Until Step 7B
+/// only the Debug fixture fills the list, and the Rust adapter leaves it empty.
+public struct DraftChange: Identifiable, Equatable, Sendable {
+    public enum Item: Equatable, Sendable {
+        case objective(ObjectiveDto)
+        case dataReviewed(String)
+        /// An encounter recorded after the draft, such as a re-evaluation, by its ID. Its state
+        /// is read from `PatientView.encounters`, so the feed can never show an older copy.
+        case encounter(id: String)
+    }
+
+    public let id: String
+    public let item: Item
+    /// When it reached the chart. For display only.
+    public let arrivedAt: Date
+
+    public init(id: String, item: Item, arrivedAt: Date) {
+        self.id = id
+        self.item = item
+        self.arrivedAt = arrivedAt
+    }
+}
+
 public struct PatientView: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let displayLabel: String
@@ -94,6 +120,9 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var context: [ContextItem]
     public var note: String
     public var mdmIsStale: Bool
+    /// What arrived after the current MDM draft, newest first, as the core decided it. Empty
+    /// when `mdmIsStale` is false, and when the core has not said (see `DraftChange`).
+    public var changesSinceDraft: [DraftChange] = []
     public var separateDraft: String?
     public var phase: ClinicalPhaseDto = .registered
     public var createdAt: Date?

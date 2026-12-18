@@ -218,6 +218,104 @@ public enum ConsentToken: String, CaseIterable, Sendable {
     public var title: String { Copy.consentTitle(self) }
 }
 
+/// Where one encounter's audio is, as one status. Red is only for a recording that is running
+/// now. A problem is a caution, and progress is information.
+public enum EncounterStatusToken: String, CaseIterable, Sendable {
+    case recording
+    /// Pause was asked for and the last part is still being saved.
+    case stopping
+    /// The app closed during the recording, which stays open until it is recovered.
+    case interrupted
+    case waitingToUpload, awaitingTranscript, awaitingMerge
+    /// In the note.
+    case merged
+    /// Part of the audio was refused or never arrived.
+    case gap
+    /// The encounter closed with no audio saved.
+    case noAudio
+    /// This phone holds no recording for it, so it was recorded elsewhere.
+    case otherDevice
+    /// Reserved for Step 8: audio that belongs to no patient yet. Nothing sets it today.
+    case unassigned
+
+    public var tone: Tone {
+        switch self {
+        case .recording: .live
+        case .stopping, .interrupted, .gap, .noAudio, .unassigned: .caution
+        case .waitingToUpload, .awaitingTranscript, .awaitingMerge: .info
+        case .merged: .ok
+        case .otherDevice: .neutral
+        }
+    }
+
+    public var symbol: Symbol {
+        switch self {
+        case .recording: .record
+        case .stopping: .pause
+        case .interrupted: .caution
+        case .waitingToUpload: .syncQueued
+        case .awaitingTranscript: .syncInProgress
+        case .awaitingMerge: .phaseIdle
+        case .merged: .success
+        case .gap: .audioGap
+        case .noAudio: .noAudio
+        case .otherDevice: .otherDevice
+        case .unassigned: .unassignedAudio
+        }
+    }
+
+    /// Needs the clinician's attention, not just time.
+    public var needsAttention: Bool { tone == .caution }
+
+    public var title: String { Copy.encounterStatusTitle(self) }
+}
+
+/// The kinds of chart entry, each with one symbol and one word.
+public enum DataCategoryToken: String, CaseIterable, Sendable {
+    case lab, imaging, vital, medication, diagnosis, history, treatment, dataReviewed
+
+    public var symbol: Symbol {
+        switch self {
+        case .lab: .lab
+        case .imaging: .imaging
+        case .vital: .vital
+        case .medication: .medication
+        case .diagnosis: .diagnosis
+        case .history: .history
+        case .treatment: .treatment
+        case .dataReviewed: .dataReviewed
+        }
+    }
+
+    public var title: String { Copy.dataCategoryTitle(self) }
+}
+
+/// A result flag the core set. There is no "normal" token: a missing flag is not a normal
+/// result, so nothing is drawn for it.
+public enum DataFlagToken: String, CaseIterable, Sendable {
+    case abnormal, critical
+
+    /// Red is kept for recording, so both are cautions. Critical is the solid one, so it
+    /// outweighs abnormal by more than its symbol and word.
+    public var tone: Tone { .caution }
+
+    public var style: Badge.Style {
+        switch self {
+        case .abnormal: .soft
+        case .critical: .solid
+        }
+    }
+
+    public var symbol: Symbol {
+        switch self {
+        case .abnormal: .caution
+        case .critical: .critical
+        }
+    }
+
+    public var title: String { Copy.dataFlagTitle(self) }
+}
+
 /// One text color on one background that some component draws. The contrast test checks
 /// every pair in both appearances. Add a pair here when a component introduces a new one.
 struct ContrastPair: Hashable {

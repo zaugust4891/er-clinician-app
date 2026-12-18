@@ -809,16 +809,95 @@ frame and the action rules come first so those substeps only fill it in.
     5.4.5.
   - Try `-ErNoteFixture chartData` (RM 4) for a full Overview, and `-ErNoteDesignGallery
     noteSection` for the card.
-- [ ] **5.4.5 — EncounterRow** (Claude). Start time, duration, mode with symbol and word, one
+- [x] **5.4.5 — EncounterRow** (Claude). Start time, duration, mode with symbol and word, one
   status (recording, waiting to upload, transcribing, merged, interrupted, gap), and the summary
   line. A row opens the encounter detail built in 5.5.
-- [ ] **5.4.6 — "Changes since this draft"** (Claude). When the fixture marks the draft stale,
+  `EncounterRow` sits in a `TimelineList`, whose gutter carries the start time and duration.
+  `EncounterStatusToken` gives each status one symbol, word and tone, and
+  `OverviewPresentation.status` maps the core's audio code to it. Where the plan was silent:
+  - The words are the board's. "Transcribing" is **Awaiting transcript**. The board now reads
+    its upload, transcript, merge, recording, stopping and interrupted words from the same token,
+    so progress and recorder states say the same thing in both places. Audio problems differ on
+    purpose: the board sums them up as **Check audio**, and the row names which one it is.
+  - Two statuses were added. **Awaiting merge** covers a transcript that is not yet in the note.
+    **Stopping** covers a pause whose last part is still being saved. The gap splits into
+    **Audio gap** (a refused or missing chunk) and **No audio saved** (a closed encounter with no
+    chunks). **Recorded on another device** covers an encounter with no segment on this phone.
+  - For the open encounter the recorder decides, not the audio code. The code can still say
+    "recording" after the app has closed. Only a running recorder draws red.
+  - A gap outranks **Merged**, because merged text with a missing piece needs a look. An audio
+    code this build does not know draws no status rather than a guess.
+  - The core has no summary per encounter. The line says which current sections used the
+    encounter ("Used in HPI and Medical decision making"), from their source encounters, or
+    "Part of the audio is missing." for a gap. A written summary needs a read-model field.
+  - The row is display only until 5.5.7 wraps it in a link. A chevron that leads nowhere is not
+    drawn. The Step 8 **Unassigned audio** status is reserved in the token and set by nothing.
+  - Preview with `-ErNoteDesignGallery encounterRow`, or the `processing`, `interrupted` and
+    `stopping` fixtures.
+- [x] **5.4.6 — "Changes since this draft"** (Claude). When the fixture marks the draft stale,
   the Overview leads with the banner and a TimelineList of what arrived after it (2a). Which
   items are "after the draft" is decided by the core in Step 7B, never by comparing times in
   Swift.
-- [ ] **5.4.7 — Mismatch banner** (Claude). Shown whenever the viewed patient is not the one
+  `PatientView.changesSinceDraft` (`DraftChange`) carries the list. Only the fixture fills it,
+  and the Rust adapter leaves it empty until Step 7B. The Overview shows it in the order given.
+  An encounter change carries only the encounter's ID. Its status and summary are read from the
+  note's own encounter list, so the feed cannot show an older copy. An ID the note does not hold
+  is neither drawn nor counted.
+  - The `staleDraft` fixture's RM 12 has four changes: a consult, a troponin, a re-evaluation
+    encounter and a medication. The troponin was drawn before the draft and resulted after it.
+    A hosted test checks that the list is the service's, whatever the times say.
+  - The banner is information, as in 2a. While another patient records, the recording mismatch
+    caution sits directly above it, so the two must not read as one warning twice
+    (5.4.7 keeps that banner a caution). The changes banner names the draft from the
+    MDM section's own version, time and sources: "MDM version 2 was generated at 4:11 PM from
+    encounter 1." A stale draft with no list says "New information since this draft" with no
+    count and no feed. Without an MDM section it gives no message.
+  - The feed sits under its own heading, **After the draft**, and the encounter list follows it as
+    **Before the draft**, without the encounters already listed. The note so far and the tiles
+    come after both.
+  - Change rows use a first-cut `DataRow` (category symbol and word, the entry, and the
+    abnormal or critical flag). Both flags are cautions, because red means recording. A critical
+    flag is the solid badge and an abnormal one the soft badge, so critical outweighs abnormal
+    by more than its symbol. 5.6.1 finishes the row.
+  - `testEncounterAndDataRowAccessibility` audits both rows on their gallery pages, with no dock
+    over them, in light and dark. The `chartData` workspace audit passes with the new rows. A
+    vertical `fixedSize` on the rows had broken that audit's text-size sweep; it is gone.
+  - The finalizing and stale chart audits, including the earlier contrast, clipping and
+    Dynamic Type findings on iPhone 17 and iPhone 18 Pro, are tracked in 5.4.8 below.
+  - **Open for 5.5.** While a stop is pending, the dock's Pause and the Encountering phase badge
+    still draw in the recording red. This predates 5.4. The encounter row already says
+    "Stopping" in caution. Make the dock and badge agree when 5.5 builds the capture flow.
+- [x] **5.4.7 — Mismatch banner** (Claude). Shown whenever the viewed patient is not the one
   being recorded (2g), with both actions.
-- [ ] **5.4.8 — Tests** (Claude). Hosted tests for the tab counts and Overview presenter.
+  - On all three tabs, `RecordingMismatch` compares visit IDs against the running recorder.
+    The caution names both rooms and uses roster positions to distinguish matching labels.
+    The live strip stays pinned. An interrupted or pending stop never triggers this warning.
+  - **Pause RM 7** leaves the viewed chart and selection alone. **Switch recording to RM 4**
+    shares the dock’s eligibility checks and disabled reason. A delayed tap rechecks the
+    recording identity before selection and the target’s consent before and after selection.
+    If the previous recording stopped and the next one failed to start, the error reports both.
+- [x] **5.4.8 — Tests** (Claude). Hosted tests for the tab counts and Overview presenter.
+  - `WorkspacePresentationTests` checks the header, tab counts, Overview and mismatch for
+    every scenario, including a newly registered visit on the empty shift. It also covers
+    duplicate rooms, revoked consent, a stale switch and a storage failure.
+  - `ShellTests` checks all three tabs, both recording actions, the locked state, and the
+    warning above a stale draft at the largest text size. `testDraftWorkspaceAccessibility`
+    audits RM 12 with and without new information, in light and dark.
+  - The light accent fill is a shade darker. White text on **Review draft** now measures
+    6.39:1, up from 5.42:1. The dark fill is unchanged. The stacked recording actions take
+    the full banner width, and the two room labels each have their own line.
+  - On the iOS 27.2 Simulators the size sweep intermittently flagged the whole chart,
+    including text that visibly grew in the screen recording. The affected screens varied
+    between runs on the same build. The workspace audits now run Dynamic Type and clipping
+    together. Multiple Dynamic Type findings trigger one repeat of both checks on the same
+    screen. A single finding or any repeat failure fails the test. The iPhone 17 draft
+    audit passed in both appearances, with a repeat for each stale draft.
+  - The contrast attachment for RM 4’s longer HPI included the dock caption covering its
+    last lines. The RM 4 audit pauses in place and checks that the paragraph is above the
+    buttons before measuring contrast. Both RM 12 audits keep the recording running.
+  - The repeat isolated a separate failure on the four stat tiles. `StatTileGrid` now
+    measures every row when the text size changes, even if it falls below the viewport.
+    The RM 4 and closeout audits both passed with this layout on iPhone 17.
 
 **Gate.** Every fixture scenario opens to a correct workspace: right header, right tab counts,
 right primary action, and the mismatch banner exactly when it applies.
@@ -889,6 +968,9 @@ at all) work, which is the product's main value claim.
 - [ ] **5.6.1 — DataRow** (Claude). One row for all seven categories: symbol, name, detail,
   value and unit in monospaced digits, time, a flag with a word (abnormal, critical), and small
   badges for source ("entered by hand"), "needs review" and "stale".
+  5.4.6 built the first cut (`DataRow`, `DataCategoryToken`, `DataFlagToken`) with the symbol,
+  the category word, the entry and the flag. This task adds the value and unit column and the
+  badges, and uses it on the Chart data tab.
 - [ ] **5.6.2 — Chart data tab** (Claude). Grouped by category with counts: labs, imaging,
   vitals, medications, diagnoses, history, treatments, data reviewed. A fixed line states the
   truth about the source: "No chart connection. Entries are entered by hand." Unknown is never

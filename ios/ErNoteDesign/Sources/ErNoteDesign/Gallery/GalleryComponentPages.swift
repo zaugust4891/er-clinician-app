@@ -123,10 +123,10 @@ struct BannerGalleryPage: View {
         } content: {
             GalleryNote("Pinned: the live strip above. Inline: the rest.")
             StatusBanner(
-                .live,
-                title: "Recording RM 7. You are reading RM 4.",
-                primaryAction: .init("Pause RM 7") {},
-                secondaryAction: .init("Switch to RM 4") {}
+                .caution,
+                title: Copy.Workspace.recording("RM 7"), message: Copy.Workspace.reading("RM 4"),
+                primaryAction: .init(Copy.Workspace.pause("RM 7")) {},
+                secondaryAction: .init(Copy.Workspace.switchRecording(to: "RM 4")) {}
             )
             StatusBanner(
                 .info,

@@ -28,6 +28,38 @@ enum WorkspaceTab: Hashable, CaseIterable {
     }
 }
 
+/// Reading a chart never selects it. Only a running recorder on a different visit needs a warning.
+struct RecordingMismatch: Equatable {
+    let recordingID: UUID
+    let recordingLabel: String
+    let viewedLabel: String
+    let switchDisabledReason: String?
+
+    var title: String { Copy.Workspace.recording(recordingLabel) }
+    var message: String { Copy.Workspace.reading(viewedLabel) }
+    var announcement: String { title + ". " + message }
+    var pauseTitle: String { Copy.Workspace.pause(recordingLabel) }
+    var switchTitle: String { Copy.Workspace.switchRecording(to: viewedLabel) }
+
+    init?(_ patient: PatientView, in snapshot: DeviceSnapshot, capabilities: DeviceCapabilities) {
+        guard let live = RecorderPresentation.current(snapshot), live.id != patient.id else { return nil }
+        let rows = RosterRow.rows(snapshot)
+        guard let viewed = rows.first(where: { $0.id == patient.id }) else { return nil }
+        // Room labels can be reused. Distinguish identical labels by the same roster positions
+        // the board uses for unnamed patients, never by exposing a visit identifier.
+        func label(_ row: RosterRow) -> String {
+            guard live.label.localizedCaseInsensitiveCompare(viewed.label) == .orderedSame,
+                  let index = rows.firstIndex(where: { $0.id == row.id }) else { return row.label }
+            return Copy.Workspace.distinguish(row.label, position: index + 1)
+        }
+        recordingID = live.id
+        recordingLabel = label(live)
+        viewedLabel = label(viewed)
+        let recorder = RecorderPresentation(patient, in: snapshot, capabilities: capabilities)
+        switchDisabledReason = WorkspaceActions.recordDisabledReason(recorder, patient, capabilities)
+    }
+}
+
 /// What the dock draws from `WorkspaceActions`: the primary action, the next one that fits, and
 /// every reason the clinician needs beside them.
 struct WorkspaceDock: Equatable {
@@ -115,6 +147,10 @@ struct OverviewPresentation {
         let startedAt: Date
         /// Nil while the encounter is open.
         let duration: String?
+        /// Nil for an audio code this build does not know. Nothing is guessed for it.
+        let status: EncounterStatusToken?
+        /// Which note sections used it, or what is wrong with its audio.
+        let summary: String?
     }
 
     struct Note: Equatable {
@@ -122,10 +158,34 @@ struct OverviewPresentation {
         let source: String?
     }
 
+    /// "3 changes since this draft" and what arrived, as the core listed it (2a).
+    struct Changes: Equatable {
+        enum Row: Equatable {
+            case data(DataCategoryToken, text: String, flag: DataFlagToken?)
+            case encounter(Encounter)
+        }
+
+        struct Item: Identifiable, Equatable {
+            let id: String
+            let arrivedAt: Date
+            let row: Row
+        }
+
+        let title: String
+        /// Which draft: its version, time and sources. Nil when there is no MDM to name.
+        let message: String?
+        /// Newest first. Empty when the draft is stale but the core has not said why.
+        let items: [Item]
+    }
+
     /// Nil before the first encounter, when `isEmpty` says why there is nothing to read.
     let note: Note?
     let tiles: [Tile]
-    /// Newest first.
+    /// Nil unless the draft is stale.
+    let changes: Changes?
+    /// "Before the draft" once the core has listed what came after it.
+    let encountersTitle: String
+    /// Newest first, without the ones listed as changes.
     let encounters: [Encounter]
     /// No encounter yet. Chart data entered by hand still shows its tiles.
     let isEmpty: Bool
@@ -146,23 +206,128 @@ struct OverviewPresentation {
 
         let hasChartData = !patient.objectiveItems.isEmpty || patient.dispositionKind != nil
         tiles = isEmpty && !hasChartData ? [] : Self.tiles(patient)
-        encounters = patient.encounters.sorted { $0.number > $1.number }.map { encounter in
-            Encounter(
-                id: encounter.id, number: encounter.number, solo: encounter.solo,
-                startedAt: Date(timeIntervalSince1970: Double(encounter.startedAtMs) / 1000),
-                duration: encounter.stoppedAtMs.map { Self.duration(milliseconds: $0 - encounter.startedAtMs) }
+        changes = patient.mdmIsStale ? Self.changes(patient) : nil
+
+        // The core decides what came after the draft. Everything else in the list came before.
+        let listed = Set(patient.changesSinceDraft.compactMap { change -> String? in
+            if case .encounter(let id) = change.item { return id }
+            return nil
+        })
+        let after = changes.map { !$0.items.isEmpty } ?? false
+        encountersTitle = after ? Copy.Overview.beforeDraft : Copy.Overview.encounters
+        encounters = patient.encounters
+            .filter { !after || !listed.contains($0.id) }
+            .sorted { $0.number > $1.number }
+            .map { Self.encounter($0, in: patient) }
+    }
+
+    static func encounter(_ encounter: EncounterDto, in patient: PatientView) -> Encounter {
+        let status = Self.status(of: encounter, in: patient)
+        let used = patient.sections
+            .filter { $0.sourceEncounterIds.contains(encounter.id) }
+            .map { Copy.Section.title($0.section) }
+        return Encounter(
+            id: encounter.id, number: encounter.number, solo: encounter.solo,
+            startedAt: Date(timeIntervalSince1970: Double(encounter.startedAtMs) / 1000),
+            duration: encounter.stoppedAtMs.map { Self.duration(milliseconds: $0 - encounter.startedAtMs) },
+            status: status,
+            summary: status == .gap ? Copy.Encounter.gapDetail : Copy.Encounter.usedIn(used)
+        )
+    }
+
+    /// One status from the core's audio code, the transcript and merge flags, and, for the open
+    /// encounter, the recorder. The words match the board's (`RowPipeline`).
+    static func status(of encounter: EncounterDto, in patient: PatientView) -> EncounterStatusToken? {
+        // No segment on this phone: another device holds the audio, so its recorder is not ours.
+        if encounter.audioStatus == "unknown" {
+            return encounter.summarized ? .merged : encounter.transcriptReady ? .awaitingMerge : .otherDevice
+        }
+        if encounter.stoppedAtMs == nil {
+            // The audio code of an open encounter can still say "recording" after the app has
+            // closed. Only a running recorder may draw the live state.
+            switch patient.recorder {
+            case .recording: return .recording
+            case .pendingStop: return .stopping
+            default: return .interrupted
+            }
+        }
+        switch encounter.audioStatus {
+        case "failed": return .gap
+        case "missing": return .noAudio
+        case "unfinished": return .interrupted
+        default: break
+        }
+        if encounter.summarized { return .merged }
+        if encounter.transcriptReady { return .awaitingMerge }
+        switch encounter.audioStatus {
+        case "recorded": return .waitingToUpload
+        // "transcribed" without a transcript: every chunk is back, the encounter is not assembled.
+        case "uploaded", "transcribed": return .awaitingTranscript
+        default: return nil
+        }
+    }
+
+    private static func changes(_ patient: PatientView) -> Changes {
+        let items = patient.changesSinceDraft.compactMap { change -> Changes.Item? in
+            let row: Changes.Row
+            switch change.item {
+            case .objective(let item):
+                row = .data(category(item.category), text: item.summary, flag: flag(item.flag))
+            case .dataReviewed(let text):
+                row = .data(.dataReviewed, text: text, flag: nil)
+            case .encounter(let id):
+                // Read from the note's own list. An ID it does not hold is not drawn or counted.
+                guard let encounter = patient.encounters.first(where: { $0.id == id }) else { return nil }
+                row = .encounter(Self.encounter(encounter, in: patient))
+            }
+            return Changes.Item(id: change.id, arrivedAt: change.arrivedAt, row: row)
+        }
+        var message: String?
+        if let mdm = patient.sections.first(where: { $0.section == "mdm" }) {
+            let generated = Date(timeIntervalSince1970: Double(mdm.generatedAtMs) / 1000)
+            message = Copy.Overview.changesDraft(
+                version: mdm.version, time: generated.formatted(date: .omitted, time: .shortened),
+                sources: sources(of: mdm, in: patient)
             )
+        }
+        return Changes(title: Copy.Overview.changesTitle(items.count), message: message, items: items)
+    }
+
+    static func category(_ category: ChartCategory) -> DataCategoryToken {
+        switch category {
+        case .lab: .lab
+        case .imaging: .imaging
+        case .vital: .vital
+        case .medication: .medication
+        case .diagnosis: .diagnosis
+        case .history: .history
+        case .treatment: .treatment
+        }
+    }
+
+    /// Only the two flags the core names. Anything else, including none, draws no flag.
+    static func flag(_ code: String?) -> DataFlagToken? {
+        switch code {
+        case "critical": .critical
+        case "abnormal": .abnormal
+        default: nil
         }
     }
 
     /// "version 4 · from encounters 1–2".
     static func source(of section: NoteSectionDto, in patient: PatientView) -> String {
+        [Copy.Section.version(section.version), sources(of: section, in: patient)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "from encounters 1–2". Nil when the section names none.
+    static func sources(of section: NoteSectionDto, in patient: PatientView) -> String? {
         let numbers = Dictionary(patient.encounters.map { ($0.id, $0.number) }, uniquingKeysWith: { first, _ in first })
         let known = section.sourceEncounterIds.compactMap { numbers[$0] }
+        guard !section.sourceEncounterIds.isEmpty else { return nil }
         // Naming some of them would read as all of them.
-        let sources = known.count == section.sourceEncounterIds.count
+        return known.count == section.sourceEncounterIds.count
             ? Copy.Section.sources(known) : Copy.Section.sources(count: section.sourceEncounterIds.count)
-        return [Copy.Section.version(section.version), sources].compactMap { $0 }.joined(separator: " · ")
     }
 
     private static func tiles(_ patient: PatientView) -> [Tile] {

@@ -56,7 +56,7 @@ struct WorkspaceActions: Equatable {
         let addData = Item(.addData, Copy.Action.addData, disabled: editBlock)
 
         let recorder = RecorderPresentation(patient, in: snapshot, capabilities: capabilities)
-        let record = Item(.record, recorder.action, disabled: Self.reason(recorder, patient, capabilities))
+        let record = Item(.record, recorder.action, disabled: Self.recordDisabledReason(recorder, patient, capabilities))
         var recording = [record]
         if recorder.block == .consent {
             recording.append(Item(.useSoloDictation, Copy.Action.useSoloDictation, disabled: editBlock))
@@ -94,8 +94,9 @@ struct WorkspaceActions: Equatable {
         }
     }
 
-    private static func reason(_ recorder: RecorderPresentation, _ patient: PatientView,
-                               _ capabilities: DeviceCapabilities) -> String? {
+    static func recordDisabledReason(
+        _ recorder: RecorderPresentation, _ patient: PatientView, _ capabilities: DeviceCapabilities
+    ) -> String? {
         if recorder.canStart { return nil }
         if let hint = recorder.hint { return hint }
         if capabilities.recording && patient.recorder == .waiting { return Copy.Recorder.unavailableHint }

@@ -4,7 +4,8 @@ import ErNoteDesign
 import ErNoteKit
 @testable import ErNote
 
-/// Tasks 5.4.3 and 5.4.4: the tab counts, what the dock shows, and the Overview.
+/// Tasks 5.4.3 to 5.4.8: the tab counts, what the dock shows, the Overview, its encounter
+/// rows and the changes since the draft.
 @MainActor
 final class WorkspacePresentationTests: XCTestCase {
     private typealias Scenario = FixtureDeviceService.Scenario
@@ -49,6 +50,113 @@ final class WorkspacePresentationTests: XCTestCase {
         full.dispositionKind = "admit"
         XCTAssertEqual(WorkspaceTab.items(full)[1].count, 9)
         XCTAssertEqual(WorkspaceTab.items(registered()).map(\.count), [nil, nil, nil])
+    }
+
+    /// All fixtures use the same five rooms. Pin their exceptions independently of the presenters.
+    func testWorkspaceHeaderCountsOverviewAndMismatchAcrossFixtures() throws {
+        for scenario in Scenario.allCases {
+            let service = FixtureDeviceService(scenario: scenario)
+            if scenario == .emptyShift {
+                _ = service.createPatient(displayLabel: "", chiefComplaint: "Synthetic")
+            }
+            let snapshot = service.snapshot
+            let rows = RosterRow.rows(snapshot)
+            let empty = scenario == .emptyShift
+            XCTAssertEqual(rows.map(\.label), empty ? ["Patient 1"] : ["RM 7", "RM 4", "RM 12", "RM 3", "Hall 2"])
+            var phases: [NotePhaseToken] = [.encountering, .idle, .finalizing, .pendingSignOff, .signed]
+            var notes: [Int?] = [nil, 1, 2, 2, 2]
+            switch scenario {
+            case .emptyShift:
+                phases = [.registered]
+                notes = [nil]
+            case .processing:
+                phases = [.idle, .idle, .idle, .pendingSignOff, .signed]
+                notes = [nil, nil, nil, 2, 2]
+            case .pendingSignOff: phases[2] = .pendingSignOff
+            case .signed: phases[2] = .signed
+            case .closeoutComplete: phases = Array(repeating: .signed, count: 5)
+            default: break
+            }
+            XCTAssertEqual(rows.map(\.phase), phases, scenario.rawValue)
+            let live = ![Scenario.emptyShift, .processing, .interrupted, .stopping, .closeoutComplete].contains(scenario)
+            for (index, patient) in snapshot.patients.enumerated() {
+                let context = "\(scenario) row \(index)"
+                let stale = scenario == .staleDraft && index == 2
+                let full = scenario == .chartData && index == 1
+                let count: Int? = full ? 8 : stale ? 3 : nil
+                XCTAssertEqual(rows[index].complaint, patient.chiefComplaint, context)
+                XCTAssertEqual(rows[index].consent, empty ? .unknown : .granted, context)
+                XCTAssertEqual(WorkspaceTab.items(patient).map(\.count), [nil, count, notes[index]], context)
+                let overview = OverviewPresentation(patient)
+                XCTAssertEqual(overview.isEmpty, empty, context)
+                XCTAssertEqual(overview.note?.text != nil, notes[index] != nil, context)
+                XCTAssertEqual(overview.tiles.count, empty ? 0 : 4, context)
+                XCTAssertEqual(overview.changes?.items.count, stale ? 4 : nil, context)
+                XCTAssertEqual(overview.encounters.count, empty ? 0 : full ? 3 : 1, context)
+                let warning = RecordingMismatch(patient, in: snapshot, capabilities: service.capabilities)
+                if live && index != 0 {
+                    let mismatch = try XCTUnwrap(warning, context)
+                    XCTAssertEqual(mismatch.recordingID, rows[0].id, context)
+                    XCTAssertEqual(mismatch.announcement, "Recording RM 7. You are reading \(rows[index].label).", context)
+                    XCTAssertEqual(mismatch.pauseTitle, "Pause RM 7", context)
+                    XCTAssertEqual(mismatch.switchTitle, "Switch recording to \(rows[index].label)", context)
+                    XCTAssertEqual(mismatch.switchDisabledReason != nil,
+                                   [.signed, .pendingSignOff].contains(phases[index]), context)
+                } else {
+                    XCTAssertNil(warning, context)
+                }
+            }
+        }
+    }
+
+    func testMismatchUsesVisitIDsAndRespectsTheViewedPatientsRecordingRules() throws {
+        let service = FixtureDeviceService(scenario: .fivePatients)
+        _ = service.createPatient(displayLabel: "", chiefComplaint: "Synthetic")
+        var snapshot = service.snapshot
+        func warning() throws -> RecordingMismatch {
+            try XCTUnwrap(RecordingMismatch(snapshot.patients[5], in: snapshot, capabilities: service.capabilities))
+        }
+        XCTAssertEqual(try warning().switchTitle, "Switch recording to Patient 6")
+        for consent in [ConsentStatus.unknown, .declined, .revoked] {
+            snapshot.patients[5].consent = consent
+            XCTAssertEqual(try warning().switchDisabledReason, Copy.Recorder.consentHint)
+        }
+        snapshot.patients[5].captureMode = .soloDictation
+        XCTAssertNil(try warning().switchDisabledReason)
+        snapshot.patients[5].phase = .encountering
+        XCTAssertEqual(try warning().switchDisabledReason, Copy.Recorder.openEncounterHint)
+        let duplicate = service.createPatient(displayLabel: "RM 7", chiefComplaint: "Synthetic")
+        let other = try XCTUnwrap(service.snapshot.patients.first { $0.id == duplicate })
+        let sameRoom = try XCTUnwrap(RecordingMismatch(other, in: service.snapshot, capabilities: service.capabilities))
+        XCTAssertEqual(sameRoom.pauseTitle, "Pause RM 7 (Patient 1)")
+        XCTAssertEqual(sameRoom.switchTitle, "Switch recording to RM 7 (Patient 7)")
+    }
+
+    func testStaleSwitchCannotStopANewRecordingOrBypassConsent() async throws {
+        let service = FixtureDeviceService(scenario: .fivePatients)
+        let model = WorkspaceModel(service: service)
+        let original = model.snapshot.patients[0].id
+        let target = model.snapshot.patients[1].id
+        let other = model.snapshot.patients[2].id
+        try service.setConsent(.revoked, for: target)
+        let refused = await model.startRecording(for: target, switchingFrom: original)
+        XCTAssertEqual(refused, .needsConsent)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, original)
+        try service.setConsent(.granted, for: target)
+        await model.startRecording(for: other, switchingFrom: original)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, other)
+        let stale = await model.startRecording(for: target, switchingFrom: original)
+        XCTAssertEqual(stale, .notSwitched)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, other)
+    }
+
+    func testFailedMismatchSwitchExplainsThatThePreviousRecordingStopped() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .storageLow))
+        let target = model.snapshot.patients[1].id
+        let result = await model.startRecording(for: target, switchingFrom: model.snapshot.patients[0].id)
+        XCTAssertEqual(result, .notRecording)
+        XCTAssertNil(RecorderPresentation.current(model.snapshot))
+        XCTAssertEqual(model.errors[.recording(target)], "The recording for RM 7 stopped. " + Copy.Failure.storageLow.message)
     }
 
     // MARK: Dock
@@ -210,6 +318,181 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(encounters.map(\.number), [2, 1])
         XCTAssertEqual(encounters.map(\.duration), [nil, "7m 30s"])
         XCTAssertEqual(encounters.map(\.solo), [true, false])
+    }
+
+    // MARK: Encounter rows (5.4.5)
+
+    private func audio(
+        _ code: String, open: Bool = false, transcript: Bool = false, merged: Bool = false
+    ) -> EncounterDto {
+        EncounterDto(
+            id: "e1", number: 1, solo: false, startedAtMs: 1_000_000, stoppedAtMs: open ? nil : 1_060_000,
+            audioStatus: code, transcriptReady: transcript, summarized: merged
+        )
+    }
+
+    private func status(_ encounter: EncounterDto, recorder: RecorderStatus = .paused) -> EncounterStatusToken? {
+        var patient = registered()
+        patient.recorder = recorder
+        return OverviewPresentation.status(of: encounter, in: patient)
+    }
+
+    /// Every code `note_view` emits (crates/er-device/src/core.rs), with the flags beside it.
+    func testEveryAudioCodeHasOneStatus() {
+        XCTAssertEqual(status(audio("recorded")), .waitingToUpload)
+        XCTAssertEqual(status(audio("uploaded")), .awaitingTranscript)
+        XCTAssertEqual(status(audio("transcribed")), .awaitingTranscript, "every chunk back, not assembled")
+        XCTAssertEqual(status(audio("transcribed", transcript: true)), .awaitingMerge)
+        XCTAssertEqual(status(audio("transcribed", transcript: true, merged: true)), .merged)
+        XCTAssertEqual(status(audio("failed")), .gap)
+        XCTAssertEqual(status(audio("failed", transcript: true, merged: true)), .gap, "a gap outranks merged")
+        XCTAssertEqual(status(audio("missing")), .noAudio)
+        XCTAssertEqual(status(audio("unfinished")), .interrupted)
+        XCTAssertEqual(status(audio("unknown")), .otherDevice)
+        XCTAssertEqual(status(audio("unknown", transcript: true, merged: true)), .merged)
+        XCTAssertNil(status(audio("a_code_from_a_newer_core")), "nothing is guessed")
+        XCTAssertEqual(status(audio("a_code_from_a_newer_core", merged: true)), .merged)
+    }
+
+    /// Principle 4: a recorder that is not recording never looks like it is.
+    func testOnlyARunningRecorderDrawsTheOpenEncounterAsRecording() {
+        for code in ["recording", "recorded", "uploaded"] {
+            XCTAssertEqual(status(audio(code, open: true), recorder: .recording), .recording)
+            XCTAssertEqual(status(audio(code, open: true), recorder: .pendingStop), .stopping)
+            XCTAssertEqual(status(audio(code, open: true), recorder: .interrupted), .interrupted)
+            XCTAssertEqual(status(audio(code, open: true), recorder: .paused), .interrupted)
+        }
+        // Recorded on another phone: this phone's recorder says nothing about it.
+        XCTAssertEqual(status(audio("unknown", open: true), recorder: .interrupted), .otherDevice)
+
+        let interrupted = OverviewPresentation(patient(.interrupted, 0)).encounters[0]
+        XCTAssertEqual(interrupted.status, .interrupted)
+        XCTAssertEqual(OverviewPresentation(patient(.stopping, 0)).encounters[0].status, .stopping)
+        XCTAssertEqual(OverviewPresentation(patient(.fivePatients, 0)).encounters[0].status, .recording)
+    }
+
+    func testTheSummaryLineNamesWhereTheEncounterWasUsedOrWhatIsMissing() {
+        let rows = OverviewPresentation(patient(.chartData, 1)).encounters
+        XCTAssertEqual(rows.map(\.summary), Array(repeating: "Used in HPI", count: 3))
+
+        var gap = patient(.chartData, 1)
+        gap.encounters[0] = EncounterDto(
+            id: gap.encounters[0].id, number: 1, solo: false, startedAtMs: 0, stoppedAtMs: 60_000,
+            audioStatus: "failed", transcriptReady: true, summarized: true
+        )
+        XCTAssertEqual(OverviewPresentation(gap).encounters.last?.summary, "Part of the audio is missing.")
+
+        // Waiting on the pipeline: nothing used it yet, and there is nothing else to say.
+        XCTAssertNil(OverviewPresentation(patient(.processing, 1)).encounters[0].summary)
+    }
+
+    /// The board row and the encounter row say the same words for the same audio.
+    func testTheBoardAndTheEncounterRowAgree() {
+        let snapshot = FixtureDeviceService(scenario: .processing).snapshot
+        let rows = RosterRow.rows(snapshot)
+        for index in 0..<3 {
+            let encounter = OverviewPresentation(snapshot.patients[index]).encounters[0]
+            XCTAssertEqual(rows[index].status, encounter.status?.title, snapshot.patients[index].displayLabel)
+        }
+        let live = FixtureDeviceService(scenario: .interrupted).snapshot
+        XCTAssertEqual(RosterRow.rows(live)[0].status, OverviewPresentation(live.patients[0]).encounters[0].status?.title)
+    }
+
+    // MARK: Changes since this draft (5.4.6)
+
+    func testStaleDraftLeadsWithWhatArrivedAfterIt() throws {
+        let rm12 = patient(.staleDraft, 2)
+        let overview = OverviewPresentation(rm12)
+        let changes = try XCTUnwrap(overview.changes)
+        XCTAssertEqual(changes.title, "4 changes since this draft")
+        let mdm = try XCTUnwrap(rm12.sections.first { $0.section == "mdm" })
+        let time = Date(timeIntervalSince1970: Double(mdm.generatedAtMs) / 1000).formatted(date: .omitted, time: .shortened)
+        XCTAssertEqual(
+            changes.message,
+            "MDM version 2 was generated at \(time) from encounter 1."
+        )
+        XCTAssertEqual(changes.items.map(\.id), rm12.changesSinceDraft.map(\.id), "the service's order")
+        guard case .data(.dataReviewed, _, nil) = changes.items[0].row,
+              case .data(.lab, "Synthetic troponin I: 0.08 ng/mL", .abnormal) = changes.items[1].row,
+              case .encounter(let reevaluation) = changes.items[2].row,
+              case .data(.medication, _, nil) = changes.items[3].row else {
+            return XCTFail("rows: \(changes.items.map(\.row))")
+        }
+        XCTAssertEqual(reevaluation.number, 2)
+        XCTAssertEqual(reevaluation.status, .merged)
+        XCTAssertEqual(reevaluation.summary, "Used in HPI")
+
+        // The change names the encounter; its state is the note's, so the feed cannot lag it.
+        var later = rm12
+        let index = try XCTUnwrap(later.encounters.firstIndex { $0.number == 2 })
+        let e = later.encounters[index]
+        later.encounters[index] = EncounterDto(
+            id: e.id, number: e.number, solo: e.solo, startedAtMs: e.startedAtMs, stoppedAtMs: e.stoppedAtMs,
+            audioStatus: e.audioStatus, transcriptReady: true, summarized: false
+        )
+        guard case .encounter(let read) = try XCTUnwrap(OverviewPresentation(later).changes).items[2].row else {
+            return XCTFail("the re-evaluation row")
+        }
+        XCTAssertEqual(read.status, .awaitingMerge)
+
+        // The re-evaluation is listed once, and everything left came before the draft.
+        XCTAssertEqual(overview.encountersTitle, "Before the draft")
+        XCTAssertEqual(overview.encounters.map(\.number), [1])
+        // The tabs count the new entries like any other.
+        XCTAssertEqual(WorkspaceTab.items(rm12)[1].count, 3)
+    }
+
+    /// Membership is the core's. A lab drawn before the draft and resulted after it is still
+    /// new, and an entry the core did not list is not, whatever its time says.
+    func testTheFeedIsWhatTheServiceListedNeverWhatTheTimesSuggest() throws {
+        var rm12 = patient(.staleDraft, 2)
+        let mdm = try XCTUnwrap(rm12.sections.first { $0.section == "mdm" })
+        let troponin = try XCTUnwrap(rm12.objectiveItems.first { $0.summary.contains("troponin") })
+        XCTAssertLessThan(try XCTUnwrap(troponin.clinicalAtMs), mdm.generatedAtMs, "drawn before the draft")
+        XCTAssertTrue(OverviewPresentation(rm12).changes?.items.contains { $0.id == troponin.id } == true)
+
+        let late = ObjectiveDto(
+            flag: "critical", value: nil, unit: nil, id: "late", category: .imaging, summary: "Synthetic CT",
+            source: "manual", clinicalAtMs: mdm.generatedAtMs + 3_600_000
+        )
+        rm12.objectiveItems.append(late)
+        XCTAssertFalse(OverviewPresentation(rm12).changes?.items.contains { $0.id == "late" } == true)
+
+        rm12.changesSinceDraft = [DraftChange(id: "late", item: .objective(late), arrivedAt: .distantPast)]
+        let changes = try XCTUnwrap(OverviewPresentation(rm12).changes)
+        XCTAssertEqual(changes.title, "1 change since this draft")
+        guard case .data(.imaging, _, .critical) = changes.items[0].row else { return XCTFail("\(changes.items)") }
+
+        // An encounter the note does not hold is neither drawn nor counted.
+        rm12.changesSinceDraft.append(DraftChange(id: "ghost", item: .encounter(id: "ghost"), arrivedAt: .distantPast))
+        XCTAssertEqual(OverviewPresentation(rm12).changes?.items.map(\.id), ["late"])
+        XCTAssertEqual(OverviewPresentation(rm12).changes?.title, "1 change since this draft")
+    }
+
+    func testAStaleDraftWithNoListSaysSoWithoutACount() throws {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        let id = fixture.snapshot.patients[2].id
+        try fixture.preview(.staleMdm, for: id)
+        let overview = OverviewPresentation(fixture.snapshot.patients[2])
+        let changes = try XCTUnwrap(overview.changes)
+        XCTAssertEqual(changes.title, "New information since this draft")
+        XCTAssertTrue(changes.items.isEmpty)
+        XCTAssertEqual(overview.encountersTitle, "Encounters", "nothing says which came first")
+
+        // No MDM to name: the banner keeps its title and says nothing it can't back.
+        var noDraft = fixture.snapshot.patients[2]
+        noDraft.sections.removeAll { $0.section == "mdm" }
+        XCTAssertNil(OverviewPresentation(noDraft).changes?.message)
+    }
+
+    func testAFreshDraftShowsNoChanges() {
+        var rm12 = patient(.staleDraft, 2)
+        rm12.mdmIsStale = false
+        let overview = OverviewPresentation(rm12)
+        XCTAssertNil(overview.changes)
+        XCTAssertEqual(overview.encountersTitle, "Encounters")
+        XCTAssertEqual(overview.encounters.map(\.number), [2, 1])
+        XCTAssertNil(OverviewPresentation(patient(.fivePatients, 2)).changes)
     }
 
     /// The fixture has to behave like the core here, or every preview of a pause is wrong.

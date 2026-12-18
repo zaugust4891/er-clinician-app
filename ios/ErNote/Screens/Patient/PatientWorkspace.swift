@@ -19,11 +19,11 @@ struct PatientWorkspace: View {
     @State private var destination: Anchor?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var recordingActions: [WorkspaceModel.Action] {
-        [.recording(patient.id), .mode(patient.id), .consent(patient.id), .recover(patient.id)]
-    }
-
     var body: some View {
+        let mismatch = RecordingMismatch(patient, in: model.snapshot, capabilities: model.capabilities)
+        let recordingActions: [WorkspaceModel.Action] = [
+            .recording(patient.id), .mode(patient.id), .consent(patient.id), .recover(patient.id)
+        ] + (mismatch.map { [.recording($0.recordingID)] } ?? [])
         ScrollViewReader { scroll in
             TabbedScaffold(
                 title: row.label, tabs: WorkspaceTab.items(patient), selection: $tab,
@@ -31,7 +31,7 @@ struct PatientWorkspace: View {
             ) {
                 PatientHeader(row: row)
             } content: {
-                notices
+                notices(mismatch, actions: recordingActions + [.preview(patient.id)])
                 switch tab {
                 case .overview:
                     OverviewTab(model: model, patient: patient, openRecordingSetup: openRecordingSetup)
@@ -45,6 +45,15 @@ struct PatientWorkspace: View {
                 if let destination { scroll.scrollTo(destination, anchor: noticeAnchor) }
                 destination = nil
             }
+            .onChange(of: mismatch, initial: true) { previous, current in
+                if let current {
+                    AccessibilityNotification.Announcement(current.announcement).post()
+                } else if let previous {
+                    let status = patient.recorder == .recording
+                        ? Copy.SwitchPatient.recording(row.label) : Copy.SwitchPatient.stopped(previous.recordingLabel)
+                    AccessibilityNotification.Announcement(status).post()
+                }
+            }
             .onChange(of: recordingActions.compactMap { model.errors[$0] }) { _, errors in
                 // The dock is at the bottom and its failure is at the top.
                 if !errors.isEmpty { scroll.scrollTo(Anchor.notices, anchor: noticeAnchor) }
@@ -56,23 +65,34 @@ struct PatientWorkspace: View {
     private var noticeAnchor: UnitPoint { typeSize.isAccessibilitySize ? .top : .center }
 
     @ViewBuilder
-    private var notices: some View {
-        let live = RecorderPresentation.current(model.snapshot).flatMap { $0.id == patient.id ? nil : $0 }
-        let shown = recordingActions + [.preview(patient.id)] + (live.map { [.recording($0.id)] } ?? [])
-        if live != nil || shown.contains(where: { model.errors[$0] != nil }) {
+    private func notices(_ mismatch: RecordingMismatch?, actions shown: [WorkspaceModel.Action]) -> some View {
+        if mismatch != nil || shown.contains(where: { model.errors[$0] != nil }) {
             VStack(spacing: Metrics.Space.sm) {
                 ActionErrors(model: model, actions: shown)
-                if let live {
-                    StatusBanner(
-                        .caution, title: "Recording another patient", message: "Audio still belongs to \(live.label).",
-                        primaryAction: .init("Pause \(live.label)") {
-                            Task { await model.pauseRecording(for: live.id) }
-                        }
-                    )
-                }
+                if let mismatch { warning(mismatch) }
             }
             .id(Anchor.notices)
         }
+    }
+
+    private func warning(_ mismatch: RecordingMismatch) -> some View {
+        let live = mismatch.recordingID
+        let pausing = model.working.contains(.recording(live))
+        let switching = model.working.contains(.recording(patient.id))
+        return StatusBanner(
+            .caution, title: mismatch.title,
+            message: [mismatch.message, mismatch.switchDisabledReason].compactMap { $0 }.joined(separator: " "),
+            primaryAction: .init(mismatch.pauseTitle, isEnabled: !switching, isWorking: pausing) {
+                Task { await model.pauseRecording(for: live) }
+            },
+            secondaryAction: .init(
+                mismatch.switchTitle, isEnabled: !pausing && mismatch.switchDisabledReason == nil,
+                isWorking: switching
+            ) {
+                Task { await model.startRecording(for: patient.id, switchingFrom: live) }
+            }
+        )
+        .accessibilityIdentifier("recordingMismatch")
     }
 
     // MARK: Dock
@@ -121,7 +141,9 @@ struct PatientWorkspace: View {
 
     private func perform(_ action: WorkspaceActions.Action, _ scroll: ScrollViewProxy) {
         switch action {
-        case .record: Task { await model.startRecording(for: patient.id) }
+        case .record:
+            let live = RecorderPresentation.current(model.snapshot)?.id
+            Task { await model.startRecording(for: patient.id, switchingFrom: live) }
         case .pause: Task { await model.pauseRecording(for: patient.id) }
         case .recover: Task { await model.recoverRecording(for: patient.id) }
         case .useSoloDictation: Task { await model.setCaptureMode(.soloDictation, for: patient.id) }

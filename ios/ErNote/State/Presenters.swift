@@ -74,9 +74,9 @@ struct RosterRow: Identifiable {
     private static func status(for patient: PatientView, pipeline: RowPipeline?,
                                variant: PatientRow.Variant) -> (String, Symbol, Tone) {
         switch patient.recorder {
-        case .recording: return ("Recording", .record, .live)
-        case .pendingStop: return ("Stopping", .pause, .caution)
-        case .interrupted: return ("Recording interrupted", .caution, .caution)
+        case .recording: return RowPipeline.token(.recording)
+        case .pendingStop: return RowPipeline.token(.stopping)
+        case .interrupted: return RowPipeline.token(.interrupted)
         default: break
         }
         if let pipeline, pipeline.needsAttention || patient.mdmRunning { return pipeline.status }

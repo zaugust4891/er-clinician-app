@@ -11,7 +11,8 @@ final class ShellTests: XCTestCase {
 
     @MainActor
     private func audit(
-        _ app: XCUIApplication, dock pinned: String = "Switch patient", wrapping title: XCUIElement? = nil
+        _ app: XCUIApplication, dock pinned: String = "Switch patient", wrapping title: XCUIElement? = nil,
+        excluding skipped: XCUIAccessibilityAuditType = [], workspace: Bool = false
     ) throws {
         // XCTest sets a deadline per call. Give the font-size sweep its own
         // window on slower Simulators and retain every other audit as well.
@@ -42,8 +43,26 @@ final class ShellTests: XCTestCase {
             print("AUDIT", issue.compactDescription, element.label, frame)
             return false
         }
-        try app.performAccessibilityAudit(for: .dynamicType, isMistaken)
-        try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType), isMistaken)
+        let textChecks: XCUIAccessibilityAuditType = workspace ? [.dynamicType, .textClipped] : .dynamicType
+        if workspace {
+            // On a cold chart, the Simulator can miss a size change across the entire
+            // screen. Recheck the whole sweep once if that happens. A single finding
+            // still fails immediately, and the second sweep must be completely clean.
+            var findings = [XCUIAccessibilityAuditIssue]()
+            try app.performAccessibilityAudit(for: textChecks) { issue in
+                findings.append(issue)
+                return true
+            }
+            if findings.filter({ $0.auditType == .dynamicType }).count > 1 {
+                captureBoard("Repeat workspace text size sweep")
+                try app.performAccessibilityAudit(for: textChecks, isMistaken)
+            } else {
+                for issue in findings { XCTFail(issue.compactDescription) }
+            }
+        } else {
+            try app.performAccessibilityAudit(for: textChecks, isMistaken)
+        }
+        try app.performAccessibilityAudit(for: .all.subtracting(textChecks).subtracting(skipped), isMistaken)
     }
 
     /// A workspace tab. Its label is "Note", or "Note, 2" with a count.
@@ -997,6 +1016,73 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    func testMismatchFollowsTheChartUntilExplicitSwitch() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        let rows = app.buttons.matching(identifier: "patientRow")
+        XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 10))
+        rows.element(boundBy: 1).tap()
+        let warning = element(app, containing: "Recording RM 7. You are reading RM 4.")
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.label.hasPrefix("Caution."))
+        captureBoard("Mismatch on Overview")
+        for name in ["Chart data", "Note"] {
+            tab(name, app).tap()
+            XCTAssertTrue(tab(name, app).isSelected)
+            XCTAssertTrue(warning.isHittable)
+            XCTAssertTrue(app.buttons["Pause RM 7"].isEnabled)
+            XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        }
+        app.buttons["Switch recording to RM 4"].tap()
+        XCTAssertTrue(app.staticTexts["Recording RM 4"].waitForExistence(timeout: 5))
+        XCTAssertFalse(warning.exists)
+        XCTAssertTrue(tab("Note", app).isSelected)
+        XCTAssertTrue(app.buttons["Pause"].isEnabled)
+    }
+
+    @MainActor
+    func testMismatchCanPauseFromLockedChartWithoutSelectingIt() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "dark"]
+        app.launch()
+        let rows = app.buttons.matching(identifier: "patientRow")
+        XCTAssertTrue(rows.element(boundBy: 4).waitForExistence(timeout: 10))
+        rows.element(boundBy: 4).tap()
+        let blocked = app.buttons["Switch recording to Hall 2"]
+        XCTAssertTrue(blocked.waitForExistence(timeout: 5))
+        XCTAssertFalse(blocked.isEnabled)
+        XCTAssertTrue(element(app, containing: "Recording is locked for this note.").exists)
+        captureBoard("Mismatch on locked note")
+        app.buttons["Pause RM 7"].tap()
+        XCTAssertTrue(blocked.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
+        XCTAssertTrue(app.navigationBars["Hall 2"].exists)
+        goBack(app)
+        let active = rows.matching(NSPredicate(format: "label CONTAINS 'Active'")).firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        XCTAssertTrue(active.label.hasPrefix("RM 7,"))
+    }
+
+    @MainActor
+    func testDraftWorkspaceAccessibility() throws {
+        for fixture in ["fivePatients", "staleDraft"] {
+            for appearance in ["light", "dark"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-ErNoteFixture", fixture, "-appearancePreference", appearance]
+                app.launch()
+                let rows = app.buttons.matching(identifier: "patientRow")
+                XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 10))
+                rows.element(boundBy: 2).tap()
+                XCTAssertTrue(app.buttons["Review draft"].waitForExistence(timeout: 5))
+                captureBoard("Draft \(fixture) \(appearance)")
+                try audit(app, dock: "Review draft", workspace: true)
+                app.terminate()
+            }
+        }
+    }
+
+    @MainActor
     func testWorkspaceAccessibility() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteFixture", "chartData"]
@@ -1005,7 +1091,17 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 10))
         rows.element(boundBy: 1).tap()
         XCTAssertTrue(app.buttons["Chart data, 8"].waitForExistence(timeout: 5))
-        try audit(app, dock: "Switch and record")
+        // The draft audits cover the live strip and mismatch. Here the last lines of the
+        // longer HPI sit behind the dock, so XCTest samples the caption as part of the HPI.
+        // Pause in place to expose the entire paragraph before measuring its contrast.
+        app.buttons["Pause RM 7"].tap()
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        let hpi = element(app, containing: "Synthetic adult with left ankle pain")
+        XCTAssertTrue(hpi.isHittable)
+        XCTAssertLessThan(hpi.frame.maxY, app.buttons["Generate MDM"].frame.minY)
+        captureBoard("Workspace after pause")
+        try audit(app, dock: "Resume", workspace: true)
     }
 
     @MainActor
@@ -1149,5 +1245,108 @@ final class ShellTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars["Components"].waitForExistence(timeout: 10))
         try audit(app)
+    }
+
+    // MARK: Overview: encounter rows (5.4.5) and changes since the draft (5.4.6)
+
+    @MainActor
+    private func openStaleDraft(_ app: XCUIApplication) -> XCUIElement {
+        let rows = app.buttons.matching(identifier: "patientRow")
+        XCTAssertTrue(rows.element(boundBy: 2).waitForExistence(timeout: 10))
+        rows.element(boundBy: 2).tap()
+        let banner = element(app, containing: "4 changes since this draft")
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        return banner
+    }
+
+    /// 2a: the draft's changes lead, newest first; the encounters below came before it.
+    @MainActor
+    func testStaleDraftLeadsWithWhatArrivedAfterIt() {
+        for (size, appearance) in [("L", "light"), ("L", "dark"), ("AccessibilityXXXL", "dark")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-ErNoteFixture", "staleDraft", "-appearancePreference", appearance,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
+            ]
+            app.launch()
+            let banner = openStaleDraft(app)
+            XCTAssertTrue(banner.label.contains("MDM version 2 was generated at"))
+            XCTAssertTrue(banner.label.hasSuffix("from encounter 1."))
+            XCTAssertTrue(app.staticTexts["After the draft"].exists)
+            XCTAssertTrue(element(app, containing: "Lab, Abnormal, Synthetic troponin I: 0.08 ng/mL").exists)
+            XCTAssertTrue(element(app, containing: "Encounter 2, Solo dictation, Merged, Used in HPI").exists)
+            let warning = element(app, containing: "Recording RM 7. You are reading RM 12.")
+            XCTAssertTrue(warning.exists)
+            XCTAssertLessThan(warning.frame.minY, banner.frame.minY)
+            captureBoard("Changes since draft \(appearance) \(size)")
+            if size == "AccessibilityXXXL" {
+                let pause = app.buttons["Pause RM 7"]
+                let move = app.buttons["Switch recording to RM 12"]
+                let dock = app.buttons["Review draft"]
+                for _ in 0..<8 where move.frame.maxY > dock.frame.minY {
+                    app.swipeUp(velocity: .slow)
+                }
+                XCTAssertTrue(move.isHittable)
+                XCTAssertGreaterThanOrEqual(move.frame.height, 44)
+                XCTAssertLessThanOrEqual(pause.frame.maxY, move.frame.minY)
+                captureBoard("Mismatch at largest text size")
+            }
+
+            let before = app.staticTexts["Before the draft"]
+            for _ in 0..<12 where !(before.exists && before.isHittable) { app.swipeUp() }
+            XCTAssertTrue(before.isHittable)
+            XCTAssertTrue(element(app, containing: "Encounter 1, Ambient, Merged, Used in HPI").exists)
+            captureBoard("Before the draft \(appearance) \(size)")
+            app.terminate()
+        }
+    }
+
+    /// Every row says where its audio is. A stopped or interrupted recorder never reads "Recording".
+    @MainActor
+    func testEncounterRowsStateWhereTheirAudioIs() {
+        let cases = [
+            ("fivePatients", 0, "Recording"), ("interrupted", 0, "Recording interrupted"),
+            ("stopping", 0, "Stopping"), ("processing", 1, "Waiting to upload"),
+            ("processing", 0, "Awaiting transcript"), ("processing", 2, "Awaiting merge")
+        ]
+        for (fixture, index, status) in cases {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", fixture]
+            app.launch()
+            let rows = app.buttons.matching(identifier: "patientRow")
+            XCTAssertTrue(rows.element(boundBy: index).waitForExistence(timeout: 10))
+            rows.element(boundBy: index).tap()
+            XCTAssertTrue(tab("Overview", app).waitForExistence(timeout: 5))
+            let row = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@",
+                                      "Encounter 1, Ambient, \(status)", "Encounter 1, Ambient, \(status), "))
+                .firstMatch
+            for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
+            XCTAssertTrue(row.exists, "\(fixture) \(index): \(status)")
+            captureBoard("Encounter row \(status)")
+            app.terminate()
+        }
+    }
+
+    /// The rows on their own, with no dock over them, in both appearances (5.4.5–5.4.6).
+    ///
+    /// The encounter page holds all eleven statuses and runs past the screen. The audit reports
+    /// the half-visible last row as "Text clipped" without naming an element, so that check is
+    /// left to the data page, which fits, and to the gallery render at the largest size.
+    @MainActor
+    func testEncounterAndDataRowAccessibility() throws {
+        for (page, title, skipped) in [
+            ("encounterRow", "Encounter rows", XCUIAccessibilityAuditType.textClipped),
+            ("dataRow", "Data rows", [])
+        ] {
+            for appearance in ["light", "dark"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-ErNoteDesignGallery", page, "-appearancePreference", appearance]
+                app.launch()
+                XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
+                try audit(app, excluding: skipped)
+                app.terminate()
+            }
+        }
     }
 }

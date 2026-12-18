@@ -13,11 +13,50 @@ public struct StatTileGrid<Content: View>: View {
 
     public var body: some View {
         let count = typeSize.isAccessibilitySize ? 1 : typeSize > .large ? min(columns, 2) : columns
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.Space.sm), count: count),
-            spacing: Metrics.Space.sm
-        ) {
-            content
+        TileLayout(columns: max(1, count)) { content }
+    }
+}
+
+/// These grids hold at most four tiles. Keep all of them laid out when larger text pushes
+/// a row below the viewport, so its size and accessibility frame update with the other rows.
+private struct TileLayout: Layout {
+    let columns: Int
+    private let gap = Metrics.Space.sm
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width: CGFloat
+        if let proposed = proposal.width, proposed.isFinite {
+            width = proposed
+        } else {
+            let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+            width = CGFloat(columns) * widest + CGFloat(columns - 1) * gap
+        }
+        let heights = rowHeights(subviews, width: columnWidth(width))
+        return CGSize(width: width, height: heights.reduce(0, +) + CGFloat(max(0, heights.count - 1)) * gap)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = columnWidth(bounds.width)
+        let heights = rowHeights(subviews, width: width)
+        var y = bounds.minY
+        for (index, tile) in subviews.enumerated() {
+            let column = index % columns
+            let height = heights[index / columns]
+            let x = bounds.minX + CGFloat(column) * (width + gap)
+            tile.place(at: CGPoint(x: x, y: y), anchor: .topLeading,
+                       proposal: ProposedViewSize(width: width, height: height))
+            if column == columns - 1 { y += height + gap }
+        }
+    }
+
+    private func columnWidth(_ width: CGFloat) -> CGFloat {
+        max(0, width - CGFloat(columns - 1) * gap) / CGFloat(columns)
+    }
+
+    private func rowHeights(_ tiles: Subviews, width: CGFloat) -> [CGFloat] {
+        let proposal = ProposedViewSize(width: width, height: nil)
+        return stride(from: 0, to: tiles.count, by: columns).map { start in
+            tiles[start..<min(start + columns, tiles.count)].map { $0.sizeThatFits(proposal).height }.max() ?? 0
         }
     }
 }
