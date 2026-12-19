@@ -100,8 +100,18 @@ final class TypeRoleTests: XCTestCase {
         }
     }
 
-    func testThereAreElevenRoles() {
-        XCTAssertEqual(TypeRole.allCases.count, 11)
+    func testThereAreTwelveRoles() {
+        XCTAssertEqual(TypeRole.allCases.count, 12)
+    }
+
+    func testThePatientOnTheRecordScreenIsTheLargestRole() {
+        let defaultSize = UITraitCollection(preferredContentSizeCategory: .large)
+        func size(_ role: TypeRole) -> CGFloat {
+            UIFont.preferredFont(forTextStyle: uiStyle(role.textStyle), compatibleWith: defaultSize).pointSize
+        }
+        for role in TypeRole.allCases where role != .heroData {
+            XCTAssertGreaterThan(size(.heroData), size(role), role.rawValue)
+        }
     }
 
     func testEveryRoleMeetsTheFloorAtExtraSmall() {

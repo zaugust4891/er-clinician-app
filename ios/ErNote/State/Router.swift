@@ -6,6 +6,8 @@ final class Router: ObservableObject {
     enum Route: Hashable {
         /// Without a tab, the chart opens where the clinician left it.
         case patient(UUID, tab: WorkspaceTab? = nil)
+        /// That visit's record screen, above their chart.
+        case recorder(UUID)
         case preferences, closeout
         #if DEBUG
         case connection
@@ -52,8 +54,10 @@ final class Router: ObservableObject {
 
     // Popping the stack also changes the viewed patient. It never mutates the core.
     var viewedPatientID: UUID? {
-        if case let .patient(id, _) = path.last { return id }
-        return nil
+        switch path.last {
+        case let .patient(id, _), let .recorder(id): id
+        default: nil
+        }
     }
 
     /// Leaves the sheet for one chart, with that visit's consent sheet over it when asked.
@@ -62,5 +66,16 @@ final class Router: ObservableObject {
     func showPatient(_ id: UUID, consent: Bool = false) {
         if viewedPatientID != id { path = [.patient(id)] }
         sheet = consent ? .consent(id) : nil
+    }
+
+    /// The record screen of a recording that just started, above that patient's chart, so Back
+    /// leads to the chart and then the board. Any sheet closes.
+    func showRecorder(_ id: UUID) {
+        switch path.last {
+        case .recorder(id): break
+        case .patient(id, _): path.append(.recorder(id))
+        default: path = [.patient(id), .recorder(id)]
+        }
+        sheet = nil
     }
 }

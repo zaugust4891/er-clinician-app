@@ -1007,14 +1007,74 @@ and it is needed before chart data and the note have much to show.
         buttons.
     - The missing-patient empty state is now in the strings table, for both the chart and the
       sheet.
-- [ ] **5.5.3 — The pre-record check** (Claude). One function, in order: shift open and note not
+- [x] **5.5.3 — The pre-record check** (Claude). One function, in order: shift open and note not
   signed → for ambient, consent granted → microphone permission (`recorder.prepare()`) → select
   this patient → start. Each failure has its own message. iOS refusing the microphone (4c: "Open
   Settings", plus what still works) is never worded like a patient declining.
-- [ ] **5.5.4 — Record screen** (Claude). RecorderView in its hero size: "Recording for", the
+  - `WorkspaceModel.startRecording` is the one function, used by every Record, Resume and Switch
+    and record. `RecordCheck.before` runs the snapshot steps: shift, patient, the recording a
+    switch was shown to stop, then the dock's eligibility rules (`RecorderPresentation`), then
+    consent. Then `DeviceService.prepareMicrophone()`, the snapshot steps again (the iOS prompt can
+    stay up), selection, and start.
+  - The microphone is now asked **before** selection, so a refusal stops no other recording.
+    The phone storage check stays inside start, after selection, as before.
+  - `RecordRefusal` gives each step its own words. The new ones are "No shift is open" and "The
+    recording changed before this tap". A missing consent still opens the consent sheet.
+  - `MicrophoneNotice` (4c) replaces the plain error wherever `ActionErrors` draws one. It shows the
+    banner, a full-width **Open Settings**, and what still works. It says nothing about consent.
+    `model.failures` records which failure it is.
+  - Fixture `microphoneOff` refuses the microphone.
+  - Errors scroll the chart to its top, not the notice's centre, so a tall notice starts below the
+    tabs.
+  - Each error is announced once (`model.shouldAnnounce`). A text-size change rebuilds the chart,
+    and `ActionErrors` would otherwise announce it again.
+- [x] **5.5.4 — Record screen** (Claude). RecorderView in its hero size: "Recording for", the
   patient label in the largest type, mode, elapsed time, **Pause**, **Switch patient**. The
   elapsed time is computed from the segment's start time in the snapshot. It is not a counter
   that keeps running by itself, so a stopped recorder cannot show a moving clock.
+  - `RecorderView` (ErNoteDesign, hero size only; strip and row are 5.5.6) takes plain values.
+    The patient comes first, in the new `heroData` role (Large Title, bold, the twelfth role and
+    the largest), then the complaint. A status block follows, red only while recording, with the
+    pulse, the word, the clock and "Ambient · Encounter 3".
+  - The clock exists only for `.recording(since:)`. It is `Text(since, style: .timer)`, with no
+    TimelineView and no counter. Stopped, stopping and interrupted show their reason instead.
+    Previews and the gallery pass a fixed `now`. Gallery: `-ErNoteDesignGallery recorder`.
+  - VoiceOver reads two elements: the heading "Recording for RM 7, <complaint>" (`recorderHero`)
+    and the status (`recorderStatus`). "Recording for" is not a visible eyebrow, per the 5.1
+    finish review. The bar has no title, because the hero already names the patient.
+  - `RecordPresentation` maps the recorder, never the phase. Recording, stopping and interrupted
+    use the workspace dock's rules: Pause and Switch patient, or Recover. Stopped leads with
+    Resume or Switch and record (via the pre-record check), with its reason. When consent
+    blocks it, Use solo dictation is offered.
+  - `Route.recorder` sits above the chart (`Router.showRecorder`). Every start opens it: the
+    workspace dock, the mismatch banner, the consent sheet's dock and the switch sheet. Back
+    leads to the chart, on the tab it was left on, and then to the board.
+  - The live strip is hidden on that patient's record screen.
+  - **Open for 5.5.7:** Pause keeps the record screen open, now paused and without a clock. The
+    encounter detail (4b) decides what follows a pause.
+  - **Verification:**
+    - `RecordCheckTests`: 16 hosted tests. `RecorderViewTests`: 3 design tests.
+    - Hosted, final run: RecordCheck, WorkspaceModel, SwitchPatient and WorkspacePresentation,
+      66 tests (1 skipped). An earlier run with ConsentPresentation, Shell and WorkspaceActions
+      added: 89 (1 skipped). Design package: 50 tests (2 skipped).
+    - New `ShellTests`, light and dark, with the audit:
+      - `testRecordScreenNamesThePatientAndPauseStopsTheClock` passes. That is 2 of 2 runs since the
+        clock became `Text(.timer)` and the hero became two elements. Before that it flaked.
+      - `testMicrophoneRefusalNamesTheSettingAndStopsNothing` passes every functional assertion,
+        but **fails the audit's text-size sweep**. Every text on the chart is flagged, including
+        texts this step didn't touch (Recording RM 7, Left ankle injury, the tabs). This happens
+        whether the test runs first or after warm tests. A bisect was inconclusive: the banner alone
+        passed once and failed once. Open for the 5.5 gate.
+      - OPEN SETTINGS and WHAT STILL WORKS are in `clippingAccepted`, like the consent card's
+        headers: the capture shows both whole, and the same full-width `ActionButton` wraps
+        GENERATE MDM onto two lines at the largest size. The largest-text layout of the notice
+        itself is unverified.
+    - Updated for the new screen, all passing: `testSwitchAndRecordFromAChartStartsThatPatient`,
+      `testDeclinedPatientIsRecordedSoloWhileAnotherRecordsOnDeviceCore`,
+      `testMismatchFollowsTheChartUntilExplicitSwitch`. Also passing:
+      `testARecordingThatCannotStartSaysWhatStopped`, `testGalleryAccessibility`.
+    - The workspace audit's first sweep now uses the same exemptions as its repeat.
+    - The full suite is deferred to the 5.5 gate.
 - [ ] **5.5.5 — Level meter** (Both). Expose a throttled input level from the recorder (Swift
   only; the microphone input already receives audio buffers) and draw it; or, if Zach prefers,
   ship without a meter. Never draw animated bars that are not the input.

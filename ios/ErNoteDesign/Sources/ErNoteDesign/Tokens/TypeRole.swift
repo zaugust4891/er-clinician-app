@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The eleven text roles. Screens pick a role, never a font or a size.
+/// The twelve text roles. Screens pick a role, never a font or a size.
 ///
 /// Every role is a Dynamic Type text style, so it follows the reader's text size. The smallest
 /// style is Callout, which stays at or above 13 pt even at Extra Small.
@@ -23,6 +23,9 @@ public enum TypeRole: String, CaseIterable, Sendable {
     case data
     /// A measured value that leads its block: a timer, a room label, a tile figure.
     case largeData
+    /// The patient on the record screen: the largest text in the app, so that whose audio
+    /// this is can be read from arm's length.
+    case heroData
     /// Small supporting text. Monospaced digits.
     case meta
 
@@ -34,6 +37,7 @@ public enum TypeRole: String, CaseIterable, Sendable {
         case .body, .prose: .body
         case .button, .data: .callout
         case .largeData: .title
+        case .heroData: .largeTitle
         case .sectionHeader, .label, .meta: .callout
         }
     }
@@ -41,6 +45,7 @@ public enum TypeRole: String, CaseIterable, Sendable {
     public var weight: Font.Weight {
         switch self {
         case .screenTitle: .bold
+        case .heroData: .bold
         case .title, .headline, .label, .button, .largeData: .semibold
         case .sectionHeader, .data: .medium
         case .body, .prose, .meta: .regular
@@ -50,7 +55,7 @@ public enum TypeRole: String, CaseIterable, Sendable {
     public var font: Font {
         let font = Font.system(textStyle, weight: weight)
         switch self {
-        case .data, .largeData, .meta: return font.monospacedDigit()
+        case .data, .largeData, .heroData, .meta: return font.monospacedDigit()
         default: return font
         }
     }

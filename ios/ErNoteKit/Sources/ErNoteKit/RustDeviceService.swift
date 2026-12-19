@@ -141,6 +141,12 @@ public final class RustDeviceService: DeviceService {
         )
     }
 
+    public func prepareMicrophone() async -> Bool {
+        // No recorder: the start is refused as unavailable, not as a microphone problem.
+        guard let recorder = session.recorder else { return true }
+        return await recorder.prepare()
+    }
+
     public func startRecording(for id: UUID) async throws {
         guard let recorder = session.recorder else { throw DeviceServiceError.unavailable }
         // G5 (disk-space reason E174.1): on a nearly full phone, say so before starting

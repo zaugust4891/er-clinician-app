@@ -12,8 +12,26 @@ final class WorkspaceModel: ObservableObject {
         case context(UUID), objective(UUID), preference(UUID), preview(UUID)
     }
     @Published private(set) var errors: [Action: String] = [:]
+    /// Which failure an error is, where the screen draws more than its words. Only the
+    /// microphone notice (4c) uses it so far.
+    @Published private(set) var failures: [Action: Copy.Failure] = [:]
     @Published private(set) var loaded = false
-    func clearError(_ action: Action) { errors[action] = nil }
+    func clearError(_ action: Action) {
+        errors[action] = nil
+        failures[action] = nil
+        announced[action] = nil
+    }
+
+    /// Errors VoiceOver has already heard. A chart rebuilt by a text-size change draws its
+    /// error again, and must not say it again.
+    private var announced: [Action: String] = [:]
+
+    /// True once for each error as it is shown.
+    func shouldAnnounce(_ action: Action) -> Bool {
+        guard let error = errors[action], announced[action] != error else { return false }
+        announced[action] = error
+        return true
+    }
 
     @Published private(set) var noteErrors: [UUID: String] = [:]
     @Published private var noteDrafts: [UUID: String] = [:]
@@ -127,25 +145,31 @@ final class WorkspaceModel: ObservableObject {
         await perform(.mode(id)) { try await service.setCaptureMode(mode, for: id) }
     }
 
+    /// The pre-record check, then the start (5.5.3). In order:
+    /// 1. shift open, note recordable and, for ambient, consent granted (`RecordCheck`);
+    /// 2. microphone access (`prepareMicrophone`), asked before anyone is selected, so iOS
+    ///    refusing it stops no recording;
+    /// 3. select this patient, which stops any other recording;
+    /// 4. the same checks again on the new snapshot, then start.
+    /// Each refusal leaves its own message under `.recording(id)`.
     @discardableResult
     func startRecording(for id: UUID, switchingFrom expected: UUID? = nil) async -> SwitchResult {
         var needsConsent = false
         var stopped: String?
         await perform(.recording(id)) {
-            let before = service.snapshot
-            // A delayed tap may stop only the recording named by the warning.
-            let live = RecorderPresentation.current(before)
-            if let expected, live?.id != expected { throw FfiError.InvalidState }
-            guard let target = before.patients.first(where: { $0.id == id }) else {
-                throw FfiError.InvalidState
-            }
-            let recorder = RecorderPresentation(target, in: before, capabilities: service.capabilities)
-            if recorder.block == .consent {
+            guard try canStart(id, expecting: expected) else {
                 needsConsent = true
                 return
             }
-            guard recorder.canStart else { throw FfiError.InvalidState }
+            guard await service.prepareMicrophone() else { throw RecordRefusal.microphone }
+            // The permission prompt can stay up for a while. Nothing may have moved meanwhile.
+            guard try canStart(id, expecting: expected) else {
+                needsConsent = true
+                return
+            }
+            let before = service.snapshot
             if before.selectedPatientID != id {
+                let live = RecorderPresentation.current(before)
                 try await service.selectPatient(id)
                 if expected != nil { stopped = live?.label }
             }
@@ -166,6 +190,15 @@ final class WorkspaceModel: ObservableObject {
             errors[.recording(id)] = Copy.SwitchPatient.stopped(stopped) + " " + failure
         }
         return .notRecording
+    }
+
+    /// `RecordCheck` on the service's current snapshot. False means consent comes first.
+    private func canStart(_ id: UUID, expecting expected: UUID?) throws -> Bool {
+        switch RecordCheck.before(id, in: service.snapshot, capabilities: service.capabilities, expecting: expected) {
+        case .proceed: return true
+        case .needsConsent: return false
+        case .refused(let refusal): throw refusal
+        }
     }
 
     enum SwitchResult: Equatable {
@@ -270,12 +303,17 @@ final class WorkspaceModel: ObservableObject {
         }
         guard working.insert(action).inserted else { return }
         errors[action] = nil
+        failures[action] = nil
+        announced[action] = nil
         defer {
             snapshot = service.snapshot
             working.remove(action)
         }
         do {
             try await command()
+        } catch let refusal as RecordRefusal {
+            errors[action] = refusal.message
+            if refusal == .microphone { failures[action] = .microphoneOff }
         } catch {
             // Do not expose raw backend errors or patient data in diagnostics.
             // The words live in the strings table (ErNoteDesign `Copy`).
@@ -292,6 +330,7 @@ final class WorkspaceModel: ObservableObject {
             default: failure = .generic
             }
             errors[action] = failure.message
+            failures[action] = failure
         }
     }
 }

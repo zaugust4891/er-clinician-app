@@ -39,7 +39,10 @@ struct WorkspaceView: View {
                 }
             }
             .navigationDestination(for: Router.Route.self) { route in
-                destination(route).safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
+                destination(route).safeAreaInset(edge: .top, spacing: 0) {
+                    // The record screen's hero already names its own recording.
+                    LiveStrip(model: model, hiding: { if case let .recorder(id) = route { id } else { nil } }())
+                }
             }
         }
         .onChange(of: model.snapshot.shiftID) {
@@ -73,13 +76,17 @@ struct WorkspaceView: View {
                 SwitchPatientSheet(
                     model: model, viewing: router.viewedPatientID,
                     showPatient: { router.showPatient($0, consent: $1) },
+                    showRecorder: { router.showRecorder($0) },
                     addPatient: {
                         model.clearError(.createPatient)
                         router.sheet = .addPatient
                     }
                 )
             case .consent(let id):
-                ConsentSheet(model: model, patientID: id, close: { router.sheet = nil })
+                ConsentSheet(
+                    model: model, patientID: id, close: { router.sheet = nil },
+                    showRecorder: { router.showRecorder(id) }
+                )
             case .preference(let item):
                 PreferenceEditor(model: model, preference: item)
                     .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
@@ -105,9 +112,16 @@ struct WorkspaceView: View {
                     model: model, patient: patient, row: row,
                     tab: Binding { router.tab(for: id) } set: { router.setTab($0, for: id) },
                     openConsent: { router.sheet = .consent(id) },
-                    switchPatient: { router.sheet = .switchPatient }
+                    switchPatient: { router.sheet = .switchPatient },
+                    showRecorder: { router.showRecorder(id) }
                 )
             }
+        case .recorder(let id):
+            RecordScreen(
+                model: model, patientID: id,
+                openConsent: { router.sheet = .consent(id) },
+                switchPatient: { router.sheet = .switchPatient }
+            )
         case .preferences:
             PreferencesView(model: model, router: router)
         case .closeout:
@@ -140,10 +154,12 @@ extension WorkspaceView {
 
 struct LiveStrip: View {
     @ObservedObject var model: WorkspaceModel
+    /// A patient whose own screen already shows their recording.
+    var hiding: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
-            if let live = RecorderPresentation.current(model.snapshot) {
+            if let live = RecorderPresentation.current(model.snapshot), live.id != hiding {
                 StatusBanner(.live, title: Copy.Workspace.recording(live.label), placement: .pinned)
                     .accessibilityIdentifier("liveRecording")
             }
@@ -158,8 +174,16 @@ struct ActionErrors: View {
     var body: some View {
         ForEach(actions, id: \.self) { action in
             if let error = model.errors[action] {
-                StatusBanner(.critical, title: error)
-                    .onAppear { AccessibilityNotification.Announcement(error).post() }
+                Group {
+                    if model.failures[action] == .microphoneOff {
+                        MicrophoneNotice()
+                    } else {
+                        StatusBanner(.critical, title: error)
+                    }
+                }
+                .onAppear {
+                    if model.shouldAnnounce(action) { AccessibilityNotification.Announcement(error).post() }
+                }
             }
         }
     }

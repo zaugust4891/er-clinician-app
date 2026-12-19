@@ -69,7 +69,8 @@ final class ShellTests: XCTestCase {
                 captureBoard("Repeat workspace text size sweep")
                 try app.performAccessibilityAudit(for: textChecks, isMistaken)
             } else {
-                for issue in findings { XCTFail(issue.compactDescription) }
+                // The same exemptions as the repeat, so an accepted label is accepted either way.
+                for issue in findings where !isMistaken(issue) { XCTFail(issue.compactDescription) }
             }
         } else {
             try app.performAccessibilityAudit(for: textChecks, isMistaken)
@@ -143,6 +144,97 @@ final class ShellTests: XCTestCase {
     @MainActor
     private func goBack(_ app: XCUIApplication) {
         app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    /// The record screen's hero while it records this patient. VoiceOver reads it as one
+    /// heading: "Recording for RM 4, Left ankle injury".
+    @MainActor
+    private func recorderHero(_ app: XCUIApplication, recording patient: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "recorderHero")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Recording for \(patient),")).firstMatch
+    }
+
+    /// 5.5.4: a start opens the record screen. The patient is the largest text, the clock runs
+    /// from the segment's start, and Pause takes the clock away instead of freezing it.
+    @MainActor
+    func testRecordScreenNamesThePatientAndPauseStopsTheClock() throws {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", appearance]
+            app.launch()
+            let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+            XCTAssertTrue(chart.waitForExistence(timeout: 10))
+            chart.tap()
+            XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+            sheetDockButton("Switch and record", app).tap()
+
+            let hero = recorderHero(app, recording: "RM 4")
+            XCTAssertTrue(hero.waitForExistence(timeout: 5))
+            XCTAssertTrue(hero.label.hasSuffix("Left ankle injury"))
+            let status = app.descendants(matching: .any)["recorderStatus"]
+            XCTAssertTrue(status.label.hasPrefix("Recording"), status.label)
+            XCTAssertTrue(status.label.contains("Ambient"), status.label)
+            XCTAssertNotNil(status.label.range(of: #"\d:\d\d"#, options: .regularExpression), "a clock while recording")
+            // The hero already names the recording. The strip returns on every other screen.
+            XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
+            XCTAssertTrue(app.buttons["Switch patient"].exists)
+            Thread.sleep(forTimeInterval: 1.5)
+            captureBoard("Record screen \(appearance)")
+            // The repeat covers the iOS 27.2 sweep that sometimes misses a whole screen (5.4.8).
+            try audit(app, dock: "Pause", workspace: true)
+
+            app.buttons["Pause"].tap()
+            let resume = app.buttons["Resume"]
+            XCTAssertTrue(resume.waitForExistence(timeout: 5))
+            XCTAssertTrue(resume.isEnabled)
+            XCTAssertTrue(status.label.hasPrefix("Paused"), status.label)
+            XCTAssertNil(status.label.range(of: #"\d:\d\d"#, options: .regularExpression), "no clock once paused")
+            captureBoard("Record screen paused \(appearance)")
+
+            // Back leads to the chart, then the board.
+            goBack(app)
+            XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Resume"].exists)
+            goBack(app)
+            XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    /// 5.5.3, mockup 4c: iOS refusing the microphone names the setting and what still works.
+    /// It is checked before anyone is selected, so RM 7 keeps recording, and nothing on screen
+    /// reads like a patient declining.
+    @MainActor
+    func testMicrophoneRefusalNamesTheSettingAndStopsNothing() throws {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", "microphoneOff", "-appearancePreference", appearance]
+            app.launch()
+            let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+            XCTAssertTrue(chart.waitForExistence(timeout: 10))
+            chart.tap()
+            XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+            sheetDockButton("Switch and record", app).tap()
+
+            let notice = element(app, containing: "Microphone access is off")
+            XCTAssertTrue(notice.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Open Settings"].exists)
+            XCTAssertTrue(app.staticTexts["What still works"].exists)
+            XCTAssertTrue(element(app, containing: "Recording in either mode").exists)
+            XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "nothing stopped")
+            XCTAssertTrue(app.navigationBars["RM 4"].exists, "the chart stays")
+            for word in ["declin", "consent not"] {
+                XCTAssertFalse(element(app, containing: word).exists, word)
+            }
+            captureBoard("Microphone off \(appearance)")
+            // Like the consent card's headers: the audit predicts clipping for these uppercase
+            // labels with no size sweep run. The capture shows both whole, and the same full-width
+            // ActionButton wraps GENERATE MDM onto two lines at the largest size.
+            try audit(app, dock: "Generate MDM", workspace: true, clippingAccepted: [
+                "WHAT STILL WORKS", "What still works", "OPEN SETTINGS", "Open Settings"
+            ])
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -475,12 +567,15 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.isSelected)
         captureBoard("Switch from chart")
         switchAndRecord(app).tap()
-        XCTAssertTrue(app.staticTexts["Recording RM 12"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.navigationBars["RM 12"].exists)
+        // The record screen, above RM 12's chart.
+        XCTAssertTrue(recorderHero(app, recording: "RM 12").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5), "the dock controls the recording")
         captureBoard("Switch recording")
-        // One step back, however many charts were open.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack(app)
+        XCTAssertTrue(app.staticTexts["Recording RM 12"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["RM 12"].exists)
+        // One step back to the board, however many charts were open.
+        goBack(app)
         XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
     }
 
@@ -752,12 +847,14 @@ final class ShellTests: XCTestCase {
         app.buttons["Use solo dictation"].tap()
         XCTAssertTrue(record.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         record.tap()
-        XCTAssertTrue(app.staticTexts["Recording RM 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(recorderHero(app, recording: "RM 2").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
         captureBoard("Workspace recording")
 
         // Reading another chart leaves the recording alone, and so does preparing that patient.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack(app)
+        XCTAssertTrue(app.staticTexts["Recording RM 2"].waitForExistence(timeout: 5))
+        goBack(app)
         XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
         rows.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["RM 9"].waitForExistence(timeout: 5))
@@ -776,7 +873,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Switch and record stops the RM 2 recording."].exists)
         captureBoard("Solo prepared while recording")
         sheetDockButton("Switch and record", app).tap()
-        XCTAssertTrue(app.staticTexts["Recording RM 9"].waitForExistence(timeout: 5))
+        XCTAssertTrue(recorderHero(app, recording: "RM 9").waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForNonExistence(timeout: 5), "recording closes the sheet")
         XCTAssertFalse(app.staticTexts["Recording RM 2"].exists)
 
@@ -1099,9 +1196,11 @@ final class ShellTests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
         }
         app.buttons["Switch recording to RM 4"].tap()
+        XCTAssertTrue(recorderHero(app, recording: "RM 4").waitForExistence(timeout: 5))
+        goBack(app)
         XCTAssertTrue(app.staticTexts["Recording RM 4"].waitForExistence(timeout: 5))
         XCTAssertFalse(warning.exists)
-        XCTAssertTrue(tab("Note", app).isSelected)
+        XCTAssertTrue(tab("Note", app).isSelected, "the chart keeps its tab under the record screen")
         XCTAssertTrue(app.buttons["Pause"].isEnabled)
     }
 

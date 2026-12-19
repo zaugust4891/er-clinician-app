@@ -29,6 +29,8 @@ struct SwitchPatientSheet: View {
     @ObservedObject var model: WorkspaceModel
     /// Opens a chart, or with `true` that chart with the patient's consent sheet over it.
     let showPatient: (UUID, Bool) -> Void
+    /// A recording that started here: on to its record screen.
+    let showRecorder: (UUID) -> Void
     let addPatient: () -> Void
 
     @State private var order: SwitchPresentation.Order
@@ -49,10 +51,12 @@ struct SwitchPatientSheet: View {
     init(
         model: WorkspaceModel, viewing: UUID?, submitting: Action? = nil, failure: Failure? = nil,
         showPatient: @escaping (UUID, Bool) -> Void,
+        showRecorder: @escaping (UUID) -> Void = { _ in },
         addPatient: @escaping () -> Void
     ) {
         self.model = model
         self.showPatient = showPatient
+        self.showRecorder = showRecorder
         self.addPatient = addPatient
         _order = State(initialValue: .init(model.snapshot, viewing: viewing))
         _chosen = State(initialValue: viewing)
@@ -200,7 +204,7 @@ struct SwitchPatientSheet: View {
                 let done = action == .record
                     ? Copy.SwitchPatient.recording(choice.label) : Copy.SwitchPatient.selected(choice.label)
                 AccessibilityNotification.Announcement(done).post()
-                showPatient(choice.id, false)
+                if action == .record { showRecorder(choice.id) } else { showPatient(choice.id, false) }
             case .notSwitched:
                 settled = nil
                 submitting = nil

@@ -71,8 +71,15 @@ struct WorkspaceDock: Equatable {
 
     init(_ patient: PatientView, in snapshot: DeviceSnapshot, capabilities: DeviceCapabilities) {
         let actions = WorkspaceActions(patient, in: snapshot, capabilities: capabilities)
-        primary = Self.withScreen(actions.primary)
-        secondary = actions.others.first.map(Self.withScreen)
+        self.init(primary: actions.primary, secondary: actions.others.first, for: patient, in: snapshot)
+    }
+
+    /// A dock of two chosen actions, with the workspace's caption rules. The record screen
+    /// picks its own pair.
+    init(primary: WorkspaceActions.Item, secondary: WorkspaceActions.Item?, for patient: PatientView, in snapshot: DeviceSnapshot) {
+        self.primary = Self.withScreen(primary)
+        self.secondary = secondary.map(Self.withScreen)
+        let primary = self.primary, secondary = self.secondary
 
         // "Switch and record" stops someone else's recording, so the caption names them.
         let live = RecorderPresentation.current(snapshot).flatMap { $0.id == patient.id ? nil : $0.label }

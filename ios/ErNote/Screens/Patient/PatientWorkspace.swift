@@ -5,7 +5,7 @@ import ErNoteKit
 /// One patient's chart: who they are, three tabs, and the one right action in the dock.
 @MainActor
 struct PatientWorkspace: View {
-    enum Anchor { case notices, entry, draft }
+    enum Anchor { case top, notices, entry, draft }
 
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
@@ -14,6 +14,8 @@ struct PatientWorkspace: View {
     /// This visit's consent and mode, in a sheet over the chart.
     let openConsent: () -> Void
     let switchPatient: () -> Void
+    /// A recording that started here: on to its record screen.
+    let showRecorder: () -> Void
     /// Half-typed context. It lives here so that reading another tab does not clear it.
     @State private var context = ContextDraft()
     /// Where the dock is taking the clinician, until the tab that holds it is on screen.
@@ -30,7 +32,7 @@ struct PatientWorkspace: View {
                 title: row.label, tabs: WorkspaceTab.items(patient), selection: $tab,
                 dock: dock(scroll)
             ) {
-                PatientHeader(row: row)
+                PatientHeader(row: row).id(Anchor.top)
             } content: {
                 notices(mismatch, actions: recordingActions + [.preview(patient.id)])
                 switch tab {
@@ -56,8 +58,9 @@ struct PatientWorkspace: View {
                 }
             }
             .onChange(of: recordingActions.compactMap { model.errors[$0] }) { _, errors in
-                // The dock is at the bottom and its failure is at the top.
-                if !errors.isEmpty { scroll.scrollTo(Anchor.notices, anchor: noticeAnchor) }
+                // The dock is at the bottom and its failure is at the top. Back to the top of the
+                // chart, so a tall notice (the microphone's) starts below the tabs, not under them.
+                if !errors.isEmpty { scroll.scrollTo(Anchor.top, anchor: .top) }
             }
         }
     }
@@ -90,7 +93,7 @@ struct PatientWorkspace: View {
                 mismatch.switchTitle, isEnabled: !pausing && mismatch.switchDisabledReason == nil,
                 isWorking: switching
             ) {
-                Task { await model.startRecording(for: patient.id, switchingFrom: live) }
+                Task { await record(switchingFrom: live) }
             }
         )
         .accessibilityIdentifier("recordingMismatch")
@@ -144,7 +147,7 @@ struct PatientWorkspace: View {
         switch action {
         case .record:
             let live = RecorderPresentation.current(model.snapshot)?.id
-            Task { await model.startRecording(for: patient.id, switchingFrom: live) }
+            Task { await record(switchingFrom: live) }
         case .pause: Task { await model.pauseRecording(for: patient.id) }
         case .recover: Task { await model.recoverRecording(for: patient.id) }
         case .useSoloDictation: Task { await model.setCaptureMode(.soloDictation, for: patient.id) }
@@ -153,6 +156,16 @@ struct PatientWorkspace: View {
         case .reviewDraft: open(.note, at: .draft, scroll)
         // `WorkspaceDock` keeps these disabled until their screens exist.
         case .generateMDM, .sign, .copyNote, .share, .runPrompt: break
+        }
+    }
+
+    /// Runs the pre-record check. A start opens the record screen; a missing consent opens
+    /// this visit's consent sheet; any other refusal stays on the chart with its reason.
+    private func record(switchingFrom live: UUID?) async {
+        switch await model.startRecording(for: patient.id, switchingFrom: live) {
+        case .switched: showRecorder()
+        case .needsConsent: openConsent()
+        case .notSwitched, .notRecording: break
         }
     }
 

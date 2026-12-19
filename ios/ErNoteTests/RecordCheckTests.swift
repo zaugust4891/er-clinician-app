@@ -1,0 +1,206 @@
+#if DEBUG
+import XCTest
+import ErNoteDesign
+import ErNoteKit
+@testable import ErNote
+
+/// Tasks 5.5.3–5.5.4: the pre-record check runs its steps in order and changes nothing before
+/// the selection, and the record screen states what the recorder is doing from the snapshot.
+@MainActor
+final class RecordCheckTests: XCTestCase {
+    private func check(_ snapshot: DeviceSnapshot, _ index: Int, expecting: UUID? = nil) -> RecordCheck.Outcome {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        return RecordCheck.before(
+            snapshot.patients[index].id, in: snapshot, capabilities: fixture.capabilities, expecting: expecting
+        )
+    }
+
+    // MARK: 5.5.3 The order of the checks
+
+    func testShiftComesFirst() {
+        var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        snapshot.shiftID = nil
+        // RM 3 is awaiting sign-off and RM 4 lacks nothing: no shift outranks both.
+        XCTAssertEqual(check(snapshot, 1), .refused(.noShift))
+        XCTAssertEqual(check(snapshot, 3), .refused(.noShift))
+        XCTAssertEqual(RecordRefusal.noShift.message, Copy.Recorder.noShift)
+    }
+
+    func testALockedNoteIsRefusedBeforeConsentIsAsked() {
+        var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        snapshot.patients[4].consent = .revoked
+        XCTAssertEqual(check(snapshot, 4), .refused(.ineligible(Copy.Recorder.signedHint)))
+        XCTAssertEqual(check(snapshot, 3), .refused(.ineligible(Copy.Recorder.pendingSignOffHint)))
+    }
+
+    func testAmbientWithoutConsentAsksForConsentAndSoloDoesNot() {
+        var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        snapshot.patients[1].consent = .declined
+        XCTAssertEqual(check(snapshot, 1), .needsConsent)
+        snapshot.patients[1].captureMode = .soloDictation
+        XCTAssertEqual(check(snapshot, 1), .proceed)
+    }
+
+    func testATapForAnotherRecordingIsRefused() {
+        let snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        XCTAssertEqual(check(snapshot, 1, expecting: snapshot.patients[0].id), .proceed)
+        XCTAssertEqual(check(snapshot, 1, expecting: snapshot.patients[2].id), .refused(.changed))
+        XCTAssertEqual(RecordRefusal.changed.message, Copy.Recorder.changed)
+    }
+
+    func testEveryRefusalHasItsOwnMessage() {
+        let refusals: [RecordRefusal] = [
+            .noShift, .unknownPatient, .changed, .ineligible(Copy.Recorder.signedHint), .microphone
+        ]
+        XCTAssertEqual(Set(refusals.map(\.message)).count, refusals.count)
+    }
+
+    /// iOS refusing the microphone is checked before anyone is selected, so RM 7 keeps
+    /// recording, and it is never worded like a patient declining.
+    func testMicrophoneRefusalStopsNothingAndIsNotAboutConsent() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .microphoneOff))
+        let before = model.snapshot
+        let target = before.patients[1].id
+        let result = await model.startRecording(for: target, switchingFrom: before.patients[0].id)
+
+        XCTAssertEqual(result, .notSwitched)
+        XCTAssertEqual(model.snapshot, before, "nothing changed: no selection, no stop")
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.label, "RM 7")
+        XCTAssertEqual(model.failures[.recording(target)], .microphoneOff)
+        XCTAssertEqual(model.errors[.recording(target)], Copy.Failure.microphoneOff.message)
+        for words in [Copy.Microphone.title, Copy.Microphone.message, Copy.Microphone.recording,
+                      Copy.Failure.microphoneOff.message] {
+            for patientWord in ["consent", "declin", "patient"] {
+                XCTAssertFalse(words.localizedCaseInsensitiveContains(patientWord), words)
+            }
+        }
+    }
+
+    func testConsentIsAskedBeforeTheMicrophone() async throws {
+        let fixture = FixtureDeviceService(scenario: .microphoneOff)
+        let model = WorkspaceModel(service: fixture)
+        let target = model.snapshot.patients[1].id
+        try fixture.setConsent(.revoked, for: target)
+        model.refresh()
+        let result = await model.startRecording(for: target)
+        XCTAssertEqual(result, .needsConsent)
+        XCTAssertNil(model.errors[.recording(target)])
+    }
+
+    func testTheSwitchSheetReportsAMicrophoneRefusalWithoutSwitching() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .microphoneOff))
+        let active = model.snapshot.selectedPatientID
+        let result = await model.switchPatient(to: model.snapshot.patients[1].id, recording: true)
+        XCTAssertEqual(result, .notSwitched)
+        XCTAssertEqual(model.snapshot.selectedPatientID, active)
+    }
+
+    func testAnotherAttemptClearsTheMicrophoneFailure() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .microphoneOff))
+        let target = model.snapshot.patients[1].id
+        await model.startRecording(for: target)
+        XCTAssertEqual(model.failures[.recording(target)], .microphoneOff)
+        model.clearError(.recording(target))
+        XCTAssertNil(model.failures[.recording(target)])
+        XCTAssertNil(model.errors[.recording(target)])
+    }
+
+    // MARK: 5.5.4 The record screen
+
+    private func screen(_ model: WorkspaceModel, _ index: Int) -> RecordPresentation {
+        RecordPresentation(model.snapshot.patients[index], in: model.snapshot, capabilities: model.capabilities)
+    }
+
+    func testRecordingShowsTheClockFromTheSegmentStartAndPause() throws {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        let recording = screen(model, 0)
+        let start = try XCTUnwrap(model.snapshot.patients[0].recordingStartedAt)
+        XCTAssertEqual(recording.label, "RM 7")
+        XCTAssertEqual(recording.complaint, "Chest pressure")
+        XCTAssertEqual(recording.mode, .ambient)
+        XCTAssertEqual(recording.encounter, 1)
+        XCTAssertEqual(recording.status, .recording(since: start))
+        XCTAssertEqual(recording.dock.primary.action, .pause)
+        XCTAssertEqual(recording.dock.secondary?.action, .switchPatient)
+        XCTAssertEqual(recording.announcement, "Recording for RM 7")
+    }
+
+    func testAPausedRecorderHasNoClockAndOffersResume() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        await model.pauseRecording(for: model.snapshot.patients[0].id)
+        let paused = screen(model, 0)
+        // The clinician's own pause needs no reason beside "Paused".
+        XCTAssertEqual(paused.status, .stopped(title: Copy.Recorder.paused(reason: nil), reason: nil))
+        XCTAssertEqual(paused.dock.primary.action, .record)
+        XCTAssertEqual(paused.dock.primary.title, Copy.Action.resume)
+        XCTAssertTrue(paused.dock.primary.isEnabled)
+
+        // A pause the clinician did not ask for says why.
+        let switched = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        await switched.selectPatient(switched.snapshot.patients[1].id)
+        XCTAssertEqual(
+            screen(switched, 0).status,
+            .stopped(title: Copy.Recorder.paused(reason: nil), reason: Copy.Recorder.paused(reason: "patient_switch"))
+        )
+        XCTAssertEqual(screen(switched, 0).dock.primary.title, Copy.Action.resume)
+    }
+
+    func testStoppingAndInterruptedNeverShowAClock() {
+        let stopping = WorkspaceModel(service: FixtureDeviceService(scenario: .stopping))
+        XCTAssertEqual(screen(stopping, 0).status, .stopping)
+        XCTAssertEqual(screen(stopping, 0).dock.primary.action, .pause, "a second Pause completes the stop")
+        let interrupted = WorkspaceModel(service: FixtureDeviceService(scenario: .interrupted))
+        XCTAssertEqual(screen(interrupted, 0).status, .interrupted)
+        XCTAssertEqual(screen(interrupted, 0).dock.primary.action, .recover)
+    }
+
+    func testAStoppedVisitWithoutConsentOffersSoloWithTheReason() throws {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        try fixture.setConsent(.revoked, for: fixture.snapshot.patients[0].id)
+        let model = WorkspaceModel(service: fixture)
+        let revoked = screen(model, 0)
+        XCTAssertEqual(revoked.status, .stopped(
+            title: Copy.Recorder.paused(reason: nil), reason: Copy.Recorder.paused(reason: "consent_changed")
+        ))
+        XCTAssertFalse(revoked.dock.primary.isEnabled)
+        XCTAssertEqual(revoked.dock.secondary?.action, .useSoloDictation)
+        XCTAssertEqual(revoked.dock.caption, Copy.Recorder.consentHint)
+    }
+
+    func testALockedNoteSaysWhyItCannotResume() {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        let signed = screen(model, 4)
+        XCTAssertFalse(signed.dock.primary.isEnabled)
+        XCTAssertEqual(signed.dock.caption, Copy.Recorder.signedHint)
+    }
+
+    func testAnotherPatientsRecordingIsNamedBeforeResumeStopsIt() {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        let other = screen(model, 1)
+        XCTAssertEqual(other.dock.primary.title, Copy.SwitchPatient.record)
+        XCTAssertEqual(other.dock.caption, Copy.Action.stopsRecording("RM 7"))
+    }
+
+    // MARK: Navigation
+
+    func testARecordingThatStartsOpensItsRecordScreenAboveItsChart() {
+        let router = Router()
+        let (first, second) = (UUID(), UUID())
+        router.showRecorder(first)
+        XCTAssertEqual(router.path, [.patient(first), .recorder(first)], "from the board")
+        XCTAssertEqual(router.viewedPatientID, first)
+
+        router.path = [.patient(second)]
+        router.sheet = .consent(second)
+        router.showRecorder(second)
+        XCTAssertEqual(router.path, [.patient(second), .recorder(second)], "the open chart stays under it")
+        XCTAssertNil(router.sheet)
+
+        router.showRecorder(second)
+        XCTAssertEqual(router.path, [.patient(second), .recorder(second)], "already there")
+
+        router.showRecorder(first)
+        XCTAssertEqual(router.path, [.patient(first), .recorder(first)], "Back leads to that chart, then the board")
+    }
+}
+#endif

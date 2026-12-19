@@ -110,6 +110,7 @@ struct TypeGalleryPage: View {
         case .button: "Generate MDM"
         case .data: "0.08 ng/mL"
         case .largeData: "04:12"
+        case .heroData: "RM 7"
         case .meta: "2 enc · 1h 26m"
         }
     }

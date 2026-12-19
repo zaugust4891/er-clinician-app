@@ -16,6 +16,8 @@ struct ConsentSheet: View {
     @ObservedObject var model: WorkspaceModel
     let patientID: UUID
     let close: () -> Void
+    /// A recording started from the dock: on to its record screen.
+    let showRecorder: () -> Void
 
     var body: some View {
         if let patient = model.snapshot.patients.first(where: { $0.id == patientID }) {
@@ -95,7 +97,7 @@ struct ConsentSheet: View {
                 Task {
                     // Stops only the recording the caption named. A delayed tap rechecks it.
                     let result = await model.startRecording(for: patientID, switchingFrom: sheet.stopsRecordingID)
-                    if result == .switched { close() }
+                    if result == .switched { showRecorder() }
                 }
             },
             caption: sheet.caption,
@@ -168,7 +170,7 @@ private func consentPreview(
     let fixture = FixtureDeviceService(scenario: scenario, capabilities: capabilities, referenceDate: .now)
     prepare(fixture)
     let model = WorkspaceModel(service: fixture)
-    return ConsentSheet(model: model, patientID: model.snapshot.patients[index].id, close: {})
+    return ConsentSheet(model: model, patientID: model.snapshot.patients[index].id, close: {}, showRecorder: {})
         .designRoot()
 }
 

@@ -92,6 +92,19 @@ public enum Copy {
         case recordHintSigned = "recorder.hint.signed"
         case recordHintPendingSignOff = "recorder.hint.pending_sign_off"
         case recordHintOpenEncounter = "recorder.hint.open_encounter"
+        case recorderSpokenFor = "recorder.spoken_for"
+        case recorderNoShift = "recorder.no_shift"
+        case recorderChanged = "recorder.changed"
+
+        case microphoneTitle = "microphone.title"
+        case microphoneMessage = "microphone.message"
+        case microphoneOpenSettings = "microphone.open_settings"
+        case microphoneStillWorks = "microphone.still_works"
+        case microphoneTagWorks = "microphone.tag.works"
+        case microphoneTagOff = "microphone.tag.off"
+        case microphoneFactChart = "microphone.fact.chart"
+        case microphoneFactNote = "microphone.fact.note"
+        case microphoneFactRecording = "microphone.fact.recording"
 
         case consentUnknown = "consent.unknown"
         case consentGranted = "consent.granted"
@@ -561,6 +574,30 @@ public enum Copy {
         public static var signedHint: String { Copy.text(.recordHintSigned) }
         public static var pendingSignOffHint: String { Copy.text(.recordHintPendingSignOff) }
         public static var openEncounterHint: String { Copy.text(.recordHintOpenEncounter) }
+
+        /// Why the pre-record check stopped before it changed anything.
+        public static var noShift: String { Copy.text(.recorderNoShift) }
+        /// A tap that would stop a recording other than the one its screen named.
+        public static var changed: String { Copy.text(.recorderChanged) }
+
+        /// "Recording for RM 7", for VoiceOver on the record screen.
+        public static func spokenFor(_ patient: String) -> String {
+            String(format: Copy.text(.recorderSpokenFor), locale: .current, patient)
+        }
+    }
+
+    /// iOS refuses this app the microphone (mockup 4c). This is about the phone, never about
+    /// the patient, so nothing here mentions consent or declining.
+    public enum Microphone {
+        public static var title: String { Copy.text(.microphoneTitle) }
+        public static var message: String { Copy.text(.microphoneMessage) }
+        public static var openSettings: String { Copy.text(.microphoneOpenSettings) }
+        public static var stillWorks: String { Copy.text(.microphoneStillWorks) }
+        public static var works: String { Copy.text(.microphoneTagWorks) }
+        public static var off: String { Copy.text(.microphoneTagOff) }
+        public static var chart: String { Copy.text(.microphoneFactChart) }
+        public static var note: String { Copy.text(.microphoneFactNote) }
+        public static var recording: String { Copy.text(.microphoneFactRecording) }
     }
 
     /// The workspace's actions, and why one is disabled.

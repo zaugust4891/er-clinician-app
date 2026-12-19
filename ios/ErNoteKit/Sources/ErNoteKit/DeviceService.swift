@@ -284,6 +284,10 @@ public protocol DeviceService: AnyObject {
     /// and generation. The future Rust adapter must preserve manual revisions.
     func updateNote(_ text: String, for id: UUID) async throws
     func savePreference(_ preference: SavedPreference) async throws
+    /// Asks for microphone access, prompting once if iOS has not asked yet. The pre-record
+    /// check calls this before selecting anyone, so a refusal stops no other recording.
+    /// Returns whether the input can record now.
+    func prepareMicrophone() async -> Bool
     /// Start, or resume, recording the selected patient. Resuming is a new segment.
     func startRecording(for id: UUID) async throws
     func pauseRecording(for id: UUID) async throws
@@ -293,6 +297,8 @@ public protocol DeviceService: AnyObject {
 
 @MainActor
 public extension DeviceService {
+    /// Services without a recorder refuse the start itself, with their own reason.
+    func prepareMicrophone() async -> Bool { true }
     func startRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func pauseRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func recoverRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }

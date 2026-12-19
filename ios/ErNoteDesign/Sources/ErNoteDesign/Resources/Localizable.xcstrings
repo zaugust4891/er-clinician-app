@@ -1445,6 +1445,105 @@
         }
       }
     },
+    "microphone.fact.chart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding results, medications and diagnoses by hand."
+          }
+        }
+      }
+    },
+    "microphone.fact.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading and editing this note."
+          }
+        }
+      }
+    },
+    "microphone.fact.recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording in either mode, ambient or solo dictation, until access is on."
+          }
+        }
+      }
+    },
+    "microphone.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS is not letting E-mDm use the microphone, so nothing was recorded. Turn on Microphone for E-mDm in Settings, then try again."
+          }
+        }
+      }
+    },
+    "microphone.open_settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "microphone.still_works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What still works"
+          }
+        }
+      }
+    },
+    "microphone.tag.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "microphone.tag.works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works"
+          }
+        }
+      }
+    },
+    "microphone.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone access is off"
+          }
+        }
+      }
+    },
     "mode.ambient" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1822,6 +1921,17 @@
         }
       }
     },
+    "recorder.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The recording changed before this tap. Check who is recording, then try again."
+          }
+        }
+      }
+    },
     "recorder.hint.consent" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1895,6 +2005,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Microphone unavailable"
+          }
+        }
+      }
+    },
+    "recorder.no_shift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No shift is open. Start a shift to record."
           }
         }
       }
@@ -2049,6 +2170,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recording (solo dictation)"
+          }
+        }
+      }
+    },
+    "recorder.spoken_for" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording for %@"
           }
         }
       }

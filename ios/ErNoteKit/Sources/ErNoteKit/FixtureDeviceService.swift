@@ -24,6 +24,8 @@ public final class FixtureDeviceService: DeviceService {
         case emptyShift, fivePatients, processing, offlineQueue, mdmRunning, staleDraft
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
         case networkBlocked, signInNeeded, interrupted, stopping, storageLow
+        /// iOS refuses this app the microphone (mockup 4c). Every other fact is `fivePatients`.
+        case microphoneOff
         case closeoutComplete, closeoutFailure
         /// RM 4 has three encounters, results, medications and diagnoses, with no disposition yet.
         case chartData
@@ -88,7 +90,7 @@ public final class FixtureDeviceService: DeviceService {
         }
         snapshot.selectedPatientID = snapshot.patients[0].id
         switch scenario {
-        case .emptyShift, .fivePatients, .storageLow, .closeoutFailure: break
+        case .emptyShift, .fivePatients, .storageLow, .closeoutFailure, .microphoneOff: break
         case .closeoutComplete:
             pauseCurrent()
             snapshot.selectedPatientID = nil
@@ -267,6 +269,8 @@ public final class FixtureDeviceService: DeviceService {
         guard snapshot.selectedPatientID == id else { throw FfiError.InvalidState }
         pauseCurrent(reason: "clinician_pause")
     }
+
+    public func prepareMicrophone() async -> Bool { scenario != .microphoneOff }
 
     public func startRecording(for id: UUID) async throws {
         let i = try index(of: id)
