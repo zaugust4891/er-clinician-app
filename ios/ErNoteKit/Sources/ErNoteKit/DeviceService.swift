@@ -114,7 +114,10 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let displayLabel: String
     public let chiefComplaint: String
+    /// This visit's own ambient consent. It is never copied from another patient.
     public var consent: ConsentStatus
+    /// When this visit's latest consent answer was recorded. Nil until one is.
+    public var consentRecordedAt: Date?
     public var captureMode: CaptureMode
     public var recorder: RecorderStatus
     public var context: [ContextItem]

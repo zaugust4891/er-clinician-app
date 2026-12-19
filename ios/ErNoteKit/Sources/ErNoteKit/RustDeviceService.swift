@@ -261,7 +261,7 @@ public final class RustDeviceService: DeviceService {
             guard let patient = try device.snapshot().patients.first(where: { UUID(uuidString: $0.id) == id }) else { throw FfiError.NotFound }
             let choice: ConsentChoice
             switch consent { case .unknown: choice = .unknown; case .granted: choice = .granted; case .declined: choice = .declined; case .revoked: choice = .revoked }
-            try device.setConsent(patientId: id.uuidString, status: choice, policyVersion: "synthetic-development-v1", expectedRevision: patient.consent.revision, atMs: epochNow())
+            try device.setConsent(patientId: id.uuidString, status: choice, policyVersion: ConsentPolicy.version, expectedRevision: patient.consent.revision, atMs: epochNow())
         }
     }
     public func setCaptureMode(_ mode: CaptureMode, for id: UUID) async throws {
@@ -384,6 +384,7 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
             canRecord: patient.recording.solo ? patient.soloEligible : patient.ambientEligible,
             pauseReason: patient.recording.reason)
         view.phase = patient.phase
+        view.consentRecordedAt = patient.consent.recordedAtMs.map(dateFromMilliseconds)
         view.createdAt = dateFromMilliseconds(patient.createdAtMs)
         view.lastActivityAt = dateFromMilliseconds(note.lastActivityAtMs)
         view.encounterCount = note.encounterCount

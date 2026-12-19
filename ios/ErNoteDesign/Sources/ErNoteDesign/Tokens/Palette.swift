@@ -216,6 +216,22 @@ public enum ConsentToken: String, CaseIterable, Sendable {
     }
 
     public var title: String { Copy.consentTitle(self) }
+
+    /// The answers shown for this state, in this order, the current one among them. Before
+    /// consent is given there is a yes or a no. Once it has been given, the no is a withdrawal,
+    /// so a revoked visit offers Granted again beside its own answer. Unknown is where a visit
+    /// starts and is never chosen.
+    public var answers: [ConsentToken] {
+        self == .granted || self == .revoked ? [.granted, .revoked] : [.granted, .declined]
+    }
+}
+
+/// How a visit is recorded. Ambient needs that visit's consent; solo dictation does not.
+public enum CaptureModeToken: String, CaseIterable, Sendable {
+    case ambient, soloDictation
+
+    public var symbol: Symbol { self == .soloDictation ? .soloDictation : .ambient }
+    public var title: String { Copy.Mode.title(self) }
 }
 
 /// Where one encounter's audio is, as one status. Red is only for a recording that is running

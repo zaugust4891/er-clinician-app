@@ -741,6 +741,17 @@
         }
       }
     },
+    "common.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
     "common.try_again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -759,6 +770,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In progress"
+          }
+        }
+      }
+    },
+    "consent.answer.declined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined"
+          }
+        }
+      }
+    },
+    "consent.answer.declined.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The patient or someone present said no."
+          }
+        }
+      }
+    },
+    "consent.answer.granted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Granted"
+          }
+        }
+      }
+    },
+    "consent.answer.granted.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone present agreed to ambient recording."
+          }
+        }
+      }
+    },
+    "consent.answer.pauses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauses the %@ recording."
+          }
+        }
+      }
+    },
+    "consent.answer.revoked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoked"
+          }
+        }
+      }
+    },
+    "consent.answer.revoked.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent was given, then withdrawn."
           }
         }
       }
@@ -785,6 +873,83 @@
         }
       }
     },
+    "consent.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambient consent"
+          }
+        }
+      }
+    },
+    "consent.locked.signed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is signed. Its consent can't change."
+          }
+        }
+      }
+    },
+    "consent.meaning.granted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to this visit only."
+          }
+        }
+      }
+    },
+    "consent.meaning.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambient recording is off for this visit."
+          }
+        }
+      }
+    },
+    "consent.meaning.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambient recording stays off until everyone present agrees."
+          }
+        }
+      }
+    },
+    "consent.not_recorded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not recorded for this visit"
+          }
+        }
+      }
+    },
+    "consent.recorded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded %@"
+          }
+        }
+      }
+    },
     "consent.revoked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -792,6 +957,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consent revoked"
+          }
+        }
+      }
+    },
+    "consent.solo.offer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo dictation records only your own narration."
+          }
+        }
+      }
+    },
+    "consent.solo.set" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo dictation is set for this visit."
           }
         }
       }
@@ -1269,6 +1456,28 @@
         }
       }
     },
+    "mode.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode"
+          }
+        }
+      }
+    },
+    "mode.locked.recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %@ recording keeps the mode it started with. Pause it to change the mode."
+          }
+        }
+      }
+    },
     "mode.solo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1276,6 +1485,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo dictation"
+          }
+        }
+      }
+    },
+    "mode.solo.meaning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo dictation is clinician-only narration."
           }
         }
       }
@@ -2844,6 +3064,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch recording to %@"
+          }
+        }
+      }
+    },
+    "workspace.patient_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patient unavailable"
+          }
+        }
+      }
+    },
+    "workspace.patient_unavailable.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to the shift board."
           }
         }
       }

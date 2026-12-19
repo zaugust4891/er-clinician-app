@@ -911,15 +911,102 @@ can be refused or stopped. This substep carries the product's highest-stakes rul
 first complete, real path — it replaces the three pickers and two buttons in the current shell —
 and it is needed before chart data and the note have much to show.
 
-- [ ] **5.5.1 — ConsentControl and consent sheet** (Claude). Four states (unknown, granted,
+- [x] **5.5.1 — ConsentControl and consent sheet** (Claude). Four states (unknown, granted,
   declined, revoked), each with a symbol and a word, and when it was recorded. Consent is per
   visit and is never copied from another patient. Declined, revoked and unknown explain that
   ambient recording is unavailable and offer solo dictation in one tap. All wording sits in one
   strings section, pending counsel's text; the policy version moves from a literal inside
   `RustDeviceService` to one named constant.
-- [ ] **5.5.2 — Mode choice** (Claude). Ambient or Solo dictation, with the one-line meaning of
+  - `ConsentControl` (ErNoteDesign) is one card. It shows the state as a badge with its symbol
+    and word, and when it was recorded: "Recorded 2:14 PM", with the date if it was not today,
+    or "Not recorded for this visit". Under the badge it says what that state allows, then
+    lists the answers.
+    - Before consent is given, the answers are Granted and Declined. Once given, they are
+      Granted and Revoked, including after a withdrawal.
+    - The current answer stays on screen, checked. Tapping it records nothing. Unknown is
+      never offered as an answer.
+  - Unknown, declined and revoked say that ambient recording is off or waits for everyone's
+    agreement. While the mode is ambient and unlocked, they offer **Use solo dictation**.
+  - Any answer but Granted pauses this patient's own recording, in either mode, as the core's
+    `set_consent` does. That answer says so before the tap: "Pauses the RM 7 recording."
+  - `ConsentSheet` replaces the pushed Consent and mode screen. `RecordingSetupView` is
+    deleted, and `Route.recording` became `Router.Sheet.consent`.
+    - It opens over the chart from three places: **Create and record**, **Switch and record**
+      without consent, and the Overview row.
+    - Answers and the mode save on tap, as in a settings list, so the sheet closes with **Done**.
+    - Its dock holds **Record**, **Resume** or **Switch and record**, naming any recording the
+      tap would stop. Starting a recording from the dock closes the sheet.
+    - While this patient's own recording is open, the sheet has no dock and shows the
+      recorder's line under the patient instead.
+  - The answers lock, with the reason shown, exactly where the core refuses an answer: a signed
+    note, this patient's interrupted recording, or any unsaved stop.
+  - `ConsentPresentation` reads the patient by ID from the snapshot on every change, so nothing
+    carries across patients. `PatientView.consentRecordedAt` comes from the core's
+    `recorded_at_ms`.
+  - The wording is in `Copy.Consent` and `Copy.Mode`, marked pending counsel.
+    `ConsentPolicy.version` (ErNoteKit) replaces the literal in `RustDeviceService`. Change the
+    constant and counsel's text together.
+  - The fixture now refuses and pauses as the core does:
+    - a signed note refuses every change;
+    - a withdrawal pauses with `consent_changed`;
+    - an interrupted segment or an unsaved stop gives Recovery.
+
+    Previews therefore show only states the core can reach.
+  - The Debug preview menu moved into the sheet, and the generation-preview picker was dropped.
+- [x] **5.5.2 — Mode choice** (Claude). Ambient or Solo dictation, with the one-line meaning of
   solo ("clinician-only narration"). The choice is locked while anything is recording, and says
   so, because the core refuses a mode change then.
+  - `ModeChoice` is a segmented Ambient or Solo dictation choice, with "Solo dictation is
+    clinician-only narration." under it.
+  - **The lock follows the core, not "while anything is recording".** The core's `set_mode`
+    refuses a mode change only in these cases:
+    - for the patient whose own segment is open (recording, interrupted or stopping);
+    - for a signed note;
+    - after the shift ends;
+    - for every patient while any stop is unsaved.
+
+    It accepts a change for other patients while one records. Path B depends on that: RM 9 is
+    switched to solo while RM 2 records. The recording patient's choice says "The RM 7
+    recording keeps the mode it started with. Pause it to change the mode." In the other cases
+    it gives the signed, recovery or stopping reason.
+  - A locked choice keeps its current option checked and readable. The segments no longer use
+    the plain button style, which dimmed disabled buttons on top of their ink and took the
+    locked current option below 4.5:1. `Ink.disabled` alone now sets the colors.
+  - **Verification.**
+    - `ConsentPresentationTests` covers 12 cases, one on the real core with a stamped answer.
+    - `ConsentControlTests` covers 5.
+    - Totals: 136 hosted tests (6 skipped) and 46 design tests (2 snapshot renders skipped).
+      ErNote builds in Debug and Release, and the watchOS and widget builds succeed.
+    - New `ShellTests`:
+      - `testConsentGalleryAccessibility` (L and AX5);
+      - `testConsentSheetAccessibility` (light and dark, while RM 7 records).
+    - Updated `ShellTests`: the seven tests that went through the old screen, including the
+      device-core decline → solo path.
+    - The full UI suite on iPhone 17 ran 47 tests: 46 passed and none were skipped.
+      `testOfflineBannerSitsUnderTheRecordingStrip` failed on a board this change does not
+      touch:
+      - On the first run, the Dynamic Type sweep flagged the whole board, the iOS 27.2 miss
+        described in 5.4.8.
+      - On a rerun just after midnight, "Last sync" carried the previous day's date and wrapped
+        to two lines. That pushed the last row under the board's dock, where the audit measured
+        its contrast against the dock.
+
+      That test depends on the time of day, which predates 5.5.
+    - `testConsentSheetAccessibility` timed out once in XCTest's per-call audit deadline, then
+      passed on its own.
+    - Two audit notes:
+      - The system **Done** in any navigation bar is now exempt from the contrast and Dynamic
+        Type checks, like **Cancel**. On the consent sheet it measures 6.12:1 in light and
+        8.71:1 in dark.
+      - The audit predicts "may be clipped at larger Dynamic Type sizes" for three uppercase
+        labels on the consent card, with no size sweep run: AMBIENT CONSENT, CONSENT UNKNOWN
+        and the gallery's BEFORE AN ANSWER. A full-width frame and a vertical `fixedSize`
+        left the finding and the measured frame unchanged. The AX5 gallery capture shows all
+        three whole. The two consent audits accept that finding for exactly those labels
+        (`clippingAccepted`). Every other text is still checked, including the uppercase
+        buttons.
+    - The missing-patient empty state is now in the strings table, for both the chart and the
+      sheet.
 - [ ] **5.5.3 — The pre-record check** (Claude). One function, in order: shift open and note not
   signed → for ambient, consent granted → microphone permission (`recorder.prepare()`) → select
   this patient → start. Each failure has its own message. iOS refusing the microphone (4c: "Open

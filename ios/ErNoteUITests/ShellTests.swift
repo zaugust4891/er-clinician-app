@@ -12,8 +12,16 @@ final class ShellTests: XCTestCase {
     @MainActor
     private func audit(
         _ app: XCUIApplication, dock pinned: String = "Switch patient", wrapping title: XCUIElement? = nil,
-        excluding skipped: XCUIAccessibilityAuditType = [], workspace: Bool = false
+        excluding skipped: XCUIAccessibilityAuditType = [], workspace: Bool = false,
+        clippingAccepted: Set<String> = []
     ) throws {
+        // `clippingAccepted`: labels whose "Text clipped" finding is the audit's own. On the
+        // consent card it predicts "may be clipped at larger Dynamic Type sizes" for three
+        // uppercase labels with no size sweep run. A full-width frame or a vertical fixedSize
+        // leaves both the finding and the measured frame unchanged, and the consent gallery
+        // capture at the largest size shows each one whole. Only the labels named are
+        // accepted, so every other text, including the uppercase buttons, is still checked.
+        //
         // XCTest sets a deadline per call. Give the font-size sweep its own
         // window on slower Simulators and retain every other audit as well.
         //
@@ -22,8 +30,7 @@ final class ShellTests: XCTestCase {
         let dock = app.buttons[pinned]
         // Under a sheet the board's dock still exists but covers nothing.
         let dockFrame = dock.exists && dock.isHittable ? dock.frame : .null
-        let cancel = app.navigationBars.buttons["Cancel"]
-        let cancelFrame = cancel.exists ? cancel.frame : .null
+        let barFrames = ["Cancel", "Done"].map { app.navigationBars.buttons[$0] }.filter(\.exists).map(\.frame)
         let titleFrame = title?.frame ?? .null
         let isMistaken: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
             guard let element = issue.element else { return false }
@@ -33,12 +40,17 @@ final class ShellTests: XCTestCase {
             let covered = frame.intersects(dockFrame) && !dockFrame.contains(frame)
             let belowButton = !dockFrame.isNull && frame.minY >= dockFrame.maxY
             if issue.auditType == .contrast, covered || belowButton { return true }
-            // The system draws Cancel: its title stops growing with the text size like every bar
-            // item, and the audit misreads its glass. The rendered title measures 5.19:1.
-            if [.contrast, .dynamicType].contains(issue.auditType), frame == cancelFrame { return true }
+            // The system draws Cancel and Done: their titles stop growing with the text size like
+            // every bar item, and the audit misreads their glass. Rendered, Cancel measures
+            // 5.19:1, and the consent sheet's Done 6.12:1 in light and 8.71:1 in dark.
+            if [.contrast, .dynamicType].contains(issue.auditType), barFrames.contains(frame) { return true }
             // The audit expects one line. This title wraps to two and its button grows with it:
             // 52, 93 and 137 pt when the text size changes while the sheet is open.
             if issue.auditType == .textClipped, frame == titleFrame { return true }
+            if issue.auditType == .textClipped, clippingAccepted.contains(element.label) {
+                print("AUDIT accepted", element.label, frame)
+                return true
+            }
             // XCTest's own message does not name the element.
             print("AUDIT", issue.compactDescription, element.label, frame)
             return false
@@ -71,15 +83,61 @@ final class ShellTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
     }
 
-    /// From a chart's Overview to its consent, mode and recorder.
+    /// From a chart's Overview to the sheet with its consent, mode and recorder.
     @MainActor
-    private func openRecordingSetup(_ app: XCUIApplication) {
+    private func openConsent(_ app: XCUIApplication) {
         let setup = app.buttons["recordingSetup"]
         XCTAssertTrue(setup.waitForExistence(timeout: 5))
         // A row behind the dock still reports that it is hittable, and the tap lands on Record.
         for _ in 0..<4 where setup.frame.maxY > app.frame.maxY * 0.7 { app.swipeUp() }
         setup.tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
+    }
+
+    /// Scrolls the open sheet until the control clears its dock. A control behind the dock
+    /// still reports that it is hittable, and the tap lands on the dock.
+    @MainActor
+    private func revealInSheet(_ element: XCUIElement, _ app: XCUIApplication) {
+        for _ in 0..<6 where element.frame.maxY > app.frame.maxY * 0.7 { app.swipeUp() }
+    }
+
+    /// Records a consent answer in the open sheet: "granted", "declined" or "revoked". The row
+    /// stays on screen, checked.
+    @MainActor
+    private func answerConsent(_ answer: String, _ app: XCUIApplication) {
+        let row = app.buttons["consentAnswer.\(answer)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), answer)
+        revealInSheet(row, app)
+        row.tap()
+        XCTAssertTrue(row.wait(for: \.isSelected, toEqual: true, timeout: 5), answer)
+    }
+
+    /// Chooses the mode in the open sheet: "Ambient" or "Solo dictation".
+    @MainActor
+    private func chooseMode(_ mode: String, _ app: XCUIApplication) {
+        let segment = app.buttons[mode]
+        XCTAssertTrue(segment.waitForExistence(timeout: 5), mode)
+        revealInSheet(segment, app)
+        segment.tap()
+        XCTAssertTrue(segment.wait(for: \.isSelected, toEqual: true, timeout: 5), mode)
+    }
+
+    /// The open sheet's dock button. The chart behind the sheet keeps its own dock in the tree,
+    /// often with the same title.
+    @MainActor
+    private func sheetDockButton(_ title: String, _ app: XCUIApplication) -> XCUIElement {
+        let matches = app.buttons.matching(identifier: title)
+        XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 5), title)
+        return matches.allElementsBoundByIndex.last { app.frame.contains($0.frame) } ?? matches.firstMatch
+    }
+
+    /// Answers and the mode save as they are chosen, so the sheet closes with Done.
+    @MainActor
+    private func closeConsent(_ app: XCUIApplication) {
+        let done = app.navigationBars["Consent and mode"].buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(app.navigationBars["Consent and mode"].waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -221,11 +279,15 @@ final class ShellTests: XCTestCase {
         captureBoard("Add ready")
         record.tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 8))
-        XCTAssertTrue(element(app, containing: "RM 9, Left ankle pain, Registered, Consent unknown").exists)
+        XCTAssertEqual(app.descendants(matching: .any)["consentPatient"].label, "RM 9, Left ankle pain")
+        XCTAssertTrue(element(app, containing: "Consent unknown").exists)
+        XCTAssertTrue(element(app, containing: "Not recorded for this visit").exists)
         XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
-        XCTAssertTrue(element(app, containing: "Ambient recording needs granted consent").exists)
+        XCTAssertTrue(app.staticTexts["Consent not granted."].exists)
+        XCTAssertFalse(sheetDockButton("Record", app).isEnabled)
+        XCTAssertTrue(app.buttons["consentUseSolo"].exists, "solo dictation is one tap away")
         captureBoard("Add consent")
-        goBack(app)
+        closeConsent(app)
         XCTAssertTrue(app.navigationBars["RM 9"].waitForExistence(timeout: 5))
         XCTAssertTrue(tab("Overview", app).isSelected)
     }
@@ -276,7 +338,7 @@ final class ShellTests: XCTestCase {
         captureBoard("Add offline")
         app.buttons["Create and record"].tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 8))
-        XCTAssertTrue(element(app, containing: "Patient 6, Synthetic, Registered").exists)
+        XCTAssertEqual(app.descendants(matching: .any)["consentPatient"].label, "Patient 6, Synthetic")
         XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
     }
 
@@ -360,7 +422,8 @@ final class ShellTests: XCTestCase {
 
     @MainActor
     private func openSwitcher(_ app: XCUIApplication) -> XCUIElementQuery {
-        let open = app.buttons["Switch patient"]
+        // A recording chart has one in its bar and one in its dock. Either opens the sheet.
+        let open = app.buttons.matching(identifier: "Switch patient").firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         open.tap()
         let rows = app.buttons.matching(identifier: "switchRow")
@@ -429,9 +492,9 @@ final class ShellTests: XCTestCase {
         let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
         XCTAssertTrue(chart.waitForExistence(timeout: 10))
         chart.tap()
-        openRecordingSetup(app)
-        choose("Unknown", in: "Ambient consent", app)
-        goBack(app)
+        openConsent(app)
+        answerConsent("revoked", app)
+        closeConsent(app)
         tab("Note", app).tap()
         _ = openSwitcher(app)
         XCTAssertTrue(
@@ -441,7 +504,7 @@ final class ShellTests: XCTestCase {
         switchAndRecord(app).tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "nobody was selected")
-        goBack(app)
+        closeConsent(app)
         XCTAssertTrue(tab("Note", app).waitForExistence(timeout: 5))
         XCTAssertTrue(tab("Note", app).isSelected, "the chart keeps its tab")
     }
@@ -647,28 +710,19 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(element(app, containing: "RM 2, Headache").exists)
         XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
         // Asking again from a tab of the same chart comes back to consent.
-        goBack(app)
+        closeConsent(app)
         tab("Chart data", app).tap()
         app.buttons["Switch patient"].tap()
         XCTAssertTrue(switchAndRecord(app).waitForExistence(timeout: 5))
         switchAndRecord(app).tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
         // Looking at consent did not move the active patient.
-        goBack(app)
+        closeConsent(app)
         XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
         goBack(app)
         let active = app.buttons.matching(identifier: "patientRow").matching(NSPredicate(format: "label CONTAINS 'Active'"))
         XCTAssertTrue(active.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(active.firstMatch.label.hasPrefix("RM 9,"))
-    }
-
-    @MainActor
-    private func choose(_ option: String, in picker: String, _ app: XCUIApplication) {
-        element(app, containing: picker).tap()
-        let item = app.buttons[option]
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        item.tap()
-        XCTAssertTrue(item.waitForNonExistence(timeout: 5) || element(app, containing: picker).label.contains(option))
     }
 
     /// Part 1 of the Step 5 iPhone checklist (docs/ops/ios-development.md), on the device core
@@ -713,13 +767,17 @@ final class ShellTests: XCTestCase {
         switchAndRecord(app).tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
-        choose("Declined", in: "Ambient consent", app)
-        choose("Solo dictation", in: "Mode", app)
+        answerConsent("declined", app)
+        XCTAssertTrue(element(app, containing: "Consent declined").waitForExistence(timeout: 5))
+        // RM 2's recording locks only RM 2's mode, so RM 9 can be prepared.
+        chooseMode("Solo dictation", app)
         XCTAssertFalse(element(app, containing: "The change could not be completed").exists)
         XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        XCTAssertTrue(app.staticTexts["Switch and record stops the RM 2 recording."].exists)
         captureBoard("Solo prepared while recording")
-        app.buttons["Switch and record"].tap()
+        sheetDockButton("Switch and record", app).tap()
         XCTAssertTrue(app.staticTexts["Recording RM 9"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Consent and mode"].waitForNonExistence(timeout: 5), "recording closes the sheet")
         XCTAssertFalse(app.staticTexts["Recording RM 2"].exists)
 
         let choices = openSwitcher(app)
@@ -727,9 +785,12 @@ final class ShellTests: XCTestCase {
         app.buttons["Select only"].tap()
         XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Recording RM 9"].waitForNonExistence(timeout: 5))
-        openRecordingSetup(app)
-        XCTAssertEqual(app.staticTexts["recorderStatus"].label, "Stopped when you switched patients")
-        goBack(app)
+        openConsent(app)
+        // Why the last recording stopped stands beside the action that resumes it.
+        XCTAssertTrue(sheetDockButton("Resume", app).isEnabled)
+        XCTAssertTrue(app.staticTexts["Stopped when you switched patients"].exists)
+        XCTAssertTrue(element(app, containing: "Solo dictation is set for this visit.").exists)
+        closeConsent(app)
         XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
         goBack(app)
         XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
@@ -908,9 +969,12 @@ final class ShellTests: XCTestCase {
                 XCTAssertTrue(tab(name, app).isSelected, name)
                 XCTAssertTrue(banner.exists, name)
             }
-            openRecordingSetup(app)
-            choose("Declined", in: "Ambient consent", app)
-            XCTAssertTrue(element(app, containing: "RM 4, Left ankle injury, Idle, Consent declined").waitForExistence(timeout: 5))
+            openConsent(app)
+            // Once granted, the only change left is a withdrawal.
+            XCTAssertFalse(app.buttons["consentAnswer.declined"].exists)
+            answerConsent("revoked", app)
+            closeConsent(app)
+            XCTAssertTrue(element(app, containing: "RM 4, Left ankle injury, Idle, Consent revoked").waitForExistence(timeout: 5))
             app.terminate()
         }
     }
@@ -992,8 +1056,8 @@ final class ShellTests: XCTestCase {
             waitForKeyboardIfPresent(app)
             app.buttons["Create and record"].tap()
             XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 8))
-            if size == "L" { choose("Granted", in: "Ambient consent", app) }
-            goBack(app)
+            if size == "L" { answerConsent("granted", app) }
+            closeConsent(app)
             XCTAssertTrue(element(app, containing: "No encounters yet").waitForExistence(timeout: 5))
             let record = app.buttons["Record"]
             XCTAssertEqual(record.isEnabled, size == "L")
@@ -1236,6 +1300,45 @@ final class ShellTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars["Synthetic patient banners"].waitForExistence(timeout: 10))
         try audit(app)
+    }
+
+    /// 5.5.1 and 5.5.2: every consent state, the pause warnings and the locks.
+    @MainActor
+    func testConsentGalleryAccessibility() throws {
+        for size in ["L", "AccessibilityXXXL"] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-ErNoteDesignGallery", "consent", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
+            ]
+            app.launch()
+            XCTAssertTrue(app.navigationBars["Synthetic consent and mode"].waitForExistence(timeout: 10))
+            captureBoard("Consent gallery \(size)")
+            try audit(app, clippingAccepted: ["BEFORE AN ANSWER", "AMBIENT CONSENT", "CONSENT UNKNOWN"])
+            app.terminate()
+        }
+    }
+
+    /// The live sheet over a chart: RM 7 while it records, where only withdrawals are offered and
+    /// the mode is fixed. The audit cannot tell the sheet's dock from the chart's behind it, so
+    /// the sheet without a dock is the one measured here; the gallery covers the other states.
+    @MainActor
+    func testConsentSheetAccessibility() throws {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", appearance]
+            app.launch()
+            let rows = app.buttons.matching(identifier: "patientRow")
+            XCTAssertTrue(rows.element(boundBy: 0).waitForExistence(timeout: 10))
+            rows.element(boundBy: 0).tap()
+            openConsent(app)
+            XCTAssertEqual(app.descendants(matching: .any)["consentPatient"].label, "RM 7, Chest pressure, Recording (ambient)")
+            XCTAssertTrue(element(app, containing: "Pauses the RM 7 recording.").exists)
+            XCTAssertFalse(app.buttons["Solo dictation"].isEnabled, "the open recording keeps its mode")
+            XCTAssertTrue(element(app, containing: "The RM 7 recording keeps the mode it started with.").exists)
+            captureBoard("Consent sheet recording \(appearance)")
+            try audit(app, dock: "Pause", clippingAccepted: ["AMBIENT CONSENT"])
+            app.terminate()
+        }
     }
 
     @MainActor

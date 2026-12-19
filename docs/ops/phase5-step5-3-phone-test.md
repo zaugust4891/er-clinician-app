@@ -36,24 +36,26 @@ Use these two visits. Enter the complaints as shown so you can check the roster 
    **Create only**. The board returns to **All**. RM 9 is **Registered**, with the
    complaint you entered and no active patient.
 3. [ ] **Create RM 2 and open its consent.** Add RM 2 with **Create and record**. Its
-   **Consent and mode** screen opens and waits for your input. Set **Mode → Solo dictation**,
-   then tap the **Record** action below the mode controls. The top strip says
-   **Recording RM 2**. Wait a few seconds before switching so the recorder has audio to save.
-4. [ ] **Read a different chart during recording.** Go Back to RM 2's chart. Its dock
-   offers **Pause**. Return to the board and tap
+   **Consent and mode** sheet opens over its chart and waits for your input. Tap
+   **Use solo dictation**, then **Record** in the sheet's dock. The sheet closes and the top
+   strip says **Recording RM 2**. Wait a few seconds before switching so the recorder has
+   audio to save.
+4. [ ] **Read a different chart during recording.** RM 2's chart is open under the strip.
+   Its dock offers **Pause**. Return to the board and tap
    RM 9. Its chart opens and the strip still says **Recording RM 2**.
 5. [ ] **Prepare a switch, then start it.** On RM 9’s chart, tap **Switch**. At
    standard text sizes, RM 9 starts selected in the sheet. At accessibility text
    sizes, tap RM 9 yourself. The sheet names the RM 2 recording that a switch will
    stop. Tap **Switch and record** while RM 9’s ambient consent is still **Unknown**.
-   RM 9’s **Consent and mode** screen opens and RM 2 keeps recording.
-   Set **Ambient consent → Declined** and **Mode → Solo dictation**. Confirm RM 2
-   still appears in the live strip, then tap **Switch and record**. The strip
-   changes to **Recording RM 9**.
+   RM 9’s **Consent and mode** sheet opens and RM 2 keeps recording.
+   Under **Ambient consent** tap **Declined**, then under **Mode** tap **Solo dictation**.
+   RM 2's recording does not lock RM 9's mode. Confirm RM 2 still appears in the live strip
+   and the dock says **Switch and record stops the RM 2 recording.**, then tap
+   **Switch and record**. The sheet closes and the strip changes to **Recording RM 9**.
 6. [ ] **Select without starting another recording.** After a few seconds, tap
    **Switch**, choose RM 2 and tap **Select only**. RM 2’s chart opens and
-   the recording strip disappears. On RM 2’s **Consent and mode** screen, look for
-   **Stopped when you switched patients**. Back on the board, RM 2 is **Active**.
+   the recording strip disappears. On RM 2’s **Consent and mode** sheet, look for
+   **Stopped when you switched patients** beside **Resume**, then tap **Done**. Back on the board, RM 2 is **Active**.
    With a local-only install, saved audio should show **Waiting to upload**.
 7. [ ] **Check filters and persistence.** Tap **Needs review** and **Signed**.
    Both show zero for these visits. Tap **All** and check both rows and their order.

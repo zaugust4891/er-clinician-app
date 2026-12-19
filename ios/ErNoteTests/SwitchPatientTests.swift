@@ -235,17 +235,24 @@ final class SwitchPatientTests: XCTestCase {
         let (first, second) = (UUID(), UUID())
         router.path = [.patient(first)]
         router.sheet = .switchPatient
-        router.showPatient(second, recordingSetup: true)
-        XCTAssertEqual(router.path, [.patient(second), .recording(second)], "Back leads to their chart")
+        router.showPatient(second, consent: true)
+        // The switch sheet gives way to their consent, over their own chart.
+        XCTAssertEqual(router.path, [.patient(second)], "Done leaves their chart")
         XCTAssertEqual(router.viewedPatientID, second)
-        XCTAssertNil(router.sheet)
-        // Asking again changes nothing, and asking for the chart closes only the setup.
-        router.showPatient(second, recordingSetup: true)
-        XCTAssertEqual(router.path, [.patient(second), .recording(second)])
+        XCTAssertEqual(router.sheet, .consent(second))
+        // Asking again changes nothing, and asking for the chart closes only the consent sheet.
+        router.showPatient(second, consent: true)
+        XCTAssertEqual(router.path, [.patient(second)])
+        XCTAssertEqual(router.sheet, .consent(second))
         router.showPatient(second)
         XCTAssertEqual(router.path, [.patient(second)])
+        XCTAssertNil(router.sheet)
         router.showPatient(first)
         XCTAssertEqual(router.path, [.patient(first)], "one step from the board")
+        // A chart opened from closeout keeps Back to closeout under the consent sheet.
+        router.path = [.closeout, .patient(second)]
+        router.showPatient(second, consent: true)
+        XCTAssertEqual(router.path, [.closeout, .patient(second)])
     }
 
     func testEachPatientKeepsTheirOwnTab() {
@@ -264,7 +271,7 @@ final class SwitchPatientTests: XCTestCase {
         router.path = [.closeout, .patient(second, tab: .note)]
         XCTAssertEqual(router.tab(for: second), .note)
         router.setTab(.overview, for: second)
-        router.path.append(.recording(second))
+        router.path.append(.preferences)
         router.path.removeLast()
         XCTAssertEqual(router.tab(for: second), .overview)
         router.path.removeLast()

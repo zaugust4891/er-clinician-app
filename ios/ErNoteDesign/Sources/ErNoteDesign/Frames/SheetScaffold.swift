@@ -7,11 +7,19 @@ import SwiftUI
 /// Present it with `.sheet`. Swipe-to-dismiss stays on; a sheet that would lose typed text
 /// should add `.interactiveDismissDisabled` itself.
 public struct SheetScaffold<Banner: View, Content: View>: View {
+    /// How the sheet closes. A sheet whose choices save as they are made closes with Done:
+    /// Cancel would promise to undo them.
+    public enum Close: Sendable {
+        case cancel
+        case done
+    }
+
     @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let subtitle: String?
     private let detents: Set<PresentationDetent>
     private let dock: ActionDock?
+    private let close: Close
     private let onCancel: () -> Void
     private let banner: Banner
     private let content: Content
@@ -21,6 +29,7 @@ public struct SheetScaffold<Banner: View, Content: View>: View {
         subtitle: String? = nil,
         detents: Set<PresentationDetent> = [.large],
         dock: ActionDock? = nil,
+        close: Close = .cancel,
         onCancel: @escaping () -> Void,
         @ViewBuilder banner: () -> Banner = { EmptyView() },
         @ViewBuilder content: () -> Content
@@ -29,6 +38,7 @@ public struct SheetScaffold<Banner: View, Content: View>: View {
         self.subtitle = subtitle
         self.detents = detents
         self.dock = dock
+        self.close = close
         self.onCancel = onCancel
         self.banner = banner()
         self.content = content()
@@ -65,8 +75,15 @@ public struct SheetScaffold<Banner: View, Content: View>: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(Copy.Common.cancel, action: onCancel)
+                switch close {
+                case .cancel:
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(Copy.Common.cancel, action: onCancel)
+                    }
+                case .done:
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(Copy.Common.done, action: onCancel)
+                    }
                 }
             }
         }

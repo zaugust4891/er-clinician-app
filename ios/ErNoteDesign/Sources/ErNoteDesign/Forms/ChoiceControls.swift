@@ -3,6 +3,9 @@ import SwiftUI
 
 /// A choice between two to four short options, each a full 44 pt target.
 /// The selected option has a checkmark and a heavier outline, not only a color.
+///
+/// Disabled, the selected option keeps its checkmark and stays readable, so a locked choice
+/// still says what it is. Put the reason it is locked beside it.
 public struct SegmentedChoice<Value: Hashable>: View {
     public struct Option: Identifiable {
         public let value: Value
@@ -17,6 +20,7 @@ public struct SegmentedChoice<Value: Hashable>: View {
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var isEnabled
     private let label: String
     private let options: [Option]
     @Binding private var selection: Value
@@ -68,21 +72,38 @@ public struct SegmentedChoice<Value: Hashable>: View {
                 .fixedSize(horizontal: oneLine, vertical: false)
                 // Sentence case: an option can carry a name, such as "Match iPhone".
                 .typeRole(.body)
-                .foregroundStyle(isSelected ? Palette.Ink.primary : Palette.Ink.secondary)
+                .foregroundStyle(segmentInk(isSelected))
                 .padding(.horizontal, Metrics.Space.sm)
                 .frame(maxWidth: .infinity, minHeight: Metrics.Control.minimum)
                 .background(isSelected ? Palette.Surface.card : Color.clear, in: shape)
                 .overlay {
                     shape.strokeBorder(
-                        isSelected ? Palette.Accent.fill : Color.clear,
+                        isSelected ? (isEnabled ? Palette.Accent.fill : Palette.Line.strong) : Color.clear,
                         lineWidth: Metrics.Stroke.emphasis
                     )
                 }
                 .contentShape(shape)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SegmentStyle(shape: shape))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
+    }
+
+    /// The plain style dims a disabled button on top of its ink, which took the locked current
+    /// option below 4.5:1. This style adds no dimming: `segmentInk` alone sets the colors.
+    /// Pressed, an option takes the selected surface.
+    private struct SegmentStyle: ButtonStyle {
+        let shape: RoundedRectangle
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .background(configuration.isPressed ? Palette.Surface.selected : Color.clear, in: shape)
+        }
+    }
+
+    private func segmentInk(_ isSelected: Bool) -> Color {
+        if isEnabled { return isSelected ? Palette.Ink.primary : Palette.Ink.secondary }
+        return isSelected ? Palette.Ink.secondary : Palette.Ink.disabled
     }
 }
 
@@ -162,6 +183,9 @@ public struct ChipRow: View {
 
 /// A tappable row with a symbol, a title and a line of detail. It either opens something
 /// (a chevron) or is one of several choices (a checkmark when selected).
+///
+/// Disabled, its text turns to the disabled ink and a selected row keeps its checkmark. Put
+/// the reason beside it.
 public struct ChoiceRow: View {
     public enum Accessory: Sendable {
         case none
@@ -177,6 +201,7 @@ public struct ChoiceRow: View {
     private let accessory: Accessory
     private let isGrouped: Bool
     private let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     /// - Parameter isGrouped: Set inside a `RowGroup`, which draws the container and dividers.
     public init(
@@ -206,18 +231,18 @@ public struct ChoiceRow: View {
                 if let symbol {
                     symbol.image
                         .font(TypeRole.title.font)
-                        .foregroundStyle(Palette.Ink.secondary)
+                        .foregroundStyle(isEnabled ? Palette.Ink.secondary : Palette.Ink.disabled)
                         .frame(minWidth: Metrics.Space.xxl)
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: Metrics.Space.hair) {
                     Text(title)
                         .typeRole(.headline)
-                        .foregroundStyle(Palette.Ink.primary)
+                        .foregroundStyle(isEnabled ? Palette.Ink.primary : Palette.Ink.disabled)
                     if let detail {
                         Text(detail)
                             .typeRole(.meta)
-                            .foregroundStyle(Palette.Ink.meta)
+                            .foregroundStyle(isEnabled ? Palette.Ink.meta : Palette.Ink.disabled)
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -225,7 +250,7 @@ public struct ChoiceRow: View {
                 accessoryView
             }
         }
-        .buttonStyle(ChoiceRowStyle(isSelected: isSelected, isGrouped: isGrouped))
+        .buttonStyle(ChoiceRowStyle(isSelected: isSelected, isGrouped: isGrouped, isEnabled: isEnabled))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -237,12 +262,12 @@ public struct ChoiceRow: View {
         case .disclosure:
             Symbol.disclosure.image
                 .font(TypeRole.label.font)
-                .foregroundStyle(Palette.Ink.meta)
+                .foregroundStyle(isEnabled ? Palette.Ink.meta : Palette.Ink.disabled)
                 .accessibilityHidden(true)
         case .selection(let isSelected):
             Symbol.selected.image
                 .font(TypeRole.headline.font)
-                .foregroundStyle(Palette.Accent.text)
+                .foregroundStyle(isEnabled ? Palette.Accent.text : Palette.Ink.secondary)
                 .opacity(isSelected ? 1 : 0)
                 .accessibilityHidden(true)
         }
@@ -252,10 +277,12 @@ public struct ChoiceRow: View {
 private struct ChoiceRowStyle: ButtonStyle {
     let isSelected: Bool
     let isGrouped: Bool
+    let isEnabled: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: isGrouped ? 0 : Metrics.Radius.card, style: .continuous)
-        let fill = configuration.isPressed || isSelected ? Palette.Surface.selected : Palette.Surface.card
+        // Disabled rows stay on the card, where the disabled ink keeps 4.5:1.
+        let fill = isEnabled && (configuration.isPressed || isSelected) ? Palette.Surface.selected : Palette.Surface.card
         configuration.label
             .padding(Metrics.Space.md)
             .frame(maxWidth: .infinity, minHeight: Metrics.Row.minimum, alignment: .leading)
@@ -263,7 +290,7 @@ private struct ChoiceRowStyle: ButtonStyle {
             .overlay {
                 if !isGrouped || isSelected {
                     shape.strokeBorder(
-                        isSelected ? Palette.Accent.fill : Palette.Line.border,
+                        isSelected ? (isEnabled ? Palette.Accent.fill : Palette.Line.strong) : Palette.Line.border,
                         lineWidth: isSelected ? Metrics.Stroke.emphasis : Metrics.Stroke.hairline
                     )
                 }

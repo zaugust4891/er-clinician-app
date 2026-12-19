@@ -27,7 +27,7 @@ struct SwitchPatientSheet: View {
     }
 
     @ObservedObject var model: WorkspaceModel
-    /// Opens a chart, or with `true` that patient's consent and mode.
+    /// Opens a chart, or with `true` that chart with the patient's consent sheet over it.
     let showPatient: (UUID, Bool) -> Void
     let addPatient: () -> Void
 

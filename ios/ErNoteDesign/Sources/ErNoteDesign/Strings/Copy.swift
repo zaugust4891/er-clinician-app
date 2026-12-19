@@ -97,6 +97,23 @@ public enum Copy {
         case consentGranted = "consent.granted"
         case consentDeclined = "consent.declined"
         case consentRevoked = "consent.revoked"
+        // Pending counsel's text, as the whole consent section is (`Copy.Consent`).
+        case consentLabel = "consent.label"
+        case consentRecorded = "consent.recorded"
+        case consentNotRecorded = "consent.not_recorded"
+        case consentAnswerGranted = "consent.answer.granted"
+        case consentAnswerGrantedDetail = "consent.answer.granted.detail"
+        case consentAnswerDeclined = "consent.answer.declined"
+        case consentAnswerDeclinedDetail = "consent.answer.declined.detail"
+        case consentAnswerRevoked = "consent.answer.revoked"
+        case consentAnswerRevokedDetail = "consent.answer.revoked.detail"
+        case consentAnswerPauses = "consent.answer.pauses"
+        case consentMeaningGranted = "consent.meaning.granted"
+        case consentMeaningUnknown = "consent.meaning.unknown"
+        case consentMeaningOff = "consent.meaning.off"
+        case consentSoloOffer = "consent.solo.offer"
+        case consentSoloSet = "consent.solo.set"
+        case consentLockedSigned = "consent.locked.signed"
         case visitElapsed = "visit.elapsed"
 
         case actionRecord = "action.record"
@@ -131,9 +148,14 @@ public enum Copy {
         case workspaceOverview = "workspace.tab.overview"
         case workspaceChart = "workspace.tab.chart"
         case workspaceNote = "workspace.tab.note"
+        case workspacePatientUnavailable = "workspace.patient_unavailable"
+        case workspacePatientUnavailableMessage = "workspace.patient_unavailable.message"
         case recordingSetupTitle = "recording_setup.title"
         case modeAmbient = "mode.ambient"
         case modeSolo = "mode.solo"
+        case modeLabel = "mode.label"
+        case modeSoloMeaning = "mode.solo.meaning"
+        case modeLockedRecording = "mode.locked.recording"
 
         case overviewNote = "overview.note"
         case overviewNotePending = "overview.note.pending"
@@ -276,6 +298,7 @@ public enum Copy {
         case closeoutUnverifiedCounts = "closeout.unverified_counts"
 
         case commonCancel = "common.cancel"
+        case commonDone = "common.done"
         case commonWorking = "common.working"
         case commonTryAgain = "common.try_again"
         case formMissing = "form.missing"
@@ -317,6 +340,79 @@ public enum Copy {
         case .granted: text(.consentGranted)
         case .declined: text(.consentDeclined)
         case .revoked: text(.consentRevoked)
+        }
+    }
+
+    /// Ambient consent for one visit, and what each answer means.
+    ///
+    /// **Pending counsel's text.** Every consent word the clinician reads is in this section, so
+    /// counsel's wording replaces it here without touching a screen. Change
+    /// `ConsentPolicy.version` in ErNoteKit in the same commit: each answer the core stores
+    /// names the wording it was recorded under.
+    public enum Consent {
+        public static var label: String { Copy.text(.consentLabel) }
+
+        /// "Recorded 2:14 PM", with the date when it was not today, or "Not recorded for this
+        /// visit". An absolute time never goes stale on a screen that is left open.
+        public static func recorded(_ date: Date?, now: Date = .now, calendar: Calendar = .current) -> String {
+            guard let date else { return Copy.text(.consentNotRecorded) }
+            let time = calendar.isDate(date, inSameDayAs: now)
+                ? date.formatted(date: .omitted, time: .shortened)
+                : date.formatted(date: .abbreviated, time: .shortened)
+            return String.localizedStringWithFormat(Copy.text(.consentRecorded), time)
+        }
+
+        /// The answer as the clinician picks it: "Granted". The state reads "Consent granted".
+        public static func answer(_ consent: ConsentToken) -> String {
+            switch consent {
+            case .granted: Copy.text(.consentAnswerGranted)
+            case .declined: Copy.text(.consentAnswerDeclined)
+            case .revoked: Copy.text(.consentAnswerRevoked)
+            case .unknown: Copy.consentTitle(.unknown)
+            }
+        }
+
+        /// What recording this answer means for the visit.
+        public static func answerDetail(_ consent: ConsentToken) -> String? {
+            switch consent {
+            case .granted: Copy.text(.consentAnswerGrantedDetail)
+            case .declined: Copy.text(.consentAnswerDeclinedDetail)
+            case .revoked: Copy.text(.consentAnswerRevokedDetail)
+            case .unknown: nil
+            }
+        }
+
+        /// Beside an answer that would pause this patient's own recording.
+        public static func pauses(_ patient: String) -> String {
+            String(format: Copy.text(.consentAnswerPauses), locale: .current, patient)
+        }
+
+        /// What the current state allows.
+        public static func meaning(_ consent: ConsentToken) -> String {
+            switch consent {
+            case .granted: Copy.text(.consentMeaningGranted)
+            case .unknown: Copy.text(.consentMeaningUnknown)
+            case .declined, .revoked: Copy.text(.consentMeaningOff)
+            }
+        }
+
+        /// Beside the one-tap **Use solo dictation**.
+        public static var soloOffer: String { Copy.text(.consentSoloOffer) }
+        /// In place of the offer, once solo dictation is the mode.
+        public static var soloSet: String { Copy.text(.consentSoloSet) }
+        public static var lockedSigned: String { Copy.text(.consentLockedSigned) }
+    }
+
+    /// Ambient or solo dictation, for one visit.
+    public enum Mode {
+        public static var label: String { Copy.text(.modeLabel) }
+        public static func title(_ mode: CaptureModeToken) -> String {
+            Copy.text(mode == .soloDictation ? .modeSolo : .modeAmbient)
+        }
+        public static var soloMeaning: String { Copy.text(.modeSoloMeaning) }
+        /// The core fixes a recording's mode until it stops.
+        public static func lockedRecording(_ patient: String) -> String {
+            String(format: Copy.text(.modeLockedRecording), locale: .current, patient)
         }
     }
 
@@ -503,7 +599,7 @@ public enum Copy {
         }
     }
 
-    /// The patient workspace: its tabs, and the screen that holds consent and mode.
+    /// The patient workspace: its tabs, and the sheet that holds consent and mode.
     public enum Workspace {
         public static func distinguish(_ patient: String, position: Int) -> String {
             String(format: Copy.text(.mismatchDuplicate), locale: .current, patient, position.formatted())
@@ -525,6 +621,9 @@ public enum Copy {
         public static var chart: String { Copy.text(.workspaceChart) }
         public static var note: String { Copy.text(.workspaceNote) }
         public static var recordingSetup: String { Copy.text(.recordingSetupTitle) }
+        /// A chart or sheet whose patient is no longer on the shift.
+        public static var patientUnavailable: String { Copy.text(.workspacePatientUnavailable) }
+        public static var patientUnavailableMessage: String { Copy.text(.workspacePatientUnavailableMessage) }
         public static func mode(solo: Bool) -> String { Copy.text(solo ? .modeSolo : .modeAmbient) }
     }
 
@@ -764,6 +863,8 @@ public enum Copy {
 
     public enum Common {
         public static var cancel: String { Copy.text(.commonCancel) }
+        /// Closes a sheet whose choices are already saved.
+        public static var done: String { Copy.text(.commonDone) }
         /// VoiceOver value for a button whose action is running.
         public static var working: String { Copy.text(.commonWorking) }
         public static var tryAgain: String { Copy.text(.commonTryAgain) }

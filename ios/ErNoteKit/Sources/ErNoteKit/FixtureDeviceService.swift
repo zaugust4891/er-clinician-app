@@ -69,6 +69,7 @@ public final class FixtureDeviceService: DeviceService {
             )
             patient.phase = phase
             patient.createdAt = Date(timeIntervalSince1970: Double(start) / 1000 - 90)
+            patient.consentRecordedAt = Date(timeIntervalSince1970: Double(start) / 1000 - 30)
             patient.recordingStartedAt = live ? Date(timeIntervalSince1970: Double(start) / 1000) : nil
             patient.lastActivityAt = Date(timeIntervalSince1970: Double(start) / 1000 + (live ? 0 : 180))
             patient.encounterCount = 1
@@ -205,11 +206,12 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.selectedPatientID = nil
     }
 
-    private func pauseCurrent() {
+    private func pauseCurrent(reason: String? = nil) {
         // Like the core, pausing again finishes a stop that did not complete.
         guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording || $0.recorder == .pendingStop })
         else { return }
         snapshot.patients[i].recorder = .paused
+        snapshot.patients[i].pauseReason = reason
         snapshot.patients[i].recordingStartedAt = nil
         snapshot.patients[i].phase = .idle
         guard let open = snapshot.patients[i].encounters.last, open.stoppedAtMs == nil else { return }
@@ -263,7 +265,7 @@ public final class FixtureDeviceService: DeviceService {
 
     public func pauseRecording(for id: UUID) async throws {
         guard snapshot.selectedPatientID == id else { throw FfiError.InvalidState }
-        pauseCurrent()
+        pauseCurrent(reason: "clinician_pause")
     }
 
     public func startRecording(for id: UUID) async throws {
@@ -305,21 +307,40 @@ public final class FixtureDeviceService: DeviceService {
         guard snapshot.selectedPatientID != id else { return }
         // The core can't pause an interrupted segment, so it refuses the selection as well.
         guard !snapshot.patients.contains(where: { $0.recorder == .interrupted }) else { throw FfiError.Recovery }
-        pauseCurrent()
+        pauseCurrent(reason: "patient_switch")
         snapshot.selectedPatientID = id
     }
 
+    /// The same rules as the core's `set_consent`, so a preview never shows an answer the core
+    /// would refuse, or a recording it would have paused.
     public func setConsent(_ consent: ConsentStatus, for id: UUID) throws {
         let index = try index(of: id)
+        let patient = snapshot.patients[index]
+        guard patient.phase != .signed else { throw FfiError.InvalidState }
+        // Safety precedes storage: any answer but Granted pauses this patient's own
+        // recording, in either mode. The core can't pause an interrupted segment.
+        if consent != .granted {
+            switch patient.recorder {
+            case .interrupted: throw FfiError.Recovery
+            case .recording, .pendingStop: pauseCurrent(reason: "consent_changed")
+            default: break
+            }
+        }
+        // The core saves nothing else while a stop is unsaved.
+        guard !snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { throw FfiError.Recovery }
         snapshot.patients[index].consent = consent
+        snapshot.patients[index].consentRecordedAt = .now
     }
 
     public func setCaptureMode(_ mode: CaptureMode, for id: UUID) throws {
         let index = try index(of: id)
-        // Like the core: an open segment keeps its mode. Other patients can still change.
+        guard snapshot.patients[index].phase != .signed else { throw FfiError.InvalidState }
+        // Like the core: an open segment keeps its mode. Other patients can still change,
+        // unless a stop is unsaved, when the core refuses every edit.
         guard ![.recording, .pendingStop, .interrupted].contains(snapshot.patients[index].recorder) else {
             throw FfiError.InvalidState
         }
+        guard !snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { throw FfiError.Recovery }
         snapshot.patients[index].captureMode = mode
     }
 
@@ -349,6 +370,7 @@ public final class FixtureDeviceService: DeviceService {
         switch scenario {
         case .consentDeclinedSolo:
             snapshot.patients[index].consent = .declined
+            snapshot.patients[index].consentRecordedAt = .now
             snapshot.patients[index].captureMode = .soloDictation
         case .paused:
             snapshot.patients[index].recorder = .paused

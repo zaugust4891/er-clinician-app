@@ -7,7 +7,7 @@ import ErNoteKit
 struct OverviewTab: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
-    let openRecordingSetup: () -> Void
+    let openConsent: () -> Void
 
     var body: some View {
         let overview = OverviewPresentation(patient)
@@ -19,7 +19,7 @@ struct OverviewTab: View {
         let afterDraft = overview.changes.map { !$0.items.isEmpty } ?? false
         if let changes = overview.changes { changeFeed(changes) }
         if afterDraft { encounterList(overview) }
-        if consentFirst { recordingSetup }
+        if consentFirst { consentRow }
         if let note = overview.note {
             NoteSectionCard(
                 Copy.Overview.note, text: note.text, source: note.source,
@@ -43,7 +43,7 @@ struct OverviewTab: View {
             }
         }
         if !afterDraft { encounterList(overview) }
-        if !consentFirst { recordingSetup }
+        if !consentFirst { consentRow }
     }
 
     /// The recordings, newest first. 5.5.7 wraps each row in a link to the encounter detail.
@@ -104,13 +104,14 @@ struct OverviewTab: View {
         EncounterRow(number: encounter.number, solo: encounter.solo, status: encounter.status, summary: encounter.summary)
     }
 
-    private var recordingSetup: some View {
+    /// Opens this visit's consent sheet. Opening it selects nobody.
+    private var consentRow: some View {
         let solo = patient.captureMode == .soloDictation
         return ChoiceRow(
             title: Copy.Workspace.recordingSetup,
             detail: Copy.consentTitle(RosterRow.token(patient.consent)) + " · " + Copy.Workspace.mode(solo: solo),
             symbol: solo ? .soloDictation : .ambient,
-            action: openRecordingSetup
+            action: openConsent
         )
         .accessibilityIdentifier("recordingSetup")
     }
@@ -130,7 +131,7 @@ private func workspacePreview(
     return NavigationStack {
         PatientWorkspace(
             model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
-            tab: .constant(tab), openRecordingSetup: {}, switchPatient: {}
+            tab: .constant(tab), openConsent: {}, switchPatient: {}
         )
         .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
     }

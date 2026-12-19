@@ -11,7 +11,8 @@ struct PatientWorkspace: View {
     let patient: PatientView
     let row: RosterRow
     @Binding var tab: WorkspaceTab
-    let openRecordingSetup: () -> Void
+    /// This visit's consent and mode, in a sheet over the chart.
+    let openConsent: () -> Void
     let switchPatient: () -> Void
     /// Half-typed context. It lives here so that reading another tab does not clear it.
     @State private var context = ContextDraft()
@@ -34,7 +35,7 @@ struct PatientWorkspace: View {
                 notices(mismatch, actions: recordingActions + [.preview(patient.id)])
                 switch tab {
                 case .overview:
-                    OverviewTab(model: model, patient: patient, openRecordingSetup: openRecordingSetup)
+                    OverviewTab(model: model, patient: patient, openConsent: openConsent)
                 case .chart:
                     ChartDataTab(model: model, patient: patient, draft: $context)
                 case .note:

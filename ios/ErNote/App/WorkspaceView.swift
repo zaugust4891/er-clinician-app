@@ -64,20 +64,22 @@ struct WorkspaceView: View {
                     ) else { return false }
                     router.sheet = nil
                     if intent == .record {
-                        // Visit the consent controls without moving a live recording.
-                        router.showPatient(id, recordingSetup: true)
+                        // The new visit's consent, over its chart. A live recording stays put.
+                        router.showPatient(id, consent: true)
                     }
                     return true
                 }
             case .switchPatient:
                 SwitchPatientSheet(
                     model: model, viewing: router.viewedPatientID,
-                    showPatient: { router.showPatient($0, recordingSetup: $1) },
+                    showPatient: { router.showPatient($0, consent: $1) },
                     addPatient: {
                         model.clearError(.createPatient)
                         router.sheet = .addPatient
                     }
                 )
+            case .consent(let id):
+                ConsentSheet(model: model, patientID: id, close: { router.sheet = nil })
             case .preference(let item):
                 PreferenceEditor(model: model, preference: item)
                     .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
@@ -102,13 +104,9 @@ struct WorkspaceView: View {
                 PatientWorkspace(
                     model: model, patient: patient, row: row,
                     tab: Binding { router.tab(for: id) } set: { router.setTab($0, for: id) },
-                    openRecordingSetup: { router.showPatient(id, recordingSetup: true) },
+                    openConsent: { router.sheet = .consent(id) },
                     switchPatient: { router.sheet = .switchPatient }
                 )
-            }
-        case .recording(let id):
-            chart(id) { patient, row in
-                RecordingSetupView(model: model, patient: patient, row: row)
             }
         case .preferences:
             PreferencesView(model: model, router: router)
@@ -135,7 +133,7 @@ extension WorkspaceView {
                         .accessibilityLabel(Copy.SwitchPatient.title)
                 }
         } else {
-            EmptyState(title: "Patient unavailable", message: "Return to the shift board.")
+            EmptyState(title: Copy.Workspace.patientUnavailable, message: Copy.Workspace.patientUnavailableMessage)
         }
     }
 }

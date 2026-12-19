@@ -44,8 +44,8 @@ timestamp. An older ledger has no timestamp until that happens. Missing flags
 stay absent for vitals and noncritical imaging. The device exposes the current
 version of each section. The server event contract is unchanged.
 The patient workspace has three tabs (Overview, Chart data, Note) and one dock.
-Start a recording from the dock. **Consent and mode** on the Overview opens the
-consent and mode controls until 5.5 replaces them. Chart entry and the note keep
+Start a recording from the dock. **Consent and mode** on the Overview opens a sheet with
+the visit's consent, its mode and a recording action (5.5.1–5.5.2). Chart entry and the note keep
 their existing forms until 5.6 and 5.7. Opening a chart never selects its patient.
 
 To check the recording warning, open RM 4 in `fivePatients` and visit all three tabs.
@@ -353,8 +353,8 @@ Run the app (scheme **ErNote**, the phone as destination) and use only synthetic
    and type `Room 4` in **Room label (optional)**. Tap **Create only**, which returns
    to the board. Repeat with `Hall 3`. Only the chief complaint is required.
 2. Tap **Switch patient**, choose **Room 4** and tap **Select only**. This makes Room 4
-   the active patient and opens its chart. On **Consent and mode**, set consent to **Declined** and
-   the mode to **Solo dictation**.
+   the active patient and opens its chart. Tap **Consent and mode**, then **Declined** and
+   **Solo dictation**, and close the sheet with **Done**.
 3. On **Chart data**, save a manual lab (the value must be a plain number) and add a
    manual context item. Return to the board and open **Shift options → Preferences**.
    Add a section template and a saved prompt (an admission message).
@@ -559,7 +559,7 @@ same server path.
    - Choose the recording source and connect.
    - Add a patient, open their chart and tap **Consent and mode**.
      Choose Solo dictation (or grant consent for ambient), tap
-     **Record**, speak or let the synthetic speech play, then tap **Pause**.
+     **Record** in the sheet's dock, speak or let the synthetic speech play, then tap **Pause**.
    - Return to the board to see chunks waiting to upload, then waiting for a transcript.
      Nothing is shown once they're processed.
    - Uploads start after the pause, because sync waits while recording.

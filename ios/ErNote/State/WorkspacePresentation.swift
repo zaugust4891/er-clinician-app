@@ -109,7 +109,8 @@ struct WorkspaceDock: Equatable {
         return WorkspaceActions.Item(item.action, item.title, disabled: item.disabledReason ?? missing)
     }
 
-    private static func short(_ reason: String, _ snapshot: DeviceSnapshot) -> String {
+    /// The disabled reason in a few words, for the pinned caption. The consent sheet shares it.
+    static func short(_ reason: String, _ snapshot: DeviceSnapshot) -> String {
         switch reason {
         case Copy.Recorder.consentHint: return Copy.Action.pinnedConsent
         case Copy.Action.mdmRunning: return Copy.Action.pinnedMDMRunning

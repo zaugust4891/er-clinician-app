@@ -6,19 +6,21 @@ final class Router: ObservableObject {
     enum Route: Hashable {
         /// Without a tab, the chart opens where the clinician left it.
         case patient(UUID, tab: WorkspaceTab? = nil)
-        /// Consent, mode and the recorder, on top of that patient's chart.
-        case recording(UUID)
         case preferences, closeout
         #if DEBUG
         case connection
         #endif
     }
-    enum Sheet: Identifiable {
-        case addPatient, switchPatient, preference(SavedPreference)
+    enum Sheet: Identifiable, Equatable {
+        case addPatient, switchPatient
+        /// That visit's consent and mode, over their chart.
+        case consent(UUID)
+        case preference(SavedPreference)
         var id: String {
             switch self {
             case .addPatient: "add"
             case .switchPatient: "switch"
+            case .consent(let id): "consent-" + id.uuidString
             case .preference(let item): item.id.uuidString
             }
         }
@@ -50,20 +52,15 @@ final class Router: ObservableObject {
 
     // Popping the stack also changes the viewed patient. It never mutates the core.
     var viewedPatientID: UUID? {
-        switch path.last {
-        case let .patient(id, _), let .recording(id): return id
-        default: return nil
-        }
+        if case let .patient(id, _) = path.last { return id }
+        return nil
     }
 
-    /// Leaves the sheet for one chart. Replacing the path keeps Back one step from the board
-    /// however many times the clinician switches. A chart that is already open stays as it is,
-    /// so what was typed there survives.
-    func showPatient(_ id: UUID, recordingSetup: Bool = false) {
+    /// Leaves the sheet for one chart, with that visit's consent sheet over it when asked.
+    /// Replacing the path keeps Back one step from the board however many times the clinician
+    /// switches. A chart that is already open stays as it is, so what was typed there survives.
+    func showPatient(_ id: UUID, consent: Bool = false) {
         if viewedPatientID != id { path = [.patient(id)] }
-        let onSetup = path.last == .recording(id)
-        if recordingSetup && !onSetup { path.append(.recording(id)) }
-        if !recordingSetup && onSetup { path.removeLast() }
-        sheet = nil
+        sheet = consent ? .consent(id) : nil
     }
 }
