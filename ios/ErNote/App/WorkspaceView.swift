@@ -41,7 +41,7 @@ struct WorkspaceView: View {
             .navigationDestination(for: Router.Route.self) { route in
                 destination(route).safeAreaInset(edge: .top, spacing: 0) {
                     // The record screen's hero already names its own recording.
-                    LiveStrip(model: model, hiding: { if case let .recorder(id) = route { id } else { nil } }())
+                    LiveStrip(model: model, hiding: recordingShown(by: route))
                 }
             }
         }
@@ -52,6 +52,12 @@ struct WorkspaceView: View {
         }
         .task {
             if !model.loaded && model.availability != .coreUnavailable { await model.load() }
+        }
+        .onChange(of: model.loaded, initial: true) { _, loaded in
+            if loaded, model.availability == .localCore, router.path.isEmpty,
+               let interrupted = model.snapshot.patients.first(where: { $0.recorder == .interrupted }) {
+                router.showRecorder(interrupted.id)
+            }
         }
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
@@ -123,6 +129,13 @@ struct WorkspaceView: View {
                 openConsent: { router.sheet = .consent(id) },
                 switchPatient: { router.sheet = .switchPatient }
             )
+        case let .encounter(id, encounterID):
+            RecordScreen(
+                model: model, patientID: id, encounterID: encounterID,
+                openConsent: { router.sheet = .consent(id) },
+                switchPatient: { router.sheet = .switchPatient },
+                showRecorder: { router.showRecorder(id) }
+            )
         case .preferences:
             PreferencesView(model: model, router: router)
         case .closeout:
@@ -131,6 +144,16 @@ struct WorkspaceView: View {
         case .connection:
             DevelopmentConnectionView(connection: connection, model: model)
         #endif
+        }
+    }
+
+    private func recordingShown(by route: Router.Route) -> UUID? {
+        switch route {
+        case .recorder(let id): return id
+        case let .encounter(id, encounterID):
+            let patient = model.snapshot.patients.first { $0.id == id }
+            return patient?.encounters.last?.id == encounterID ? id : nil
+        default: return nil
         }
     }
 }

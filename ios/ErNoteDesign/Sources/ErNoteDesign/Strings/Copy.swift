@@ -204,6 +204,30 @@ public enum Copy {
         case encounterOtherDevice = "encounter.status.other_device"
         case encounterUnassigned = "encounter.status.unassigned"
         case encounterUsedIn = "encounter.used_in"
+        case encounterDetailUnavailable = "encounter.detail.detail_unavailable"
+        case encounterDetailUnavailableMessage = "encounter.detail.detail_unavailable_message"
+        case encounterPipeline = "encounter.detail.pipeline"
+        case encounterRecorded = "encounter.detail.recorded"
+        case encounterUploaded = "encounter.detail.uploaded"
+        case encounterTranscribed = "encounter.detail.transcribed"
+        case encounterDetailMerged = "encounter.detail.merged"
+        case encounterDone = "encounter.detail.done"
+        case encounterActive = "encounter.detail.active"
+        case encounterWaiting = "encounter.detail.waiting"
+        case encounterFailed = "encounter.detail.failed"
+        case encounterBlocked = "encounter.detail.blocked"
+        case encounterUnconfirmed = "encounter.detail.unconfirmed"
+        case encounterRecoveryTitle = "encounter.detail.recovery_title"
+        case encounterRecoveryMessage = "encounter.detail.recovery_message"
+        case encounterRecoveredTitle = "encounter.detail.recovered_title"
+        case encounterSaved = "encounter.detail.saved"
+        case encounterLost = "encounter.detail.lost"
+        case encounterSavedAudio = "encounter.detail.saved_audio"
+        case encounterSavedUnknown = "encounter.detail.saved_unknown"
+        case encounterLostAudio = "encounter.detail.lost_audio"
+        case encounterViewInterrupted = "encounter.detail.view_interrupted"
+        case encounterGapResume = "encounter.detail.gap_resume"
+        case encounterOtherDeviceDetail = "encounter.detail.other_device_detail"
         case encounterGapDetail = "encounter.gap_detail"
 
         case dataLab = "data.category.lab"
@@ -719,6 +743,35 @@ public enum Copy {
         }
 
         public static var gapDetail: String { Copy.text(.encounterGapDetail) }
+        public static var detailUnavailable: String { Copy.text(.encounterDetailUnavailable) }
+        public static var detailUnavailableMessage: String { Copy.text(.encounterDetailUnavailableMessage) }
+        public static var pipeline: String { Copy.text(.encounterPipeline) }
+        public static var recorded: String { Copy.text(.encounterRecorded) }
+        public static var uploaded: String { Copy.text(.encounterUploaded) }
+        public static var transcribed: String { Copy.text(.encounterTranscribed) }
+        public static var merged: String { Copy.text(.encounterDetailMerged) }
+        public static var recoveryTitle: String { Copy.text(.encounterRecoveryTitle) }
+        public static var recoveryMessage: String { Copy.text(.encounterRecoveryMessage) }
+        public static var recoveredTitle: String { Copy.text(.encounterRecoveredTitle) }
+        public static var saved: String { Copy.text(.encounterSaved) }
+        public static var lost: String { Copy.text(.encounterLost) }
+        public static var savedAudio: String { Copy.text(.encounterSavedAudio) }
+        public static var savedUnknown: String { Copy.text(.encounterSavedUnknown) }
+        public static var lostAudio: String { Copy.text(.encounterLostAudio) }
+        public static var viewInterrupted: String { Copy.text(.encounterViewInterrupted) }
+        public static var gapResume: String { Copy.text(.encounterGapResume) }
+        public static var otherDeviceDetail: String { Copy.text(.encounterOtherDeviceDetail) }
+
+        public static func milestone(_ state: PipelineStage.State) -> String {
+            switch state {
+            case .done: Copy.text(.encounterDone)
+            case .active: Copy.text(.encounterActive)
+            case .waiting: Copy.text(.encounterWaiting)
+            case .failed: Copy.text(.encounterFailed)
+            case .blocked: Copy.text(.encounterBlocked)
+            case .unconfirmed: Copy.text(.encounterUnconfirmed)
+            }
+        }
     }
 
     public static func encounterStatusTitle(_ status: EncounterStatusToken) -> String {

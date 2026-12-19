@@ -190,7 +190,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(paused.label.contains("Paused"), paused.label)
         XCTAssertNil(paused.label.range(of: #"\d:\d\d"#, options: .regularExpression))
         paused.tap()
-        XCTAssertTrue(hero.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Encounter 1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Resume"].exists)
         XCTAssertFalse(paused.exists)
     }
@@ -228,9 +228,12 @@ final class ShellTests: XCTestCase {
             let resume = app.buttons["Resume"]
             XCTAssertTrue(resume.waitForExistence(timeout: 5))
             XCTAssertTrue(resume.isEnabled)
-            XCTAssertTrue(status.label.hasPrefix("Paused"), status.label)
-            XCTAssertNil(status.label.range(of: #"\d:\d\d"#, options: .regularExpression), "no clock once paused")
-            captureBoard("Record screen paused \(appearance)")
+            XCTAssertTrue(app.navigationBars["Encounter 2"].exists)
+            XCTAssertFalse(status.exists, "no clock once paused")
+            for label in ["Recorded, Complete", "Uploaded, Waiting", "Transcribed, Waiting", "Merged, Waiting"] {
+                XCTAssertTrue(element(app, containing: label).exists, label)
+            }
+            captureBoard("Paused encounter \(appearance)")
 
             // Back leads to the chart, then the board.
             goBack(app)
@@ -756,7 +759,95 @@ final class ShellTests: XCTestCase {
         captureBoard("Switch interrupted")
         app.buttons["Open RM 7"].tap()
         XCTAssertTrue(app.navigationBars["RM 7"].waitForExistence(timeout: 5))
+        app.buttons["View interrupted recording"].tap()
         XCTAssertTrue(app.buttons["Recover recording"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Recording stopped when the app closed").exists)
+        XCTAssertFalse(app.descendants(matching: .any)["recorderStatus"].exists)
+    }
+
+    @MainActor
+    func testEncounterGapOpensFromTheChartAndResumeAddsAnEncounter() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "encounterGap", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+        let patient = app.buttons.matching(identifier: "patientRow").firstMatch
+        XCTAssertTrue(patient.waitForExistence(timeout: 10))
+        let addPatient = app.buttons["Add patient"]
+        for _ in 0..<5 where patient.frame.midY >= addPatient.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        patient.tap()
+        XCTAssertTrue(app.navigationBars["RM 7"].waitForExistence(timeout: 5))
+        let row = app.buttons["encounterRow"]
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Encounter 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "This gap stays visible.").exists)
+        XCTAssertFalse(app.descendants(matching: .any)["recorderStatus"].exists)
+        captureBoard("Audio gap at largest text size")
+        let transcription = element(app, containing: "Transcribed, Complete")
+        for _ in 0..<5 where !transcription.isHittable { app.swipeUp() }
+        XCTAssertTrue(element(app, containing: "Uploaded, Incomplete").exists)
+        XCTAssertTrue(transcription.exists)
+        captureBoard("Audio progress at largest text size")
+
+        XCTAssertTrue(resume.isEnabled)
+        resume.tap()
+        let status = app.descendants(matching: .any)["recorderStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("Encounter 2"))
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["RM 7"].waitForExistence(timeout: 5))
+        let oldEncounter = app.buttons.matching(identifier: "encounterRow")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Audio gap")).firstMatch
+        for _ in 0..<10 where !oldEncounter.exists { app.swipeUp() }
+        XCTAssertTrue(oldEncounter.exists)
+    }
+
+    @MainActor
+    func testRelaunchRecoversTheEncounterWithoutRestartingTheMicrophone() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteTestCore", "-ErNoteTestCoreStore", UUID().uuidString, "-appearancePreference", "light"
+        ]
+        app.launch()
+        let start = app.buttons["Start shift"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        createOnly(app, complaint: "Synthetic ankle pain", room: "RM 9")
+        app.buttons.matching(identifier: "patientRow").firstMatch.tap()
+        let record = app.buttons["Record"]
+        app.buttons["Use solo dictation"].tap()
+        XCTAssertTrue(record.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        record.tap()
+        let status = app.descendants(matching: .any)["recorderStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+
+        let recover = app.buttons["Recover recording"]
+        XCTAssertTrue(recover.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Encounter 1"].exists)
+        XCTAssertTrue(element(app, containing: "Recording stopped when the app closed").exists)
+        XCTAssertTrue(element(app, containing: "audio chunks").exists)
+        XCTAssertTrue(element(app, containing: "unfinished chunk").exists)
+        XCTAssertFalse(status.exists)
+        XCTAssertFalse(app.buttons["liveRecording"].exists)
+        captureBoard("Encounter recovery after relaunch")
+
+        recover.tap()
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Recording recovered").exists)
+        XCTAssertFalse(status.exists)
+        XCTAssertFalse(app.buttons["liveRecording"].exists)
+        resume.tap()
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("Encounter 2"))
     }
 
     @MainActor

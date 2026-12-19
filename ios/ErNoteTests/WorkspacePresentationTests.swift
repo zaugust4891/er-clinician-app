@@ -72,13 +72,15 @@ final class WorkspacePresentationTests: XCTestCase {
             case .processing:
                 phases = [.idle, .idle, .idle, .pendingSignOff, .signed]
                 notes = [nil, nil, nil, 2, 2]
+            case .encounterGap: phases[0] = .idle
             case .pendingSignOff: phases[2] = .pendingSignOff
             case .signed: phases[2] = .signed
             case .closeoutComplete: phases = Array(repeating: .signed, count: 5)
             default: break
             }
             XCTAssertEqual(rows.map(\.phase), phases, scenario.rawValue)
-            let live = ![Scenario.emptyShift, .processing, .interrupted, .stopping, .closeoutComplete].contains(scenario)
+            let live = ![Scenario.emptyShift, .processing, .interrupted, .stopping, .encounterGap, .closeoutComplete]
+                .contains(scenario)
             for (index, patient) in snapshot.patients.enumerated() {
                 let context = "\(scenario) row \(index)"
                 let stale = scenario == .staleDraft && index == 2
@@ -169,6 +171,9 @@ final class WorkspacePresentationTests: XCTestCase {
             switch scenario {
             case .closeoutComplete: actions = Array(repeating: .copyNote, count: 5)
             case .interrupted: actions[0] = .recover
+            case .encounterGap:
+                actions[0] = .record
+                XCTAssertTrue(dock(scenario, 0).primary.isEnabled)
             case .processing: actions = [.record, .record, .record, .sign, .copyNote]
             case .pendingSignOff: actions[2] = .sign
             case .signed: actions[2] = .copyNote

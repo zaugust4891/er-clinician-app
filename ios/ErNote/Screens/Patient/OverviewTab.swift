@@ -46,14 +46,14 @@ struct OverviewTab: View {
         if !consentFirst { consentRow }
     }
 
-    /// The recordings, newest first. 5.5.7 wraps each row in a link to the encounter detail.
+    /// The recordings, newest first.
     @ViewBuilder
     private func encounterList(_ overview: OverviewPresentation) -> some View {
         if !overview.encounters.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 heading(overview.encountersTitle)
                 TimelineList(overview.encounters, stamp: stamp) { encounter in
-                    row(encounter).accessibilityIdentifier("encounterRow")
+                    row(encounter)
                 }
             }
             .padding(.top, Metrics.Space.sm)
@@ -101,7 +101,22 @@ struct OverviewTab: View {
     }
 
     private func row(_ encounter: OverviewPresentation.Encounter) -> some View {
-        EncounterRow(number: encounter.number, solo: encounter.solo, status: encounter.status, summary: encounter.summary)
+        NavigationLink(value: Router.Route.encounter(patient.id, encounterID: encounter.id)) {
+            HStack(spacing: Metrics.Space.sm) {
+                EncounterRow(
+                    number: encounter.number, solo: encounter.solo, status: encounter.status, summary: encounter.summary
+                )
+                Spacer(minLength: 0)
+                Symbol.disclosure.image
+                    .typeRole(.meta)
+                    .foregroundStyle(Palette.Ink.secondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("encounterRow")
     }
 
     /// Opens this visit's consent sheet. Opening it selects nobody.

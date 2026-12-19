@@ -23,7 +23,7 @@ public final class FixtureDeviceService: DeviceService {
     public enum Scenario: String, CaseIterable, Sendable {
         case emptyShift, fivePatients, processing, offlineQueue, mdmRunning, staleDraft
         case pendingSignOff, signed, derivedDocumentReady, syncConflict
-        case networkBlocked, signInNeeded, interrupted, stopping, storageLow
+        case networkBlocked, signInNeeded, interrupted, stopping, storageLow, encounterGap
         /// iOS refuses this app the microphone (mockup 4c). Every other fact is `fivePatients`.
         case microphoneOff
         case closeoutComplete, closeoutFailure
@@ -129,6 +129,15 @@ public final class FixtureDeviceService: DeviceService {
             // The app closed while RM 7 was recording. The note stays in its open encounter.
             snapshot.patients[0].recorder = .interrupted
             snapshot.patients[0].recordingStartedAt = nil
+        case .encounterGap:
+            let encounter = snapshot.patients[0].encounters[0]
+            let stoppedAt = encounter.startedAtMs + 120_000
+            pauseCurrent(at: stoppedAt)
+            snapshot.patients[0].encounters[0] = EncounterDto(
+                id: encounter.id, number: encounter.number, solo: encounter.solo, startedAtMs: encounter.startedAtMs,
+                stoppedAtMs: stoppedAt, audioStatus: "failed",
+                transcriptReady: true, summarized: false
+            )
         case .stopping:
             // Pause was asked for, but the last segment is not saved yet.
             snapshot.patients[0].recorder = .pendingStop
@@ -208,7 +217,7 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.selectedPatientID = nil
     }
 
-    private func pauseCurrent(reason: String? = nil) {
+    private func pauseCurrent(reason: String? = nil, at: Int64? = nil) {
         // Like the core, pausing again finishes a stop that did not complete.
         guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording || $0.recorder == .pendingStop })
         else { return }
@@ -220,7 +229,7 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[i].encounters.removeLast()
         snapshot.patients[i].encounters.append(EncounterDto(
             id: open.id, number: open.number, solo: open.solo, startedAtMs: open.startedAtMs,
-            stoppedAtMs: max(open.startedAtMs, Self.now), audioStatus: "recorded",
+            stoppedAtMs: max(open.startedAtMs, at ?? Self.now), audioStatus: "recorded",
             transcriptReady: false, summarized: false
         ))
     }

@@ -8,6 +8,7 @@ final class Router: ObservableObject {
         case patient(UUID, tab: WorkspaceTab? = nil)
         /// That visit's record screen, above their chart.
         case recorder(UUID)
+        case encounter(UUID, encounterID: String)
         case preferences, closeout
         #if DEBUG
         case connection
@@ -55,7 +56,7 @@ final class Router: ObservableObject {
     // Popping the stack also changes the viewed patient. It never mutates the core.
     var viewedPatientID: UUID? {
         switch path.last {
-        case let .patient(id, _), let .recorder(id): id
+        case let .patient(id, _), let .recorder(id), let .encounter(id, _): id
         default: nil
         }
     }
@@ -73,6 +74,7 @@ final class Router: ObservableObject {
         switch path.last {
         case .recorder(id): break
         case .patient(id, _): path.append(.recorder(id))
+        case .encounter(id, _): path[path.count - 1] = .recorder(id)
         default: path = [.patient(id), .recorder(id)]
         }
         sheet = nil

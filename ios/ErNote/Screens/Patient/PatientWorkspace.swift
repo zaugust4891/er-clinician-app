@@ -117,7 +117,8 @@ struct PatientWorkspace: View {
         _ item: WorkspaceActions.Item, kind: ActionButton.Kind, _ scroll: ScrollViewProxy
     ) -> DockAction {
         DockAction(
-            item.title, symbol: symbol(item.action), kind: kind,
+            item.action == .recover ? Copy.Encounter.viewInterrupted : item.title,
+            symbol: symbol(item.action), kind: kind,
             isEnabled: item.isEnabled, isWorking: isWorking(item.action)
         ) {
             perform(item.action, scroll)
@@ -149,7 +150,7 @@ struct PatientWorkspace: View {
             let live = RecorderPresentation.current(model.snapshot)?.id
             Task { await record(switchingFrom: live) }
         case .pause: Task { await model.pauseRecording(for: patient.id) }
-        case .recover: Task { await model.recoverRecording(for: patient.id) }
+        case .recover: showRecorder()
         case .useSoloDictation: Task { await model.setCaptureMode(.soloDictation, for: patient.id) }
         case .switchPatient: switchPatient()
         case .addData: open(.chart, at: .entry, scroll)

@@ -1050,8 +1050,8 @@ and it is needed before chart data and the note have much to show.
     workspace dock, the mismatch banner, the consent sheet's dock and the switch sheet. Back
     leads to the chart, on the tab it was left on, and then to the board.
   - The live strip is hidden on that patient's record screen.
-  - **Open for 5.5.7:** Pause keeps the record screen open, now paused and without a clock. The
-    encounter detail (4b) decides what follows a pause.
+  - **5.5.7 follow-up:** Pause keeps the visit open and replaces the clock with the encounter's
+    audio progress.
   - **Verification:**
     - `RecordCheckTests`: 16 hosted tests. `RecorderViewTests`: 3 design tests.
     - Hosted, final run: RecordCheck, WorkspaceModel, SwitchPatient and WorkspacePresentation,
@@ -1084,11 +1084,15 @@ and it is needed before chart data and the note have much to show.
   without a clock, even when a switch selected someone else.
   - **5.5.5–6 verification:** 23 hosted, 16 design and 4 targeted UI tests passed on Simulator
     with synthetic audio. Physical microphone verification remains open. Full regression at 5.5.
-- [ ] **5.5.7 — Encounter detail** (Claude). One screen, three situations. Just paused (4b): the
-  pipeline in steps — recorded, uploaded, transcribed, merged — as separate facts. Recovered
-  after the app closed (4d): what was saved, what was lost, and **Recover recording**
-  (`recoverRecording`); the microphone never restarts by itself. A failed or missing chunk (4e):
-  the gap is shown, with **Resume** to add a new encounter.
+- [x] **5.5.7 — Encounter detail.** Pause and the chart's encounter links open the same detail.
+  Recorded, uploaded, transcribed and merged reflect the core's audio status and note flags.
+  Relaunch opens the interrupted encounter and **Recover recording** closes it with the microphone
+  off. Recovery describes confirmed saved audio and any unfinished tail in words because the
+  encounter snapshot carries no per-chunk counts or lost duration. A failed or missing chunk
+  remains visible after **Resume** starts a new encounter.
+  - 50 hosted tests and seven targeted Simulator UI tests passed, including Pause in light
+    and dark, gap and Resume at the largest text size, and real-core relaunch recovery with
+    synthetic audio. Full regression remains at the 5.5 gate.
 - [ ] **5.5.8 — Pause reasons** (Claude). Every reason code the core emits has clinician wording
   in the presenter, including `clinician_pause`, `patient_switch`, `consent_changed`,
   `shift_ended`, the three audio-system reasons, `recorder_failed` and
