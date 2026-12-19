@@ -12,8 +12,9 @@ public enum CaptureMode: String, Sendable {
 /// Recorder presentation is separate from the Rust note phase.
 /// `ready`: a recorder exists and nothing is recording for this patient.
 /// `interrupted`: the app closed while recording; recovery closes the segment.
+/// The cases mirror the core's `RecorderStatus`; there is no Swift-only state.
 public enum RecorderStatus: String, Sendable {
-    case unavailable, ready, recording, paused, interrupted, waiting, pendingStop
+    case unavailable, ready, recording, paused, interrupted, pendingStop
 }
 
 /// The phone's audio chunks, counts only.

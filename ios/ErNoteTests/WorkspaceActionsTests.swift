@@ -67,7 +67,7 @@ final class WorkspaceActionsTests: XCTestCase {
     }
 
     private let phases: [ClinicalPhaseDto] = [.registered, .encountering, .idle, .finalizing, .pendingSignOff, .signed]
-    private let recorders: [RecorderStatus] = [.unavailable, .ready, .recording, .paused, .interrupted, .waiting, .pendingStop]
+    private let recorders: [RecorderStatus] = [.unavailable, .ready, .recording, .paused, .interrupted, .pendingStop]
     private let consents: [ConsentStatus] = [.unknown, .granted, .declined, .revoked]
 
     private func allVisits() -> [Visit] {
@@ -116,7 +116,7 @@ final class WorkspaceActionsTests: XCTestCase {
                 check(kinds == [.recover] && actions.primary.isEnabled, "an interruption is recovered first")
             case .recording, .pendingStop:
                 check(kinds == [.pause, .switchPatient] && items.allSatisfy(\.isEnabled), "a live recorder can be paused")
-            case .unavailable, .ready, .paused, .waiting:
+            case .unavailable, .ready, .paused:
                 check(item(.pause) == nil && item(.recover) == nil, "nothing to pause or recover")
                 check((item(.record) == nil) == (visit.phase == .signed), "Record shows until the note is signed")
                 if let record = item(.record) {

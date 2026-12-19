@@ -374,7 +374,7 @@ public final class FixtureDeviceService: DeviceService {
 
     public enum PreviewScenario: CaseIterable {
         case consentDeclinedSolo, paused, interrupted
-        case waiting, correctedResult, staleMdm, dischargeDraft
+        case correctedResult, staleMdm, dischargeDraft
     }
 
     /// Development fixture controls only. Previews never overwrite manual notes.
@@ -389,8 +389,6 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.patients[index].recorder = .paused
         case .interrupted:
             snapshot.patients[index].recorder = .interrupted
-        case .waiting:
-            snapshot.patients[index].recorder = .waiting
         case .correctedResult:
             snapshot.patients[index].context = [ContextItem(
                 category: .lab,

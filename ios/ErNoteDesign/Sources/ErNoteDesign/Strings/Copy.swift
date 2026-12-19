@@ -76,7 +76,6 @@ public enum Copy {
         case recorderRecordingSolo = "recorder.recording.solo"
         case recorderStopping = "recorder.stopping"
         case recorderInterrupted = "recorder.interrupted"
-        case recorderWaiting = "recorder.waiting"
         case recorderPaused = "recorder.paused"
         case recorderInputLevel = "recorder.input_level"
         case pausePatientSwitch = "recorder.paused.patient_switch"
@@ -577,7 +576,6 @@ public enum Copy {
         }
         public static var stopping: String { Copy.text(.recorderStopping) }
         public static var interrupted: String { Copy.text(.recorderInterrupted) }
-        public static var waiting: String { Copy.text(.recorderWaiting) }
 
         /// Every pause-reason code the device core emits, with its words: `er-ffi`'s
         /// `PauseReason::code`, and the literals in `er-device`'s `core.rs` and `sync_core.rs`.

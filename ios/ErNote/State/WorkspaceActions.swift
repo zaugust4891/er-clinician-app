@@ -46,7 +46,7 @@ struct WorkspaceActions: Equatable {
             primary = Item(.pause, Copy.Action.pause)
             others = [Item(.switchPatient, Copy.SwitchPatient.title)]
             return
-        case .unavailable, .ready, .paused, .waiting:
+        case .unavailable, .ready, .paused:
             break
         }
 
@@ -99,7 +99,6 @@ struct WorkspaceActions: Equatable {
     ) -> String? {
         if recorder.canStart { return nil }
         if let hint = recorder.hint { return hint }
-        if capabilities.recording && patient.recorder == .waiting { return Copy.Recorder.unavailableHint }
         return Copy.Recorder.unavailable(buildSupportsRecording: capabilities.recording)
     }
 

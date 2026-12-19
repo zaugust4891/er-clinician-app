@@ -57,7 +57,6 @@ final class PatientRowTests: XCTestCase {
         for (recorder, status, stale, processing) in [
             (RecorderStatus.ready, "Between encounters", "New results", false),
             (.paused, "Recording paused", "New results", false),
-            (.waiting, "Waiting", "New results", true),
             (.recording, "Recording", "Recording", false),
             (.pendingStop, "Stopping", "Stopping", false),
             (.interrupted, "Recording interrupted", "Recording interrupted", false)

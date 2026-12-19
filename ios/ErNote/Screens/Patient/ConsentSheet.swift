@@ -134,7 +134,6 @@ private struct SyntheticPreviews: View {
                 Button("Consent declined → solo") { model.preview(.consentDeclinedSolo, for: patient.id) }
                 Button("Paused") { model.preview(.paused, for: patient.id) }
                 Button("Interrupted") { model.preview(.interrupted, for: patient.id) }
-                Button("Waiting") { model.preview(.waiting, for: patient.id) }
                 Button("Corrected result") { model.preview(.correctedResult, for: patient.id) }
                 Button("Stale MDM") { model.preview(.staleMdm, for: patient.id) }
                 Button("Separate discharge draft") { model.preview(.dischargeDraft, for: patient.id) }

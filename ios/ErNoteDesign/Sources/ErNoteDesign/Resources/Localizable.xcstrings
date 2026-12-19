@@ -2482,17 +2482,6 @@
         }
       }
     },
-    "recorder.waiting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting"
-          }
-        }
-      }
-    },
     "recording_setup.title" : {
       "extractionState" : "manual",
       "localizations" : {

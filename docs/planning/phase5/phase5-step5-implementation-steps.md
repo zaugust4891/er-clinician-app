@@ -1138,8 +1138,21 @@ and it is needed before chart data and the note have much to show.
     Full regression is at the 5.5 gate.
   - Open: a microphone refusal from the sheet is still a plain alert ("Patient not switched"),
     not the 4c notice with **Open Settings**.
-- [ ] **5.5.10 — Remove the fixture-only "waiting" recorder state, or define it** (Both). The
+- [x] **5.5.10 — Remove the fixture-only "waiting" recorder state, or define it** (Both). The
   core has no such state. Either delete it from Swift or record a decision to add it.
+  - **Decision (2026-12-19): deleted.** Part 0 added the state before the core existed, from the
+    Phase 5 brief's "paused/waiting" preview. Each meaning it could have is already in core data:
+    - waiting on upload, transcript or merge: the pipeline statuses;
+    - waiting for the microphone: Paused with an audio-system reason, or Unavailable;
+    - waiting for results: Idle ("Between encounters"), and "New results" when the MDM is stale.
+  - Swift `RecorderStatus` now has exactly the core's six cases. Removed with it: the fixture
+    scenario and its **Waiting** menu item, the "Waiting" row status and processing ring, the
+    Record hint branch, and `recorder.waiting` (key and string). The Part 0 doc is left as history.
+  - **Verification:** `VoiceTests`, 12 design tests, including the key/table match.
+    `FixtureDeviceServiceTests`, 4 tests. Hosted PatientRow, WorkspaceActions (the full
+    combination sweep), WorkspaceModel, RecordCheck, BoardPresentation and
+    WorkspacePresentation: 68 passed, 1 skipped. No UI test was run, because none uses the
+    Debug preview menu.
 - [ ] **5.5.11 — Tests** (Claude). Hosted tests with the synthetic audio input for the
   pre-record check and the recorder presenter. UI tests for **path B** (consent declined → solo)
   and **path C** (pause, switch, return).

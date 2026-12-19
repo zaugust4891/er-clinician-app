@@ -47,7 +47,7 @@ struct RecordPresentation: Equatable {
             // "Paused", then why, when the core gave a reason this build has words for.
             let title = Copy.Recorder.paused(reason: nil)
             status = .stopped(title: title, reason: recorder.line == title ? nil : recorder.line)
-        case .ready, .waiting, .unavailable:
+        case .ready, .unavailable:
             status = .stopped(title: recorder.line, reason: nil)
         }
 

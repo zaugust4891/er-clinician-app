@@ -28,7 +28,7 @@ struct RosterRow: Identifiable {
                 phase: token(patient.phase), consent: token(patient.consent), encounterCount: patient.encounterCount,
                 createdAt: patient.createdAt,
                 recordingStartedAt: patient.recorder == .recording ? patient.recordingStartedAt : nil,
-                processing: patient.recorder == .waiting || pipeline?.processing == true,
+                processing: pipeline?.processing == true,
                 pipeline: pipeline, status: state.0, symbol: state.1, tone: state.2
             )
         }
@@ -86,7 +86,6 @@ struct RosterRow: Identifiable {
         case .registered: return ("No encounters yet", .phaseRegistered, .neutral)
         case .encountering: return ("Encounter open", .info, .neutral)
         case .idle:
-            if patient.recorder == .waiting { return ("Waiting", .phaseIdle, .neutral) }
             if variant == .closeout { return (Copy.Closeout.noteIncomplete, .info, .neutral) }
             if patient.recorder == .paused { return ("Recording paused", .pause, .neutral) }
             return ("Between encounters", .phaseIdle, .neutral)
@@ -129,7 +128,6 @@ struct RecorderPresentation {
         case .recording: line = Copy.Recorder.recording(soloDictation: patient.captureMode == .soloDictation)
         case .pendingStop: line = Copy.Recorder.stopping
         case .interrupted: line = Copy.Recorder.interrupted
-        case .waiting: line = Copy.Recorder.waiting
         case .paused: line = Copy.Recorder.paused(reason: patient.pauseReason)
         }
         let switching = snapshot.selectedPatientID != patient.id
