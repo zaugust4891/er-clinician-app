@@ -145,6 +145,31 @@ final class RecordCheckTests: XCTestCase {
         XCTAssertEqual(screen(switched, 0).dock.primary.title, Copy.Action.resume)
     }
 
+    /// 5.5.8: a stop the clinician did not ask for names its cause under "Paused".
+    func testEveryCorePauseReasonIsWordedOnTheRecordScreen() {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        let codes = [
+            "patient_switch", "consent_changed", "shift_ended", "closed", "audio_interrupted",
+            "audio_route_changed", "media_services_reset", "recorder_failed",
+            "reconciled_interruption", "confirmed_server_boundary"
+        ]
+        func status(_ code: String) -> RecorderView.Status {
+            var snapshot = fixture.snapshot
+            snapshot.patients[0].recorder = .paused
+            snapshot.patients[0].pauseReason = code
+            return RecordPresentation(snapshot.patients[0], in: snapshot, capabilities: fixture.capabilities).status
+        }
+        let paused = Copy.Recorder.paused(reason: nil)
+        for code in codes {
+            guard case let .stopped(title, reason) = status(code) else { return XCTFail(code) }
+            XCTAssertEqual(title, paused, code)
+            XCTAssertNotNil(reason, code)
+            XCTAssertNotEqual(reason, paused, code)
+        }
+        XCTAssertEqual(status("clinician_pause"), .stopped(title: paused, reason: nil))
+        XCTAssertEqual(status("a_reason_added_later"), .stopped(title: paused, reason: nil))
+    }
+
     func testStoppingAndInterruptedNeverShowAClock() {
         let stopping = WorkspaceModel(service: FixtureDeviceService(scenario: .stopping))
         XCTAssertEqual(screen(stopping, 0).status, .stopping)

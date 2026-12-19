@@ -125,8 +125,27 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(Copy.syncStatus("a_code_added_later"), "Changes are waiting for confirmation")
     }
 
+    /// 5.5.8: every code the core emits (`er-ffi` `PauseReason::code`, `er-device` `core.rs` and
+    /// `sync_core.rs`) has its own words. Add a code here and in `Copy.Recorder` together.
     func testPauseReasons() {
-        XCTAssertEqual(Copy.Recorder.paused(reason: "patient_switch"), "Stopped when you switched patients")
+        let expected = [
+            "clinician_pause": "Paused",
+            "patient_switch": "Stopped when you switched patients",
+            "consent_changed": "Stopped because consent changed",
+            "shift_ended": "Stopped when the shift ended",
+            "closed": "Stopped when the app closed",
+            "audio_interrupted": "Stopped by a call or another app using the microphone",
+            "audio_route_changed": "Stopped because the microphone input changed",
+            "media_services_reset": "Stopped because the phone's audio system restarted",
+            "recorder_failed": "Stopped: a recording file couldn't be saved",
+            "reconciled_interruption": "Recovered after the app closed",
+            "confirmed_server_boundary": "Stopped: the server already shows this encounter ended",
+            "unfinished_segment": "Recording interrupted when the app closed"
+        ]
+        XCTAssertEqual(Set(Copy.Recorder.pauseReasons.keys), Set(expected.keys))
+        for (code, words) in expected {
+            XCTAssertEqual(Copy.Recorder.paused(reason: code), words, code)
+        }
         XCTAssertEqual(Copy.Recorder.paused(reason: nil), "Paused")
         XCTAssertEqual(Copy.Recorder.paused(reason: "a_reason_added_later"), "Paused")
     }

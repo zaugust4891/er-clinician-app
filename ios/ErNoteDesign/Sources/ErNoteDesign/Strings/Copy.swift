@@ -88,6 +88,7 @@ public enum Copy {
         case pauseMediaReset = "recorder.paused.media_services_reset"
         case pauseRecorderFailed = "recorder.paused.recorder_failed"
         case pauseReconciled = "recorder.paused.reconciled_interruption"
+        case pauseServerBoundary = "recorder.paused.confirmed_server_boundary"
         case recordHintConsent = "recorder.hint.consent"
         case recordHintUnavailable = "recorder.hint.unavailable"
         case recordHintSigned = "recorder.hint.signed"
@@ -578,20 +579,29 @@ public enum Copy {
         public static var interrupted: String { Copy.text(.recorderInterrupted) }
         public static var waiting: String { Copy.text(.recorderWaiting) }
 
-        /// Why the recorder is paused, from the core's pause-reason code.
+        /// Every pause-reason code the device core emits, with its words: `er-ffi`'s
+        /// `PauseReason::code`, and the literals in `er-device`'s `core.rs` and `sync_core.rs`.
+        static let pauseReasons: [String: Key] = [
+            // The clinician's own pause needs no reason beside "Paused".
+            "clinician_pause": .recorderPaused,
+            "patient_switch": .pausePatientSwitch,
+            "consent_changed": .pauseConsentChanged,
+            "shift_ended": .pauseShiftEnded,
+            "closed": .pauseClosed,
+            "audio_interrupted": .pauseAudioInterrupted,
+            "audio_route_changed": .pauseRouteChanged,
+            "media_services_reset": .pauseMediaReset,
+            "recorder_failed": .pauseRecorderFailed,
+            "reconciled_interruption": .pauseReconciled,
+            "confirmed_server_boundary": .pauseServerBoundary,
+            // Set only while the recorder is interrupted, which draws its own line.
+            "unfinished_segment": .recorderInterrupted
+        ]
+
+        /// Why the recorder is paused, from the core's pause-reason code. A code this build
+        /// has no words for reads "Paused", never the code.
         public static func paused(reason: String?) -> String {
-            switch reason {
-            case "patient_switch": Copy.text(.pausePatientSwitch)
-            case "consent_changed": Copy.text(.pauseConsentChanged)
-            case "shift_ended": Copy.text(.pauseShiftEnded)
-            case "closed": Copy.text(.pauseClosed)
-            case "audio_interrupted": Copy.text(.pauseAudioInterrupted)
-            case "audio_route_changed": Copy.text(.pauseRouteChanged)
-            case "media_services_reset": Copy.text(.pauseMediaReset)
-            case "recorder_failed": Copy.text(.pauseRecorderFailed)
-            case "reconciled_interruption": Copy.text(.pauseReconciled)
-            default: Copy.text(.recorderPaused)
-            }
+            Copy.text(reason.flatMap { pauseReasons[$0] } ?? .recorderPaused)
         }
 
         /// Why Record is disabled.

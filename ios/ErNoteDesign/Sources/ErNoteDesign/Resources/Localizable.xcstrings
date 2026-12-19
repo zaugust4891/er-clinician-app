@@ -2350,6 +2350,17 @@
         }
       }
     },
+    "recorder.paused.confirmed_server_boundary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: the server already shows this encounter ended"
+          }
+        }
+      }
+    },
     "recorder.paused.consent_changed" : {
       "extractionState" : "manual",
       "localizations" : {

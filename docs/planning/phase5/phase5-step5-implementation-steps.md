@@ -1093,13 +1093,51 @@ and it is needed before chart data and the note have much to show.
   - 50 hosted tests and seven targeted Simulator UI tests passed, including Pause in light
     and dark, gap and Resume at the largest text size, and real-core relaunch recovery with
     synthetic audio. Full regression remains at the 5.5 gate.
-- [ ] **5.5.8 — Pause reasons** (Claude). Every reason code the core emits has clinician wording
+- [x] **5.5.8 — Pause reasons** (Claude). Every reason code the core emits has clinician wording
   in the presenter, including `clinician_pause`, `patient_switch`, `consent_changed`,
   `shift_ended`, the three audio-system reasons, `recorder_failed` and
   `reconciled_interruption`. An unknown code shows "Paused".
-- [ ] **5.5.9 — Switch and record** (Claude). The switch sheet's second action runs the
+  - `Copy.Recorder.pauseReasons` is one table of all twelve codes: `er-ffi` `PauseReason`, and
+    the literals in `er-device` `core.rs` and `sync_core.rs`. New in this step: an explicit
+    `clinician_pause`, plus `unfinished_segment` and `confirmed_server_boundary`, both of which
+    the plan's list missed.
+  - `clinician_pause` deliberately reads "Paused", so the clinician's own pause has no reason
+    line. `unfinished_segment` uses the interrupted line, because the core sets it only while the
+    recorder is interrupted.
+  - `confirmed_server_boundary` is new copy: "Stopped: the server already shows this encounter
+    ended". Sync sets it when the server has closed a segment the phone thought was still open.
+  - **Verification:** `VoiceTests` passed, 12 design tests. They pin each code's wording, and the
+    table is checked against that list. Hosted RecordCheck, EncounterDetail and
+    ConsentPresentation passed, 36 tests. They include a new record-screen test that runs every
+    core code. No UI test was run: the only visible change is the new
+    `confirmed_server_boundary` line, and no UI test reaches that state.
+- [x] **5.5.9 — Switch and record** (Claude). The switch sheet's second action runs the
   pre-record check for the destination patient. If the destination is not eligible, the old
   recording is already paused and the screen says so plainly.
+  - The sheet now passes the recording its banner named (`switchPatient(…, switchingFrom:)`),
+    like every other start. If that recording changed before the tap, the start is refused
+    with "The recording changed before this tap" before anything is selected.
+  - After the selection, `startRecording` runs `RecordCheck` again in place of the old guard,
+    which reported every refusal as the generic failure. Each refusal now has its own words. A
+    consent gap at that point is a worded refusal (`consentHint`), never the consent sheet,
+    which would hide that the first recording stopped.
+  - The model's error carries "The recording for RM 7 stopped." once. The alert uses it as is,
+    and the RM 4 chart keeps the same words after the alert closes. `Failure.notRecording`
+    no longer adds the prefix. The copy keeps "stopped", which matches the banner and the
+    `patient_switch` reason. No strings changed.
+  - **Verification:** three new `SwitchPatientTests` cover the prefix appearing once, the
+    recording changing under the sheet, and the destination becoming ineligible after the
+    selection. Hosted SwitchPatient, RecordCheck, ConsentPresentation and WorkspaceModel: 59
+    passed, 1 skipped, including the real-core switch tests. UI tests:
+    `testARecordingThatCannotStartSaysWhatStopped` now also asserts the chart's line and
+    captures it. That test, `testSwitchAndRecordFromAChartStartsThatPatient`,
+    `testMissingConsentOpensConsentAndLeavesTheRecordingAlone` and
+    `testSwitchPatientOnDeviceCore` passed. The recheck after selection is shared by every start,
+    so `testMismatchFollowsTheChartUntilExplicitSwitch` and
+    `testDeclinedPatientIsRecordedSoloWhileAnotherRecordsOnDeviceCore` were run too, and passed.
+    Full regression is at the 5.5 gate.
+  - Open: a microphone refusal from the sheet is still a plain alert ("Patient not switched"),
+    not the 4c notice with **Open Settings**.
 - [ ] **5.5.10 — Remove the fixture-only "waiting" recorder state, or define it** (Both). The
   core has no such state. Either delete it from Swift or record a decision to add it.
 - [ ] **5.5.11 — Tests** (Claude). Hosted tests with the synthetic audio input for the

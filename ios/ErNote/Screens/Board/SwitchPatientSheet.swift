@@ -16,13 +16,10 @@ struct SwitchPatientSheet: View {
             Failure(title: Copy.SwitchPatient.failed, message: reason, opens: nil)
         }
 
-        /// - Parameter live: The patient whose recording the selection stopped.
-        static func notRecording(_ choice: SwitchPresentation.Choice, live: String?, _ reason: String) -> Failure {
-            Failure(
-                title: Copy.SwitchPatient.notRecording(choice.label),
-                message: [live.map(Copy.SwitchPatient.stopped), reason].compactMap { $0 }.joined(separator: " "),
-                opens: choice.id
-            )
+        /// - Parameter reason: The model's error, which already names any recording the
+        ///   selection stopped. The chart shows the same words after the alert.
+        static func notRecording(_ choice: SwitchPresentation.Choice, _ reason: String) -> Failure {
+            Failure(title: Copy.SwitchPatient.notRecording(choice.label), message: reason, opens: choice.id)
         }
     }
 
@@ -190,11 +187,12 @@ struct SwitchPatientSheet: View {
     }
 
     private func submit(_ action: Action, _ choice: SwitchPresentation.Choice) {
-        let live = RecorderPresentation.current(model.snapshot)?.label
+        // The recording the banner named. A different one by the time of the tap is refused.
+        let live = RecorderPresentation.current(model.snapshot)?.id
         settled = presentation
         submitting = action
         Task {
-            let result = await model.switchPatient(to: choice.id, recording: action == .record)
+            let result = await model.switchPatient(to: choice.id, recording: action == .record, switchingFrom: live)
             let reason = model.errors[action == .record ? .recording(choice.id) : .select(choice.id)]
                 ?? Copy.Failure.generic.message
             switch result {
@@ -211,7 +209,7 @@ struct SwitchPatientSheet: View {
                 fail(.notSwitched(reason))
             case .notRecording:
                 submitting = nil
-                fail(.notRecording(choice, live: live, reason))
+                fail(.notRecording(choice, reason))
             }
         }
     }
@@ -258,7 +256,9 @@ private func switchPreview(
     switchPreview(choosing: 1, failure: { _ in .notSwitched(Copy.Failure.storage.message) })
 }
 #Preview("Switched, not recording") {
-    switchPreview(choosing: 1, failure: { .notRecording($0, live: "RM 7", Copy.Failure.storageLow.message) })
+    switchPreview(choosing: 1, failure: {
+        .notRecording($0, Copy.SwitchPatient.stopped("RM 7") + " " + Copy.Failure.storageLow.message)
+    })
 }
 #Preview("Interrupted") { switchPreview(.interrupted, choosing: 1) }
 #Preview("Still stopping") { switchPreview(.stopping, choosing: 1) }

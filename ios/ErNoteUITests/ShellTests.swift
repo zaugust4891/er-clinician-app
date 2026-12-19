@@ -670,6 +670,11 @@ final class ShellTests: XCTestCase {
         alert.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
         XCTAssertTrue(element(app, containing: "storage").exists, "the reason stays on the chart")
+        XCTAssertTrue(
+            element(app, containing: "The recording for RM 7 stopped.").exists,
+            "the chart also says the first recording stopped"
+        )
+        captureBoard("Switch not recording, chart")
         XCTAssertFalse(liveStrip(app, recording: "RM 7").exists)
         XCTAssertFalse(liveStrip(app, recording: "RM 4").exists)
     }

@@ -230,6 +230,63 @@ final class SwitchPatientTests: XCTestCase {
         XCTAssertEqual(model.errors[.recording(target)], Copy.Failure.storageLow.message)
     }
 
+    // MARK: 5.5.9 Switch and record runs the pre-record check
+
+    /// The chart that opens after the alert says what stopped, once, then why nothing started.
+    func testAFailedStartNamesTheStoppedRecordingOnce() async throws {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .storageLow))
+        let live = try XCTUnwrap(RecorderPresentation.current(model.snapshot))
+        let target = model.snapshot.patients[1].id
+        let result = await model.switchPatient(to: target, recording: true, switchingFrom: live.id)
+
+        XCTAssertEqual(result, .notRecording)
+        XCTAssertEqual(model.snapshot.selectedPatientID, target)
+        XCTAssertEqual(model.snapshot.patients[0].recorder, .paused, "RM 7 is already paused")
+        XCTAssertEqual(
+            model.errors[.recording(target)],
+            Copy.SwitchPatient.stopped(live.label) + " " + Copy.Failure.storageLow.message
+        )
+    }
+
+    /// The sheet named RM 7's recording. It paused before the tap, so nothing is selected.
+    func testARecordingThatChangedUnderTheSheetIsRefusedBeforeSelecting() async throws {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        let model = WorkspaceModel(service: fixture)
+        let shown = try XCTUnwrap(RecorderPresentation.current(model.snapshot)?.id)
+        let active = model.snapshot.selectedPatientID
+        let target = model.snapshot.patients[1].id
+        try await fixture.pauseRecording(for: shown)
+        model.refresh()
+
+        let result = await model.switchPatient(to: target, recording: true, switchingFrom: shown)
+
+        XCTAssertEqual(result, .notSwitched)
+        XCTAssertEqual(model.snapshot.selectedPatientID, active)
+        XCTAssertEqual(model.errors[.recording(target)], Copy.Recorder.changed)
+    }
+
+    /// The selection has paused RM 7 when RM 4 turns out not to be recordable. The words say
+    /// both, and consent does not open over the stop.
+    func testADestinationThatBecomesIneligibleAfterSelectingSaysWhy() async throws {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        let service = AfterSelection(fixture)
+        let model = WorkspaceModel(service: service)
+        let live = try XCTUnwrap(RecorderPresentation.current(model.snapshot))
+        let target = model.snapshot.patients[1].id
+        service.then = { try? fixture.setConsent(.revoked, for: target) }
+
+        let result = await model.switchPatient(to: target, recording: true, switchingFrom: live.id)
+
+        XCTAssertEqual(result, .notRecording)
+        XCTAssertEqual(model.snapshot.selectedPatientID, target)
+        XCTAssertNil(RecorderPresentation.current(model.snapshot))
+        XCTAssertEqual(
+            model.errors[.recording(target)],
+            Copy.SwitchPatient.stopped(live.label) + " " + Copy.Recorder.consentHint
+        )
+        XCTAssertNotEqual(model.errors[.recording(target)], Copy.Failure.generic.message)
+    }
+
     func testShowingAPatientReplacesTheChartAndClosesTheSheet() {
         let router = Router()
         let (first, second) = (UUID(), UUID())
@@ -385,5 +442,34 @@ final class SwitchPatientTests: XCTestCase {
         XCTAssertNil(model.errors[.mode(other)])
         XCTAssertEqual(model.snapshot.patients[1].captureMode, .soloDictation)
     }
+}
+
+/// The fixture, with something that happens right after a selection: the moment between the
+/// selection and the start that the second check covers.
+@MainActor
+private final class AfterSelection: DeviceService {
+    let backing: FixtureDeviceService
+    var then: () -> Void = {}
+    let availability = ServiceAvailability.syntheticPreview
+    var capabilities: DeviceCapabilities { backing.capabilities }
+    var snapshot: DeviceSnapshot { backing.snapshot }
+
+    init(_ backing: FixtureDeviceService) { self.backing = backing }
+
+    func selectPatient(_ id: UUID) throws {
+        try backing.selectPatient(id)
+        then()
+    }
+    func prepareMicrophone() async -> Bool { await backing.prepareMicrophone() }
+    func startRecording(for id: UUID) async throws { try await backing.startRecording(for: id) }
+    func startShift() throws { backing.startShift() }
+    func createPatient(displayLabel: String, chiefComplaint: String) throws -> UUID {
+        backing.createPatient(displayLabel: displayLabel, chiefComplaint: chiefComplaint)
+    }
+    func setConsent(_ consent: ConsentStatus, for id: UUID) throws { try backing.setConsent(consent, for: id) }
+    func setCaptureMode(_ mode: CaptureMode, for id: UUID) throws { try backing.setCaptureMode(mode, for: id) }
+    func replaceContext(_ context: [ContextItem], for id: UUID) throws { try backing.replaceContext(context, for: id) }
+    func updateNote(_ text: String, for id: UUID) throws { try backing.updateNote(text, for: id) }
+    func savePreference(_ preference: SavedPreference) throws { backing.savePreference(preference) }
 }
 #endif

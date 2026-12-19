@@ -179,13 +179,13 @@ final class WorkspaceModel: ObservableObject {
                 try await service.selectPatient(id)
                 if expected != nil { stopped = live?.label }
             }
-            // Selection can stop another recorder. Read this patient's consent
-            // and eligibility again after the switch, even on a retry.
-            let state = service.snapshot
-            guard let patient = state.patients.first(where: { $0.id == id }),
-                  state.selectedPatientID == id,
-                  patient.captureMode == .soloDictation || patient.consent == .granted,
-                  patient.canRecord else { throw FfiError.InvalidState }
+            // Selection can stop another recorder. Run the check again after the switch, even on
+            // a retry. Any other recording has stopped by now, so a refusal here is worded and
+            // never opens consent, which would hide that stop (5.5.9).
+            guard service.snapshot.selectedPatientID == id else { throw FfiError.InvalidState }
+            guard try canStart(id, expecting: nil) else {
+                throw RecordRefusal.ineligible(Copy.Recorder.consentHint)
+            }
             try await service.startRecording(for: id)
         }
         if needsConsent { return .needsConsent }
@@ -218,8 +218,11 @@ final class WorkspaceModel: ObservableObject {
 
     /// The switch sheet's two actions. The result comes from the acknowledged snapshot, because
     /// a start can fail after the selection already stopped the other recording.
-    func switchPatient(to id: UUID, recording: Bool) async -> SwitchResult {
-        if recording { return await startRecording(for: id) }
+    ///
+    /// - Parameter live: The recording the sheet said would stop. Switch and record runs the
+    ///   pre-record check against it, and a failed start names it in its error.
+    func switchPatient(to id: UUID, recording: Bool, switchingFrom live: UUID? = nil) async -> SwitchResult {
+        if recording { return await startRecording(for: id, switchingFrom: live) }
         await selectPatient(id)
         return snapshot.selectedPatientID == id ? .switched : .notSwitched
     }
