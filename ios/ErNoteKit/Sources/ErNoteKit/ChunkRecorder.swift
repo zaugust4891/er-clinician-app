@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import AudioToolbox
 import Foundation
@@ -59,6 +60,7 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
     private var generation: UInt64 = 0
     private var pending: [(buffer: AVAudioPCMBuffer, arrivalMs: Int64)] = []
     private var recordingSegment: String?
+    private var level: (value: Double, atMs: Int64)?
     private var chunkReady: (@Sendable () -> Void)?
     private var systemStop: (@Sendable (SystemStop) -> Void)?
 
@@ -99,6 +101,16 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
     }
 
     public var isRecording: Bool { lock.withLock { recordingSegment != nil } }
+
+    /// A short-lived reading for this segment only. Silence is zero. No recent input is nil.
+    /// The UI can sample this without entering the recorder queue or refreshing the core.
+    public func inputLevel(for segmentID: String) -> Double? {
+        lock.withLock {
+            guard recordingSegment == segmentID, let level,
+                  (0..<500).contains(Self.nowMs() - level.atMs) else { return nil }
+            return level.value
+        }
+    }
 
     /// Swap the audio source while nothing is recording (development drills).
     public func replaceInput(_ newInput: AudioInput) throws {
@@ -147,6 +159,9 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
         var chunkStartMs: Int64 = 0
         var chunkEndMs: Int64 = 0
         var frames: AVAudioFramePosition = 0
+        var levelEnergy: Float = 0
+        var levelFrames = 0
+        var lastLevelMs: Int64?
         /// End of the last renamed chunk: the next one may not start before it.
         var lastEndMs: Int64?
         var failed = false
@@ -255,8 +270,26 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
             throw FfiError.Storage
         }
         segment.frames += AVAudioFramePosition(converted.frameLength)
+        measure(converted, arrivalMs: arrivalMs, segment: segment)
         segment.chunkEndMs = max(arrivalMs, segment.chunkStartMs)
         if segment.frames >= chunkFrames { try finishChunk(segment) }
+    }
+
+    /// The same mono samples sent to the encoder. Accumulate across short buffers and
+    /// publish at most ten times per second, on a -60 to 0 dBFS scale.
+    private func measure(_ buffer: AVAudioPCMBuffer, arrivalMs: Int64, segment: Segment) {
+        guard let samples = buffer.floatChannelData?[0] else { return }
+        var energy: Float = 0
+        vDSP_svesq(samples, 1, &energy, vDSP_Length(buffer.frameLength))
+        segment.levelEnergy += energy
+        segment.levelFrames += Int(buffer.frameLength)
+        if let last = segment.lastLevelMs, arrivalMs >= last, arrivalMs - last < 100 { return }
+        let power = Double(segment.levelEnergy) / Double(segment.levelFrames)
+        let value = power > 0 ? min(1, max(0, 1 + log10(power) / 6)) : 0
+        lock.withLock { level = (value, arrivalMs) }
+        segment.lastLevelMs = arrivalMs
+        segment.levelFrames = 0
+        segment.levelEnergy = 0
     }
 
     private func openChunk(_ segment: Segment, startMs: Int64) throws {
@@ -351,6 +384,7 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
             generation &+= 1
             pending.removeAll()
             recordingSegment = nil
+            level = nil
         }
         self.segment = nil
         if segment.failed { return segment }
@@ -381,6 +415,7 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
         lock.withLock {
             generation &+= 1
             pending.removeAll()
+            level = nil
         }
         report(SystemStop(
             patientID: segment.patientID, segmentID: segment.segmentID,
@@ -396,6 +431,7 @@ public final class ChunkRecorder: CaptureAdapter, @unchecked Sendable {
             generation &+= 1
             pending.removeAll()
             recordingSegment = nil
+            level = nil
         }
         self.segment = nil
         if let file = segment.file { ExtAudioFileDispose(file) }

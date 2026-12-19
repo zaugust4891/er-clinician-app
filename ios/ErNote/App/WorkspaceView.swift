@@ -99,6 +99,7 @@ struct WorkspaceView: View {
         }
         #endif
         .overlay { privacyCover }
+        .environment(\.recorderRouter, router)
     }
 
     // Step 9 owns the scene privacy cover.
@@ -152,16 +153,31 @@ extension WorkspaceView {
     }
 }
 
+private extension EnvironmentValues {
+    /// Inherited by pushed screens, sheets and the gallery cover alike.
+    @Entry var recorderRouter: Router?
+}
+
 struct LiveStrip: View {
+    @Environment(\.recorderRouter) private var router
     @ObservedObject var model: WorkspaceModel
     /// A patient whose own screen already shows their recording.
     var hiding: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
-            if let live = RecorderPresentation.current(model.snapshot), live.id != hiding {
-                StatusBanner(.live, title: Copy.Workspace.recording(live.label), placement: .pinned)
-                    .accessibilityIdentifier("liveRecording")
+            if let patient = RecordPresentation.stripPatient(in: model.snapshot), patient.id != hiding {
+                let screen = RecordPresentation(patient, in: model.snapshot, capabilities: model.capabilities)
+                Button {
+                    router?.showRecorder(patient.id)
+                } label: {
+                    RecorderView(
+                        label: screen.label, complaint: screen.complaint, mode: screen.mode,
+                        encounter: screen.encounter, status: screen.status, size: .strip
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(patient.recorder == .recording ? "liveRecording" : "pausedRecording")
             }
         }
     }

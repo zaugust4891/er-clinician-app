@@ -141,6 +141,11 @@ public final class RustDeviceService: DeviceService {
         )
     }
 
+    public func levelReader(for segmentID: String) -> (@Sendable () -> Double?)? {
+        guard let recorder = session.recorder else { return nil }
+        return { [weak recorder] in recorder?.inputLevel(for: segmentID) }
+    }
+
     public func prepareMicrophone() async -> Bool {
         // No recorder: the start is refused as unavailable, not as a microphone problem.
         guard let recorder = session.recorder else { return true }

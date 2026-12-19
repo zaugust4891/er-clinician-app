@@ -154,6 +154,47 @@ final class ShellTests: XCTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Recording for \(patient),")).firstMatch
     }
 
+    @MainActor
+    private func liveStrip(_ app: XCUIApplication, recording patient: String) -> XCUIElement {
+        app.buttons.matching(identifier: "liveRecording")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Recording \(patient),")).firstMatch
+    }
+
+    @MainActor
+    func testStripReturnsToTheRecorderFromBoardAndSheetWithoutStartingAgain() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        let strip = app.buttons["liveRecording"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 10))
+        XCTAssertTrue(strip.label.contains("Recording RM 7"), strip.label)
+        XCTAssertTrue(strip.label.contains("Ambient"), strip.label)
+        XCTAssertNotNil(strip.label.range(of: #"\d:\d\d"#, options: .regularExpression), strip.label)
+        captureBoard("Live strip")
+        strip.tap()
+        let hero = recorderHero(app, recording: "RM 7")
+        XCTAssertTrue(hero.waitForExistence(timeout: 5))
+        XCTAssertFalse(strip.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["recorderLevel"].exists, "fixtures have no samples")
+        let choices = openSwitcher(app)
+        XCTAssertTrue(strip.isHittable)
+        strip.tap()
+        XCTAssertTrue(choices.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(hero.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["recorderStatus"].label.contains("Encounter 1"))
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
+        goBack(app)
+        let paused = app.buttons["pausedRecording"]
+        XCTAssertTrue(paused.waitForExistence(timeout: 5))
+        XCTAssertTrue(paused.label.contains("Paused"), paused.label)
+        XCTAssertNil(paused.label.range(of: #"\d:\d\d"#, options: .regularExpression))
+        paused.tap()
+        XCTAssertTrue(hero.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Resume"].exists)
+        XCTAssertFalse(paused.exists)
+    }
+
     /// 5.5.4: a start opens the record screen. The patient is the largest text, the clock runs
     /// from the segment's start, and Pause takes the clock away instead of freezing it.
     @MainActor
@@ -221,7 +262,7 @@ final class ShellTests: XCTestCase {
             XCTAssertTrue(app.buttons["Open Settings"].exists)
             XCTAssertTrue(app.staticTexts["What still works"].exists)
             XCTAssertTrue(element(app, containing: "Recording in either mode").exists)
-            XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "nothing stopped")
+            XCTAssertTrue(liveStrip(app, recording: "RM 7").exists, "nothing stopped")
             XCTAssertTrue(app.navigationBars["RM 4"].exists, "the chart stays")
             for word in ["declin", "consent not"] {
                 XCTAssertFalse(element(app, containing: word).exists, word)
@@ -263,7 +304,7 @@ final class ShellTests: XCTestCase {
         try audit(app)
         rows.element(boundBy: 1).tap()
         XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -282,7 +323,7 @@ final class ShellTests: XCTestCase {
         XCTAssertEqual(rows.count, 2)
         XCTAssertTrue(rows.element(boundBy: 0).label.hasPrefix("RM 12,"))
         XCTAssertTrue(rows.element(boundBy: 1).label.hasPrefix("RM 3,"))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         captureBoard("Needs review")
         rows.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["RM 12"].waitForExistence(timeout: 5))
@@ -293,7 +334,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(signed.isSelected)
         XCTAssertEqual(rows.count, 1)
         XCTAssertTrue(rows.firstMatch.label.hasPrefix("Hall 2,"))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         captureBoard("Signed")
         all.tap()
         XCTAssertEqual(rows.count, 5)
@@ -431,7 +472,7 @@ final class ShellTests: XCTestCase {
         app.buttons["Create and record"].tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 8))
         XCTAssertEqual(app.descendants(matching: .any)["consentPatient"].label, "Patient 6, Synthetic")
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
     }
 
     @MainActor
@@ -545,7 +586,13 @@ final class ShellTests: XCTestCase {
         captureBoard("Switch chosen")
         select.tap()
         XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").waitForNonExistence(timeout: 5))
+        let paused = app.buttons["pausedRecording"]
+        XCTAssertTrue(paused.waitForExistence(timeout: 5))
+        XCTAssertTrue(paused.label.contains("RM 7"), paused.label)
+        XCTAssertTrue(paused.label.contains("Stopped when you switched patients"), paused.label)
+        XCTAssertNil(paused.label.range(of: #"\d:\d\d"#, options: .regularExpression))
+        captureBoard("Paused strip after switch")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let active = app.buttons.matching(identifier: "patientRow").matching(NSPredicate(format: "label CONTAINS 'Active'"))
         XCTAssertTrue(active.firstMatch.waitForExistence(timeout: 5))
@@ -572,7 +619,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5), "the dock controls the recording")
         captureBoard("Switch recording")
         goBack(app)
-        XCTAssertTrue(app.staticTexts["Recording RM 12"].waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 12").waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["RM 12"].exists)
         // One step back to the board, however many charts were open.
         goBack(app)
@@ -598,7 +645,7 @@ final class ShellTests: XCTestCase {
         captureBoard("Switch consent, recording")
         switchAndRecord(app).tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "nobody was selected")
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists, "nobody was selected")
         closeConsent(app)
         XCTAssertTrue(tab("Note", app).waitForExistence(timeout: 5))
         XCTAssertTrue(tab("Note", app).isSelected, "the chart keeps its tab")
@@ -620,8 +667,8 @@ final class ShellTests: XCTestCase {
         alert.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
         XCTAssertTrue(element(app, containing: "storage").exists, "the reason stays on the chart")
-        XCTAssertFalse(app.staticTexts["Recording RM 7"].exists)
-        XCTAssertFalse(app.staticTexts["Recording RM 4"].exists)
+        XCTAssertFalse(liveStrip(app, recording: "RM 7").exists)
+        XCTAssertFalse(liveStrip(app, recording: "RM 4").exists)
     }
 
     @MainActor
@@ -747,7 +794,7 @@ final class ShellTests: XCTestCase {
         captureBoard("Switch large actions")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(select.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, "cancelling changes nothing")
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists, "cancelling changes nothing")
     }
 
     @MainActor
@@ -849,39 +896,43 @@ final class ShellTests: XCTestCase {
         record.tap()
         XCTAssertTrue(recorderHero(app, recording: "RM 2").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        let meter = app.descendants(matching: .any)["recorderLevel"]
+        XCTAssertTrue(meter.waitForExistence(timeout: 5))
+        XCTAssertEqual(meter.label, "Input level")
         captureBoard("Workspace recording")
 
         // Reading another chart leaves the recording alone, and so does preparing that patient.
         goBack(app)
-        XCTAssertTrue(app.staticTexts["Recording RM 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 2").waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 2").label.contains("Solo dictation"))
         goBack(app)
         XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
         rows.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["RM 9"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 2").exists)
         _ = openSwitcher(app)
         XCTAssertTrue(element(app, containing: "Switching stops the RM 2 recording").exists)
         switchAndRecord(app).tap()
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 2").exists)
         answerConsent("declined", app)
         XCTAssertTrue(element(app, containing: "Consent declined").waitForExistence(timeout: 5))
         // RM 2's recording locks only RM 2's mode, so RM 9 can be prepared.
         chooseMode("Solo dictation", app)
         XCTAssertFalse(element(app, containing: "The change could not be completed").exists)
-        XCTAssertTrue(app.staticTexts["Recording RM 2"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 2").exists)
         XCTAssertTrue(app.staticTexts["Switch and record stops the RM 2 recording."].exists)
         captureBoard("Solo prepared while recording")
         sheetDockButton("Switch and record", app).tap()
         XCTAssertTrue(recorderHero(app, recording: "RM 9").waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Consent and mode"].waitForNonExistence(timeout: 5), "recording closes the sheet")
-        XCTAssertFalse(app.staticTexts["Recording RM 2"].exists)
+        XCTAssertFalse(liveStrip(app, recording: "RM 2").exists)
 
         let choices = openSwitcher(app)
         choices.matching(NSPredicate(format: "label BEGINSWITH 'RM 2,'")).firstMatch.tap()
         app.buttons["Select only"].tap()
         XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recording RM 9"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 9").waitForNonExistence(timeout: 5))
         openConsent(app)
         // Why the last recording stopped stands beside the action that resumes it.
         XCTAssertTrue(sheetDockButton("Resume", app).isEnabled)
@@ -981,7 +1032,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, containing: "Counts from this iPhone").exists)
         XCTAssertTrue(element(app, containing: "11 changes queued").exists)
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         captureBoard("Closeout offline")
 
         let rows = app.buttons.matching(identifier: "closeoutReviewRow")
@@ -991,7 +1042,7 @@ final class ShellTests: XCTestCase {
         review.tap()
         XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
         XCTAssertTrue(tab("Note", app).isSelected)
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 5))
         app.buttons["End shift with 4 unsigned notes"].tap()
@@ -1038,7 +1089,7 @@ final class ShellTests: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(app.navigationBars["End shift"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         let end = app.buttons["End shift with 4 unsigned"]
         XCTAssertTrue(end.isHittable)
         captureBoard("Closeout largest text")
@@ -1193,12 +1244,12 @@ final class ShellTests: XCTestCase {
             XCTAssertTrue(tab(name, app).isSelected)
             XCTAssertTrue(warning.isHittable)
             XCTAssertTrue(app.buttons["Pause RM 7"].isEnabled)
-            XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+            XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         }
         app.buttons["Switch recording to RM 4"].tap()
         XCTAssertTrue(recorderHero(app, recording: "RM 4").waitForExistence(timeout: 5))
         goBack(app)
-        XCTAssertTrue(app.staticTexts["Recording RM 4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 4").waitForExistence(timeout: 5))
         XCTAssertFalse(warning.exists)
         XCTAssertTrue(tab("Note", app).isSelected, "the chart keeps its tab under the record screen")
         XCTAssertTrue(app.buttons["Pause"].isEnabled)
@@ -1318,7 +1369,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(banner.label.contains("11 changes queued"))
         XCTAssertTrue(banner.label.contains("Last sync"))
         XCTAssertFalse(banner.label.lowercased().contains("lost"))
-        let live = app.staticTexts["Recording RM 7"]
+        let live = liveStrip(app, recording: "RM 7")
         XCTAssertTrue(live.exists)
         XCTAssertLessThan(live.frame.minY, banner.frame.minY, "the recorded patient stays on top")
         XCTAssertTrue(app.descendants(matching: .any)["syncStatus"].label == "Sync: Offline")
@@ -1345,7 +1396,7 @@ final class ShellTests: XCTestCase {
             app.launch()
             let banner = element(app, containing: title)
             XCTAssertTrue(banner.waitForExistence(timeout: 10), scenario)
-            XCTAssertTrue(app.staticTexts["Recording RM 7"].exists, scenario)
+            XCTAssertTrue(liveStrip(app, recording: "RM 7").exists, scenario)
             XCTAssertEqual(app.descendants(matching: .any)["syncStatus"].label, pill)
             XCTAssertFalse(app.buttons["Try again"].exists, scenario)
             captureBoard("Sync \(scenario)")
@@ -1371,7 +1422,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         // The short pinned title still speaks the full notice and queue count.
         XCTAssertTrue(banner.label.contains("11 changes queued"))
-        XCTAssertTrue(app.staticTexts["Recording RM 7"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
         let dock = app.buttons["Add patient"]
         XCTAssertTrue(dock.isHittable)
         XCTAssertLessThan(banner.frame.maxY, dock.frame.minY, "both pinned banners clear the dock")

@@ -50,6 +50,12 @@ final class WorkspaceModel: ObservableObject {
     /// The service's recorder, kept only so Debug builds can change its input.
     private let recorder: ChunkRecorder?
 
+    func levelReader(for patient: PatientView) -> (@Sendable () -> Double?)? {
+        guard patient.recorder == .recording, let segment = patient.encounters.last,
+              segment.stoppedAtMs == nil else { return nil }
+        return service.levelReader(for: segment.id)
+    }
+
     init(service: any DeviceService, recorder: ChunkRecorder? = nil) {
         self.service = service
         self.recorder = recorder

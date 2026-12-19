@@ -183,6 +183,32 @@ final class RecordCheckTests: XCTestCase {
 
     // MARK: Navigation
 
+    func testStripFollowsTheMicrophoneThroughSelectionAndResume() async throws {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients, referenceDate: .now))
+        let first = model.snapshot.patients[0], second = model.snapshot.patients[1]
+        XCTAssertEqual(RecordPresentation.stripPatient(in: model.snapshot)?.id, first.id)
+        XCTAssertNil(model.levelReader(for: first), "a fixture has no input")
+        await model.selectPatient(second.id)
+        let paused = try XCTUnwrap(RecordPresentation.stripPatient(in: model.snapshot))
+        XCTAssertEqual(paused.id, first.id)
+        XCTAssertEqual(paused.pauseReason, "patient_switch")
+        XCTAssertNil(paused.recordingStartedAt)
+        XCTAssertNil(RecorderPresentation.current(model.snapshot), "paused is never live for the pre-record check")
+        _ = await model.startRecording(for: second.id, switchingFrom: nil)
+        XCTAssertEqual(RecordPresentation.stripPatient(in: model.snapshot)?.id, second.id)
+        await model.pauseRecording(for: second.id)
+        XCTAssertEqual(RecordPresentation.stripPatient(in: model.snapshot)?.id, second.id)
+    }
+
+    func testStripDoesNotReviveHistoricalAudio() {
+        for scenario in [FixtureDeviceService.Scenario.processing, .interrupted, .stopping, .emptyShift] {
+            XCTAssertNil(RecordPresentation.stripPatient(in: FixtureDeviceService(scenario: scenario).snapshot))
+        }
+        var snapshot = FixtureDeviceService(scenario: .fivePatients).snapshot
+        snapshot.shiftID = nil
+        XCTAssertNil(RecordPresentation.stripPatient(in: snapshot))
+    }
+
     func testARecordingThatStartsOpensItsRecordScreenAboveItsChart() {
         let router = Router()
         let (first, second) = (UUID(), UUID())
@@ -199,7 +225,9 @@ final class RecordCheckTests: XCTestCase {
         router.showRecorder(second)
         XCTAssertEqual(router.path, [.patient(second), .recorder(second)], "already there")
 
+        router.cover = .gallery
         router.showRecorder(first)
+        XCTAssertNil(router.cover)
         XCTAssertEqual(router.path, [.patient(first), .recorder(first)], "Back leads to that chart, then the board")
     }
 }

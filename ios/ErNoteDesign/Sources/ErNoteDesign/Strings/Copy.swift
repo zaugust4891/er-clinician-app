@@ -78,6 +78,7 @@ public enum Copy {
         case recorderInterrupted = "recorder.interrupted"
         case recorderWaiting = "recorder.waiting"
         case recorderPaused = "recorder.paused"
+        case recorderInputLevel = "recorder.input_level"
         case pausePatientSwitch = "recorder.paused.patient_switch"
         case pauseConsentChanged = "recorder.paused.consent_changed"
         case pauseShiftEnded = "recorder.paused.shift_ended"
@@ -541,6 +542,7 @@ public enum Copy {
     // MARK: Recorder
 
     public enum Recorder {
+        public static var inputLevel: String { Copy.text(.recorderInputLevel) }
         public static func unavailable(buildSupportsRecording: Bool) -> String {
             Copy.text(buildSupportsRecording ? .recorderMicrophoneUnavailable : .recorderNotInBuild)
         }

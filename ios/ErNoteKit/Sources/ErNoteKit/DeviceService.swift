@@ -288,6 +288,8 @@ public protocol DeviceService: AnyObject {
     /// check calls this before selecting anyone, so a refusal stops no other recording.
     /// Returns whether the input can record now.
     func prepareMicrophone() async -> Bool
+    /// A transient meter for one segment, independent of clinical snapshot updates.
+    func levelReader(for segmentID: String) -> (@Sendable () -> Double?)?
     /// Start, or resume, recording the selected patient. Resuming is a new segment.
     func startRecording(for id: UUID) async throws
     func pauseRecording(for id: UUID) async throws
@@ -299,6 +301,7 @@ public protocol DeviceService: AnyObject {
 public extension DeviceService {
     /// Services without a recorder refuse the start itself, with their own reason.
     func prepareMicrophone() async -> Bool { true }
+    func levelReader(for segmentID: String) -> (@Sendable () -> Double?)? { nil }
     func startRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func pauseRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func recoverRecording(for id: UUID) async throws { throw DeviceServiceError.unavailable }

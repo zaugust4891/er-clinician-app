@@ -68,8 +68,7 @@ final class Router: ObservableObject {
         sheet = consent ? .consent(id) : nil
     }
 
-    /// The record screen of a recording that just started, above that patient's chart, so Back
-    /// leads to the chart and then the board. Any sheet closes.
+    /// Start or return to a recording above its chart. Navigation alone never selects or resumes.
     func showRecorder(_ id: UUID) {
         switch path.last {
         case .recorder(id): break
@@ -77,5 +76,6 @@ final class Router: ObservableObject {
         default: path = [.patient(id), .recorder(id)]
         }
         sheet = nil
+        cover = nil
     }
 }

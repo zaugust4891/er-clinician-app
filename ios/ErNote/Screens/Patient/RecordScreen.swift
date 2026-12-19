@@ -23,7 +23,8 @@ struct RecordScreen: View {
             ScreenScaffold(title: "", dock: dock(screen)) {
                 RecorderView(
                     label: screen.label, complaint: screen.complaint, mode: screen.mode,
-                    encounter: screen.encounter, status: screen.status
+                    encounter: screen.encounter, status: screen.status,
+                    inputLevel: model.levelReader(for: patient)
                 )
                 ActionErrors(model: model, actions: [.recording(patientID), .recover(patientID), .mode(patientID)])
             }

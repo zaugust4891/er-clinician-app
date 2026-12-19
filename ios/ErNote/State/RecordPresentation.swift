@@ -16,6 +16,22 @@ struct RecordPresentation: Equatable {
     let status: RecorderView.Status
     let dock: WorkspaceDock
 
+    /// A switch can select a different chart after pausing the microphone. Use the latest
+    /// stop, never roster order or the most recently edited note. Imported history without
+    /// a local stop reason does not establish a shift-wide recording.
+    static func stripPatient(in snapshot: DeviceSnapshot) -> PatientView? {
+        guard snapshot.shiftID != nil else { return nil }
+        if let live = snapshot.patients.first(where: { $0.recorder == .recording }) { return live }
+        guard !snapshot.patients.contains(where: { [.pendingStop, .interrupted].contains($0.recorder) })
+        else { return nil }
+        // A rapid switch and pause can share a millisecond. The later start wins that tie.
+        return snapshot.patients.compactMap { patient -> (patient: PatientView, times: (Int64, Int64))? in
+            guard patient.recorder == .paused, patient.pauseReason != nil,
+                  let last = patient.encounters.last, let stop = last.stoppedAtMs else { return nil }
+            return (patient, (stop, last.startedAtMs))
+        }.max { $0.times < $1.times }?.patient
+    }
+
     init(_ patient: PatientView, in snapshot: DeviceSnapshot, capabilities: DeviceCapabilities) {
         label = RosterRow.rows(snapshot).first { $0.id == patient.id }?.label ?? patient.displayLabel
         complaint = patient.chiefComplaint

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Whose audio this is and what the microphone is doing. The hero size leads the record
-/// screen; the strip and row sizes arrive with the live strip (5.5.6).
+/// Whose audio this is and what the microphone is doing, from the pinned strip to the hero.
 ///
 /// Display only, from plain values. The clock is the time since the segment's start in the
 /// caller's snapshot. It is not a counter, so it exists only while the status is `recording`:
@@ -10,6 +9,10 @@ public struct RecorderView: View {
     public enum Size: Sendable {
         /// The record screen. The patient label is the largest text in the app.
         case hero
+        /// The full-width label of the pinned return button.
+        case strip
+        /// Inline recorder status, within the parent's gutters.
+        case row
     }
 
     public enum Status: Equatable, Sendable {
@@ -32,15 +35,18 @@ public struct RecorderView: View {
     private let status: Status
     private let size: Size
     private let now: Date?
+    private let inputLevel: (@Sendable () -> Double?)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - label: The room label, or the roster fallback such as "Patient 3".
     ///   - complaint: The chief complaint exactly as captured. It is never shortened.
     ///   - encounter: The number of the encounter being recorded, or the last one.
     ///   - now: Freezes the clock, for previews and the gallery. Nil follows the time.
+    ///   - inputLevel: Latest normalized input for this segment, nil without fresh samples.
     public init(
         label: String, complaint: String, mode: CaptureModeToken, encounter: UInt32?,
-        status: Status, size: Size = .hero, now: Date? = nil
+        status: Status, size: Size = .hero, now: Date? = nil, inputLevel: (@Sendable () -> Double?)? = nil
     ) {
         self.label = label
         self.complaint = complaint
@@ -49,9 +55,84 @@ public struct RecorderView: View {
         self.status = status
         self.size = size
         self.now = now
+        self.inputLevel = inputLevel
     }
 
     public var body: some View {
+        switch size {
+        case .hero: hero
+        case .row: compact
+        case .strip:
+            HStack(spacing: Metrics.Space.sm) {
+                compact
+                Symbol.disclosure.image
+                    .typeRole(.meta)
+                    .foregroundStyle(tone.text)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.vertical, Metrics.Space.sm)
+            .frame(minHeight: Metrics.Control.minimum)
+            .background(tone.soft, ignoresSafeAreaEdges: [])
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(tone.border).frame(height: Metrics.Stroke.hairline)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
+    private var compact: some View {
+        HStack(spacing: Metrics.Space.sm) {
+            mark.accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Metrics.Space.hair) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Metrics.Space.md) {
+                        identity
+                        Spacer(minLength: 0)
+                        measurement
+                    }
+                    VStack(alignment: .leading, spacing: Metrics.Space.hair) {
+                        identity
+                        measurement
+                    }
+                }
+                if let reason {
+                    Text(reason).typeRole(.meta).foregroundStyle(Palette.Ink.secondary)
+                        .lineLimit(size == .strip ? 2 : nil)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var identity: some View {
+        Text(verbatim: isRecording ? Copy.Workspace.recording(label) : "\(title) · \(label)")
+            .typeRole(.headline)
+            .foregroundStyle(Palette.Ink.primary)
+            .lineLimit(size == .strip ? 1 : nil)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
+            .truncationMode(.middle)
+    }
+
+    private var measurement: some View {
+        // Fit mode and time as one phrase so a large clock can't split “Ambient” in half.
+        Group {
+            if let since {
+                Text("\(Text(verbatim: mode.title).foregroundColor(tone.text))  \(clock(since))")
+            } else {
+                Text(mode.title).foregroundStyle(tone.text)
+            }
+        }
+        .typeRole(.data)
+        .foregroundStyle(Palette.Ink.primary)
+        .lineLimit(1)
+        .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
+    }
+
+    private var hero: some View {
         VStack(alignment: .leading, spacing: Metrics.Space.xl) {
             VStack(alignment: .leading, spacing: Metrics.Space.xs) {
                 Text(verbatim: label)
@@ -66,28 +147,11 @@ public struct RecorderView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("recorderHero")
 
-            VStack(alignment: .leading, spacing: Metrics.Space.sm) {
-                HStack(alignment: .center, spacing: Metrics.Space.sm) {
-                    mark
-                    Text(title)
-                        .typeRole(.label)
-                        .foregroundStyle(tone.text)
+            VStack(alignment: .leading, spacing: Metrics.Space.md) {
+                heroStatus
+                if isRecording, let inputLevel {
+                    LevelMeter(read: inputLevel)
                 }
-                if let since {
-                    clock(since)
-                        .typeRole(.largeData)
-                        .foregroundStyle(Palette.Ink.primary)
-                } else if let reason {
-                    Text(reason)
-                        .typeRole(.body)
-                        .foregroundStyle(Palette.Ink.primary)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
-                    mode.symbol.image.accessibilityHidden(true)
-                    Text(verbatim: details)
-                }
-                .typeRole(.data)
-                .foregroundStyle(Palette.Ink.secondary)
             }
             .padding(Metrics.gutter)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,17 +160,36 @@ public struct RecorderView: View {
                 RoundedRectangle(cornerRadius: Metrics.Radius.card)
                     .strokeBorder(tone.border, lineWidth: isRecording ? Metrics.Stroke.emphasis : Metrics.Stroke.hairline)
             }
-            // One element: "Recording, 4:12, Ambient · Encounter 3". The timer text is read live.
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("recorderStatus")
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var heroStatus: some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+            HStack(spacing: Metrics.Space.sm) {
+                mark
+                Text(title).typeRole(.label).foregroundStyle(tone.text)
+            }
+            if let since {
+                clock(since).typeRole(.largeData).foregroundStyle(Palette.Ink.primary)
+            } else if let reason {
+                Text(reason).typeRole(.body).foregroundStyle(Palette.Ink.primary)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
+                mode.symbol.image.accessibilityHidden(true)
+                Text(verbatim: details)
+            }
+            .typeRole(.data)
+            .foregroundStyle(Palette.Ink.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("recorderStatus")
+    }
+
     /// The system's timer text, counting from the segment's start. The view itself does not
     /// redraw each second. A frozen `now` (previews, the gallery) draws a fixed time instead.
-    @ViewBuilder private func clock(_ since: Date) -> some View {
+    private func clock(_ since: Date) -> Text {
         if let now {
             Text(verbatim: Self.clock(now.timeIntervalSince(since)))
         } else {
@@ -172,5 +255,31 @@ public struct RecorderView: View {
         return seconds < 3_600
             ? duration.formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
             : duration.formatted(.time(pattern: .hourMinuteSecond))
+    }
+}
+
+/// Only the meter refreshes. No interpolation or idle animation, even during silence.
+private struct LevelMeter: View {
+    let read: () -> Double?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+            if let level = read() {
+                HStack(spacing: Metrics.Space.md) {
+                    Text(Copy.Recorder.inputLevel).typeRole(.meta).foregroundStyle(Tone.live.text)
+                    GeometryReader { track in
+                        Rectangle().fill(Tone.live.border)
+                            .overlay(alignment: .leading) {
+                                Rectangle().fill(Tone.live.text).frame(width: track.size.width * level)
+                            }
+                    }
+                    .frame(height: Metrics.Space.sm)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Copy.Recorder.inputLevel)
+                .accessibilityValue(level.formatted(.percent.precision(.fractionLength(0))))
+                .accessibilityIdentifier("recorderLevel")
+            }
+        }
     }
 }

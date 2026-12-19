@@ -420,7 +420,7 @@ style "unadopted exploration". Each change traces to a rule in `PRODUCT.md`.
 | **Larger targets for the microphone.** 44 pt minimum everywhere; 52 pt for primary actions; 60 pt for Record and Pause. | Touch-target rule, and a hurried or gloved hand. |
 | **No tab bar.** The board is the root. Settings sits behind a gear; "Notes" becomes a filter on the board; "Activity" becomes the sync screen behind the status pill. | Two of the four mockup tabs duplicate the board. Fewer layers to cross mid-shift. (UI-3) |
 | **Two looping animations only, and both mean "recording".** With Reduce Motion on, they become static symbols. | Principle 4: a recorder that is not recording never looks like it is. |
-| **A level meter only if it shows the real input level.** | Mockup 4a says "this is the microphone, not a decoration". The recorder does not expose a level today (task 5.5.5). |
+| **A level meter only if it shows the real input level.** | Mockup 4a says "this is the microphone, not a decoration". See 5.5.5. |
 
 ### Definition of done for every screen
 
@@ -1075,12 +1075,15 @@ and it is needed before chart data and the note have much to show.
       `testARecordingThatCannotStartSaysWhatStopped`, `testGalleryAccessibility`.
     - The workspace audit's first sweep now uses the same exemptions as its repeat.
     - The full suite is deferred to the 5.5 gate.
-- [ ] **5.5.5 — Level meter** (Both). Expose a throttled input level from the recorder (Swift
-  only; the microphone input already receives audio buffers) and draw it; or, if Zach prefers,
-  ship without a meter. Never draw animated bars that are not the input.
-- [ ] **5.5.6 — Live strip** (Claude). RecorderView in its strip size in the root slot, on every
-  screen while recording: patient, mode, elapsed. Tapping it returns to the record screen. When
-  paused it shows "Paused", the reason, and no clock.
+- [x] **5.5.5 — Level meter** (Both). The hero reads the current segment's mono input from
+  `ChunkRecorder` at up to 10 Hz. Silence reads zero. Stopped, stale or absent input hides the
+  meter. Swift only, outside the clinical snapshot.
+- [x] **5.5.6 — Live strip** (Claude). `RecorderView` adds strip and row sizes. The pinned strip
+  shows patient, mode and segment time, except on its own record screen. A tap returns there
+  without selecting or resuming. The latest local pause shows “Paused” and any known reason
+  without a clock, even when a switch selected someone else.
+  - **5.5.5–6 verification:** 23 hosted, 16 design and 4 targeted UI tests passed on Simulator
+    with synthetic audio. Physical microphone verification remains open. Full regression at 5.5.
 - [ ] **5.5.7 — Encounter detail** (Claude). One screen, three situations. Just paused (4b): the
   pipeline in steps — recorded, uploaded, transcribed, merged — as separate facts. Recovered
   after the app closed (4d): what was saved, what was lost, and **Recover recording**

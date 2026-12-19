@@ -131,6 +131,33 @@ final class RecorderTests: XCTestCase {
     // MARK: Recording through the core
 
     @MainActor
+    func testLevelMeasuresOnlyTheCurrentSegmentAndDistinguishesSilence() async throws {
+        let database = try makeDirectory().appendingPathComponent("device.sqlite")
+        let (service, recorder) = try await open(SyntheticAudioInput(tick: 0.01), database: database)
+        let id = try await patient(service)
+        try await service.startRecording(for: id)
+        let segment = try XCTUnwrap(view(service, id).encounters.last?.id)
+        let read = try XCTUnwrap(service.levelReader(for: segment))
+        try await waitFor(service) { _ in read() != nil }
+        // A 0.2 peak sine has RMS power of -17 dBFS on the meter's -60...0 scale.
+        XCTAssertEqual(try XCTUnwrap(read()), 43.0 / 60, accuracy: 0.03)
+        XCTAssertNil(recorder.inputLevel(for: UUID().uuidString))
+        try await service.pauseRecording(for: id)
+        XCTAssertNil(read())
+
+        try recorder.replaceInput(SyntheticAudioInput(signal: .samples([])))
+        try await service.startRecording(for: id)
+        let next = try XCTUnwrap(view(service, id).encounters.last?.id)
+        let silence = try XCTUnwrap(service.levelReader(for: next))
+        try await waitFor(service) { _ in silence() != nil }
+        XCTAssertEqual(silence(), 0)
+        XCTAssertNil(read(), "a previous screen cannot meter the new segment")
+        try await service.pauseRecording(for: id)
+        XCTAssertNil(silence())
+        try await service.close()
+    }
+
+    @MainActor
     func testSoloSegmentBecomesContiguousSixteenKilohertzMonoChunks() async throws {
         let database = try makeDirectory().appendingPathComponent("device.sqlite")
         let input = SyntheticAudioInput()
@@ -231,9 +258,12 @@ final class RecorderTests: XCTestCase {
         try await service.startRecording(for: id)
         try await sleep(1.2)
 
+        let read = try XCTUnwrap(service.levelReader(for: XCTUnwrap(view(service, id).encounters.last?.id)))
+        XCTAssertNotNil(read())
         input.simulateStop(.interrupted)
         try await waitFor(service) { $0.patients.first { $0.id == id }?.recorder == .paused }
         XCTAssertEqual(try view(service, id).pauseReason, "audio_interrupted")
+        XCTAssertNil(read())
         XCTAssertFalse(recorder.isRecording)
         XCTAssertFalse(input.isRunning)
         try await sleep(1)

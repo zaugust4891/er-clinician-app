@@ -1,13 +1,26 @@
 #if DEBUG && os(iOS)
 import SwiftUI
 
-/// The record screen's hero in every recorder state. Clocks are frozen so the page reads the
-/// same on every run.
+/// Clocks are frozen. No meter here because the gallery has no audio input.
 struct RecorderGalleryPage: View {
     private static let now = Date(timeIntervalSince1970: 1_790_000_252)
 
     var body: some View {
         ScreenScaffold(title: "Synthetic recorder") {
+            GallerySection("Strip and row") {
+                RecorderView(
+                    label: "RM 7", complaint: "", mode: .ambient, encounter: 3,
+                    status: .recording(since: Self.now.addingTimeInterval(-252)), size: .strip, now: Self.now
+                )
+                RecorderView(
+                    label: "Hall 2", complaint: "", mode: .soloDictation, encounter: 1,
+                    status: .stopped(title: "Paused", reason: "Stopped when you switched patients"), size: .strip
+                )
+                RecorderView(
+                    label: "Patient 3", complaint: "", mode: .soloDictation, encounter: 1,
+                    status: .recording(since: Self.now.addingTimeInterval(-3_725)), size: .row, now: Self.now
+                )
+            }
             GallerySection("Recording") {
                 RecorderView(
                     label: "RM 7", complaint: "Chest pressure", mode: .ambient, encounter: 3,

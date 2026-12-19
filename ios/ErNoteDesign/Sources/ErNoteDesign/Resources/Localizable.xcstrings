@@ -2031,6 +2031,17 @@
         }
       }
     },
+    "recorder.input_level" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input level"
+          }
+        }
+      }
+    },
     "recorder.paused" : {
       "extractionState" : "manual",
       "localizations" : {
