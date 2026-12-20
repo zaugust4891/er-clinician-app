@@ -33,6 +33,27 @@ final class RecorderViewTests: XCTestCase {
     }
 
     #if os(iOS)
+    /// Measure a steady input at fixed text sizes. The live meter updates ten times per
+    /// second, so an audit that compares successive frames can miss the size change.
+    @MainActor
+    func testInputLevelGrowsWithTheRecorderAtLargestTextSize() {
+        let now = Date.now
+        func height(_ size: DynamicTypeSize, input: (@Sendable () -> Double?)?) -> CGFloat {
+            let view = RecorderView(
+                label: "RM 1", complaint: "Ankle pain", mode: .soloDictation, encounter: 1,
+                status: .recording(since: now.addingTimeInterval(-15)), now: now, inputLevel: input
+            )
+            return UIHostingController(rootView: view.dynamicTypeSize(size))
+                .sizeThatFits(in: CGSize(width: 343, height: 1600)).height
+        }
+        let standard = height(.large, input: nil)
+        let largest = height(.accessibility5, input: nil)
+        XCTAssertGreaterThan(largest, standard)
+        let meter = height(.large, input: { 0.5 }) - standard
+        XCTAssertGreaterThan(meter, 0)
+        XCTAssertGreaterThan(height(.accessibility5, input: { 0.5 }) - largest, meter)
+    }
+
     @MainActor
     func testStripPreservesTheTapTargetAndWrapsAtLargeSizes() {
         let now = Date.now

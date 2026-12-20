@@ -1153,14 +1153,55 @@ and it is needed before chart data and the note have much to show.
     combination sweep), WorkspaceModel, RecordCheck, BoardPresentation and
     WorkspacePresentation: 68 passed, 1 skipped. No UI test was run, because none uses the
     Debug preview menu.
-- [ ] **5.5.11 — Tests** (Claude). Hosted tests with the synthetic audio input for the
+- [x] **5.5.11 — Tests** (Claude). Hosted tests with the synthetic audio input for the
   pre-record check and the recorder presenter. UI tests for **path B** (consent declined → solo)
   and **path C** (pause, switch, return).
+  - `RecordCheckTests.testAmbientStartAndRevocationOnDeviceCore` runs the workspace command
+    against an isolated Rust store and a synthetic tone. Unknown and declined consent leave
+    the input unopened. After a grant, the presenter shows the segment's clock and Pause.
+    Revocation releases the input, clears the meter and clock, and blocks ambient Resume.
+  - **Path B** (`testPathBDeclineThenRecordSoloOnDeviceCore`, dark) checks the disabled
+    Record button and reason, takes the one-tap solo offer, verifies the decline is still
+    selected and records encounter 1 in solo mode.
+  - **Path C** (`testPathCSwitchPauseReturnAndResumeOnDeviceCore`, light) checks that the
+    second visit needs its own consent while the first still records. Switch and record
+    starts the second visit. After Pause and Select only, the first visit shows its switch
+    reason and retains its grant. Resume records encounter 2 on that visit.
+  - Both UI tests use `-ErNoteTestCore` and keep screenshots in the test result. The meter
+    exposes a frequently updated, read-only value. On iOS 27.2 the live text sweep reported
+    clipping across visibly intact labels. The two paths run the other accessibility checks
+    live. The existing fixture recorder runs the full audit in both appearances, and
+    `RecorderViewTests` measures the meter with steady input at standard and largest text.
 
 **Gate.** On the Simulator with the real core and synthetic audio: ambient cannot start without
 granted consent; decline offers solo and solo records; revoking consent while recording pauses
 it; switching patients pauses the first and never carries consent; a killed app relaunches to a
 recovery card, not a running clock. Paths B and C pass as UI tests.
+
+**Gate run (2026-12-20).** The 5.5 recording checks passed on iPhone 17 Simulator,
+iOS 27.2, Xcode 27.2 (27B52), with synthetic input. Both paths passed individually
+and in the full run. `testRelaunchRecoversTheEncounterWithoutRestartingTheMicrophone`
+verified recovery after termination and explicit Resume. No physical microphone was used.
+
+`bash scripts/check-apple-shell.sh` ran in a clean temporary checkout with the 5.5.11
+changes. The bridge check, design literal check, watchOS package build and all six
+Debug/Release builds passed. Design tests had 50 passes and two gallery skips. Hosted
+tests had 159 passes and six skips (physical device, microphone, scripted kill drill
+and three server drills). The UI suite had **44 passes and 10 failing cases**.
+
+- Two navigation tests passed on a targeted rerun after changing how they reach
+  rows behind the dock. `testMismatchCanPauseFromLockedChartWithoutSelectingIt`
+  uses the Signed filter. `testUnfinishedStopBlocksRecordingUntilSomeoneIsSelected`
+  scrolls the row clear of Add patient and verifies the chart before opening Switch.
+  The full suite was not repeated after these test-only changes.
+- Eight existing accessibility audits failed again on the same build. Dynamic Type
+  findings included the recording strip on the roster, offline board, consent sheet,
+  switch sheet, closeout, draft workspace, patient workspace and microphone refusal.
+  Clipping and contrast findings also remain open. See 5.10.2.
+- The [overall Step 5 gate](#step-5-gate-checklist) remains open. The local-server
+  lifecycle, result review, template persistence, separate export, account binding,
+  complete state and accessibility checks and Joey's walkthrough still need evidence.
+  The consent wording remains pending counsel review under R12.
 
 ### Substep 5.6 — Chart data and results
 

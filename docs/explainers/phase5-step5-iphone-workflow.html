@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One microphone, many visits · ER Note for iPhone · 5.2–5.5</title>
+<style>
+:root {
+  --ink:#142a32; --muted:#485e66; --rule:#c9d6d9; --teal:#00695e; --sea:#def2eb;
+  --blue:#384aa0; --ice:#e7ecff; --amber:#784704; --sand:#fff0d5; --live:#b12e3c;
+  --mono:ui-monospace,Menlo,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0; font:17px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:#f6f8f8}
+main,nav {max-width:1030px; padding:0 28px; margin:auto}
+nav {display:flex; flex-wrap:wrap; gap:8px 25px; padding-block:19px; font-size:.88rem}
+nav a {text-decoration:none; font-weight:650}
+header {padding:48px 0 30px}
+section {border-top:1px solid var(--rule); padding:46px 0}
+h1,h2,h3 {line-height:1.14; text-wrap:balance; margin:0 0 .5em; letter-spacing:-.03em}
+h1 {font-size:clamp(2.65rem,6vw,4.9rem); max-width:18ch}
+h2 {font-size:clamp(1.85rem,4vw,2.65rem)}
+h3 {font-size:1.38rem; margin-top:1.5em}
+p,li {max-width:76ch}
+p {margin:.7em 0 1em}
+a {color:var(--teal); text-underline-offset:3px; overflow-wrap:anywhere}
+a:hover {color:var(--blue)}
+.kicker, small, .eyebrow {font:600 .78rem/1.45 var(--mono); letter-spacing:.045em; text-transform:uppercase}
+.kicker {color:var(--teal); margin-bottom:14px}
+.intro {font-size:1.28rem; max-width:62ch}
+figure {margin:26px 0; border-radius:15px; background:white; border:1px solid var(--rule); padding:24px}
+figcaption,.caption,.links {font-size:.93rem; color:var(--muted); margin:15px 0 0; max-width:87ch}
+.links {display:flex; flex-wrap:wrap; column-gap:20px; row-gap:6px; align-items:baseline}
+.links a {font: .83rem/1.7 var(--mono)}
+code {font:.9em var(--mono); overflow-wrap:anywhere}
+b,strong {font-weight:680}
+.flow,.split,.tracks,.steps {display:grid; gap:14px}
+.flow {grid-template-columns:repeat(var(--n,3),minmax(0,1fr)); gap:30px; align-items:stretch}
+.flow>div,.box {padding:14px 16px; background:#ecf1f3; border-radius:9px; line-height:1.45; font-size:.97rem}
+.flow>div {position:relative}
+.flow>div:not(:last-child)::after {content:"→"; position:absolute; top:50%; right:-24px; transform:translateY(-50%); color:var(--muted); font:20px var(--mono)}
+.splitviews>div::after {display:none}
+.flow b,.box b {display:block; margin-bottom:4px}
+.swift {color:var(--blue); background:var(--ice)!important}
+.good {color:var(--teal); background:var(--sea)!important}
+.caution {color:var(--amber); background:var(--sand)!important}
+.split {grid-template-columns:1fr 1fr}
+.tracks {grid-template-columns:repeat(3,minmax(0,1fr)); margin:18px 0}
+.tracks b {display:block; font-size:1.4rem; margin:6px 0 0}
+.tracks small {letter-spacing:0}
+.tracks .on {color:var(--live); background:#fff0f0}
+.track {padding:15px 0; border-block:1px solid var(--rule); margin:20px 0}
+.trackline {display:grid; grid-template-columns:7rem repeat(5,1fr); align-items:center; gap:5px; font-size:.88rem; padding:4px 0; text-align:center}
+.trackline>span {background:#edf2f3; padding:10px 2px; border-radius:5px}
+.trackline>b {text-align:left}
+.trackline .active {color:white; background:var(--teal)}
+.trackline .solo {color:white; background:var(--blue)}
+.trackline .now {outline:2px solid var(--ink); outline-offset:1px}
+.buttons {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+button,select {line-height:1.4; font-family:inherit; font-weight:600; font-size:.94rem; border:1px solid #97acaf; border-radius:8px; background:white; color:var(--ink); padding:11px 15px; cursor:pointer; max-width:100%}
+button:enabled:hover,select:hover {background:var(--sea); color:var(--ink)}
+button:disabled {opacity:.5; cursor:default}
+button.primary {background:var(--teal); color:white; border-color:var(--teal)}
+:focus-visible {outline:3px solid #a05600; outline-offset:3px}
+#position {margin-left:auto; color:var(--muted)}
+#story h3 {margin:20px 0 8px}
+#detail {min-height:4.9em}
+#write {font:.9rem/1.6 var(--mono); overflow-wrap:anywhere}
+#switchResult {margin-top:17px}
+#switchResult p {margin:.3rem 0}
+#switchResult b {display:inline}
+table {width:100%; font-size:.95rem; line-height:1.48; border-collapse:collapse; margin:20px 0; text-align:left; background:white}
+td,th {padding:12px 14px; vertical-align:top; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
+th {background:#e4ecee}
+td:first-child {font-weight:620}
+.steps {gap:0; counter-reset:step; list-style:none; margin:0; padding:0}
+.steps li {position:relative; padding:0 0 22px 48px; max-width:90ch}
+.steps li:last-child {padding-bottom:0}
+.steps li::before {counter-increment:step; content:counter(step); position:absolute; left:0; top:0; border-radius:50%; width:31px; height:31px; text-align:center; color:white; background:var(--teal); font:600 .9rem/31px var(--mono)}
+.steps li:not(:last-child)::after {content:""; position:absolute; top:31px; bottom:0; left:15px; border-left:1px solid #87bcb6}
+.steps li p {margin:3px 0 0}
+.loop {text-align:center; color:var(--teal); margin:12px 0; font-weight:600}
+.loop:last-child {margin-bottom:0}
+.callout {border-left:4px solid var(--teal); padding:6px 0 6px 18px; margin:25px 0; max-width:77ch}
+.chunks {display:grid; grid-template-columns:30fr 30fr 14fr; gap:5px; font-size:.92rem; text-align:center}
+.chunks div {border-radius:6px; padding:12px; line-height:1.4}
+.chunks div:last-child {border:1px dashed var(--amber)}
+.chunks b {display:block; white-space:nowrap}
+footer {padding-bottom:60px; font-size:.9rem; color:var(--muted)}
+@media(max-width:750px) {
+  main,nav {padding-inline:17px}
+  section {padding:32px 0}
+  header {padding:22px 0}
+  figure {padding:15px}
+  .flow,.split {grid-template-columns:1fr}
+  .flow>div:not(:last-child)::after {content:"↓"; right:50%; top:calc(100% + 15px); transform:translate(50%,-50%)}
+  .tracks {gap:5px}
+  .tracks .box {padding:10px 6px}
+  .tracks b {font-size:1rem}
+  .tracks small,#position {font-size:.7rem}
+  .trackline {grid-template-columns:3.3rem repeat(5,minmax(0,1fr)); font-size:.74rem}
+  td,th {padding:9px 7px; font-size:.84rem}
+  .steps li {padding-left:40px}
+  .chunks {font-size:.81rem}
+  #detail {min-height:auto}
+}
+@media print {
+  body {background:white; font-size:11pt}
+  nav,.buttons,select,label[for=scenario] {display:none}
+  figure,table,h2,h3 {break-inside:avoid}
+  h2,h3 {break-after:avoid}
+  section,header {padding:18px 0}
+}
+</style>
+</head>
+<body>
+<nav aria-label="Guide"><a href="#shift">Walk through a shift</a><a href="#shell">5.2 Architecture</a><a href="#board">5.3 Board</a><a href="#chart">5.4 Chart</a><a href="#capture">5.5 Capture</a><a href="#merge">Note assembly</a><a href="#coverage">Tests</a></nav>
+<main>
+<header>
+<div class="kicker">ER Note for iPhone &nbsp; / &nbsp; Phase 5 · Step 5 · 5.2–5.5</div>
+<h1>One microphone, many visits</h1>
+<p class="intro">You’re recording Room 7. You open Room 4’s chart to check a result. Who gets the next sentence? <strong>Room 7.</strong> Changing charts moves the screen. Moving the microphone takes a separate command.</p>
+<p>That distinction connects four pieces of the app. The shell keeps track of what you’re looking at. The board organizes the shift. The chart brings one visit’s encounters together. The recorder controls which encounter receives audio and how it ends.</p>
+</header>
+<section id="shift">
+<div class="kicker">Interactive walkthrough</div>
+<h2>Follow two visits through one shift</h2>
+<p>Start with two visits registered locally and Room 7’s ambient consent granted. Step through the example to see when the chart, selection and microphone diverge. The room labels stand in for unique visit IDs.</p>
+<figure id="story">
+<div class="buttons"><button id="back">← Back</button><button class="primary" id="next">Next step →</button><small id="position"></small></div>
+<div aria-live="polite" aria-atomic="true">
+<h3 id="action"></h3>
+<div class="tracks">
+<div class="box swift"><small>Viewing</small><b id="view"></b></div>
+<div class="box"><small>Selected</small><b id="selected"></b></div>
+<div class="box" id="micBox"><small>Recording</small><b id="mic"></b></div>
+</div>
+<p id="detail"></p>
+<div id="write" class="box good"></div>
+</div>
+<div class="track" aria-label="Audio timeline. Room 7 records twice with Room 4 solo dictation in between.">
+<div class="trackline"><b>Room 7</b><span class="active">E1</span><span class="active">E1</span><span>Off</span><span>Off</span><span class="active">E2</span></div>
+<div class="trackline"><b>Room 4</b><span>Off</span><span>Off</span><span class="solo">E1</span><span>Off</span><span>Off</span></div>
+</div>
+<figcaption>Each column shows a moment in the example. The outline follows your step. E1 and E2 are encounters within a visit. This is a scripted explanation of the code, with no access to the microphone or patient data.</figcaption>
+</figure>
+<p><strong>A visit lasts across the ED stay.</strong> Each time recording starts, the phone opens a new encounter within that visit. Each encounter can contain several short audio files. Room 7 finishes this example with two encounters and one evolving note. Room 4 has its own encounter and its own note.</p>
+</section>
+<section id="shell">
+<div class="kicker">5.2 &nbsp; / &nbsp; Shell, state and testing</div>
+<h2>How a tap becomes a saved fact</h2>
+<p>SwiftUI draws the screens. The Rust device core owns the local shift and enforces the rules for changing it. Their contract works in two directions. Swift asks for a change, then reads back the facts the device can confirm.</p>
+<figure>
+<div class="eyebrow">Command · Add Room 4</div>
+<div class="flow" style="margin-top:14px">
+<div class="swift"><b>AddPatientSheet</b>Collect a complaint and optional room. Pass the tap to WorkspaceModel.</div>
+<div class="swift"><b>RustDeviceService</b>Queue the local operation. Call addPatient through the Swift–Rust bridge.</div>
+<div class="good"><b>DeviceCore</b>Validate, create a visit ID and commit the updated shift to SQLite.</div>
+</div>
+<p class="loop">↓ Rust returns the saved visit ID. Swift reads the updated state. ↓</p>
+<div class="flow">
+<div class="good"><b>Rust views</b>Provide roster, note, context, audio and sync information through typed records.</div>
+<div class="swift"><b>DeviceSnapshot</b>Collect those records into one Swift value for the app to read.</div>
+<div class="swift"><b>BoardPresentation</b>Derive rows and counts. SwiftUI redraws the board with Room 4.</div>
+</div>
+<figcaption>Both rows read left to right. Blue identifies Swift code. Green identifies Rust and local persistence. Creating a patient works without a server round trip.</figcaption>
+</figure>
+<h3>What the bridge added</h3>
+<p>The bridge uses UniFFI, which generates Swift calls and data types from Rust definitions. Interface version 5 exposes enough detail for Swift to explain a visit. A section carries its text, version, generation time and source encounter IDs. An encounter carries its number, mode, times, audio status and separate flags for transcript and summary. The service also reads the last successful sync time and the patient’s latest activity.</p>
+<p>A <strong>snapshot</strong> here means the app’s current view of the device. The service assembles it from several reads. A <strong>presenter</strong> is a calculation on that data. For example, given a snapshot with five visits, two awaiting review, the board can calculate “Needs review · 2” without saving anything. A background update can also trigger a fresh read through the change listener.</p>
+<table>
+<thead><tr><th>Question</th><th>Owner</th><th>What survives relaunch?</th></tr></thead>
+<tbody>
+<tr><td>Which chart and tab am I reading?</td><td>Swift Router, keyed by visit ID</td><td>Tab choices last for this app session.</td></tr>
+<tr><td>Which patient is selected?</td><td>Rust shift metadata</td><td>The saved selection on the open shift.</td></tr>
+<tr><td>Who is recording?</td><td>Device recorder state and Swift audio adapter</td><td>An unfinished segment becomes interrupted. Recovery requires a deliberate action.</td></tr>
+<tr><td>What is in the note?</td><td>Rust PatientNote, reconstructed from the event history</td><td>Saved events, including the boundaries of each encounter.</td></tr>
+</tbody>
+</table>
+<h3>Why the screens can be tested independently</h3>
+<p><code>DeviceService</code> gives the screens one interface. A Debug fixture can supply a carefully chosen situation such as a stale draft. The real service can run against an isolated store with synthetic speech. The first option tests what the screen says. The second exercises real persistence, capture and relaunch. A capabilities value tells the UI which operations the service supports.</p>
+<p>Local operations use a serial queue, and network work has a separate queue. The model associates errors with an action and, where relevant, a visit ID. A failure to start Room 4’s microphone belongs to that recording action. Swift also guards against overlapping recording commands, since every chart shares the same microphone.</p>
+<div class="links"><b>Trace the code</b>
+<a href="../../ios/ErNote/State/Router.swift">Router.swift</a>
+<a href="../../ios/ErNote/State/WorkspaceModel.swift">WorkspaceModel.swift</a>
+<a href="../../ios/ErNoteKit/Sources/ErNoteKit/RustDeviceService.swift">RustDeviceService.swift</a>
+<a href="../../crates/er-ffi/src/device.rs">er-ffi/device.rs</a>
+<a href="../../crates/er-device/src/views.rs">views.rs</a></div>
+</section>
+<section id="board">
+<div class="kicker">5.3 &nbsp; / &nbsp; Shift board</div>
+<h2>One roster answers three questions</h2>
+<p>The board, switch sheet and closeout all start from the same visits. Each gives the same roster a different meaning. Imagine a five-patient shift with one signed note, one finalizing, one pending sign-off, one between encounters and one newly registered.</p>
+<figure>
+<div class="box" style="text-align:center"><b>Open shift · 5 visits</b>Each row combines a visit ID, room, complaint, phase, activity and processing status.</div>
+<div class="loop">↓ &nbsp; Three views of the same shift &nbsp; ↓</div>
+<div class="flow splitviews">
+<div class="swift"><b>Board</b>All 5 · Needs review 2 · Signed 1. Filtering keeps the original order and the shift totals.</div>
+<div class="swift"><b>Switch sheet</b>Exclude the selected patient. Put the current chart first when eligible, then recent visits. Keep the list still while open.</div>
+<div class="swift"><b>Closeout</b>Signed 1 · Unsigned 4. If two patients are processing, they are already among those five.</div>
+</div>
+<figcaption>“Needs review” includes Finalizing and Pending sign-off. An unsigned note can still be too early for review. Processing is an additional property of a patient.</figcaption>
+</figure>
+<h3>How the board picks a status</h3>
+<p>Suppose Room 7’s first encounter has a transcript waiting to be merged and its second has a missing audio chunk. The row gives the audio issue priority and counts the other pending encounter. Among equally urgent encounters, the oldest comes first. The patient contributes at most one to the processing total. The device-wide upload count belongs in the sync summary.</p>
+<p>The same distinction applies to timing. A queued change means the device has work to send. A successful sync time advances only when a pass verifies that deliveries have cleared. The manual sync action also checks the connection configuration, retry time and recorder state. Recording and an unfinished stop block a new sync connection.</p>
+<h3>What changes when you tap</h3>
+<table>
+<thead><tr><th>Action</th><th>Effect on the shift and microphone</th></tr></thead>
+<tbody>
+<tr><td>Create only</td><td>Save the new visit locally and return to All. The room may be blank. The form checks the complaint and room limits in UTF-8 bytes, 1,024 and 128 respectively.</td></tr>
+<tr><td>Create and record</td><td>Use the saved visit ID to open that chart and its consent sheet. The existing recording can continue through setup.</td></tr>
+<tr><td>Open a chart</td><td>Change the navigation path. Read another patient’s chart while recording continues.</td></tr>
+<tr><td>Select only</td><td>When selecting a different patient, Rust stops the previous recording with the reason <code>patient_switch</code>, then saves the new selection. The microphone stays off.</td></tr>
+<tr><td>Switch and record</td><td>Check the destination, select it, then attempt a new recording. The failure cases are illustrated below.</td></tr>
+<tr><td>End shift</td><td>Show the complete roster, flag outstanding work, and name unsigned notes by count. On successful close, Rust stops active capture, saves the end time and clears the selection. Signing remains a separate note action.</td></tr>
+</tbody>
+</table>
+<p>A signed note with an audio problem can still appear under outstanding work. Closeout directs an interrupted or unfinished stop to Overview for recovery. Other outstanding rows lead to Note for review.</p>
+<div class="links"><b>Trace the code</b>
+<a href="../../ios/ErNote/State/BoardPresentation.swift">BoardPresentation.swift</a>
+<a href="../../ios/ErNote/State/SwitchPresentation.swift">SwitchPresentation.swift</a>
+<a href="../../ios/ErNote/State/CloseoutPresentation.swift">CloseoutPresentation.swift</a>
+<a href="../../crates/er-device/src/sync_core.rs">sync_core.rs</a></div>
+</section>
+<section id="chart">
+<div class="kicker">5.4 &nbsp; / &nbsp; Patient workspace</div>
+<h2>One visit can be in several states at once</h2>
+<p>Room 7’s first conversation has just ended. The note is <strong>Idle</strong>, the recorder is <strong>Paused</strong>, and the encounter is <strong>Waiting to upload</strong>. Each word answers a different question. Using one status for all three would make a pause look like a finished note.</p>
+<figure>
+<div class="eyebrow">Three independent questions after Pause</div>
+<div class="tracks">
+<div class="box swift"><small>Where is the note?</small><b>Idle</b>Between encounters. The patient can return for a re-evaluation.</div>
+<div class="box good"><small>Is the mic on?</small><b>Paused</b>The encounter has a saved end. Resume creates a new one.</div>
+<div class="box caution"><small>Where is the audio?</small><b>Queued</b>The phone has audio and still needs to upload it.</div>
+</div>
+<figcaption>Step 5.5.10 removed a generic “waiting” recorder state. The app can describe exactly which operation is waiting.</figcaption>
+</figure>
+<h3>How one chart organizes the visit</h3>
+<p>The header keeps the room, chief complaint, note phase, consent and elapsed time together. The router remembers each visit’s tab while the app is open. If another patient is recording, all three tabs show a mismatch warning. The comparison uses visit IDs, so even identical room labels can be distinguished by roster position.</p>
+<div class="split">
+<div class="box"><b>Overview</b>Read the history of present illness (HPI) so far. Check results, medications, diagnoses and disposition. Follow each encounter’s duration, mode, progress and section references.</div>
+<div class="box"><b>Chart data and Note</b>The Chart data count adds objective items, reviewed data and pasted context. The Note count is the number of generated sections. A visit with three encounters can still have just one HPI.</div>
+</div>
+<h3>How the main button is chosen</h3>
+<p><code>WorkspaceActions</code> checks the recorder first. An interruption calls for recovery. A live recording calls for Pause. A pending stop keeps Pause available to finish saving. Otherwise, the note phase supplies the next action. The dock applies one more check for screens available in this build.</p>
+<figure>
+<div class="eyebrow">Note lifecycle in Rust</div>
+<div class="flow" style="margin-top:14px">
+<div><b>Registered</b>New visit</div><div class="swift"><b>Encountering</b>Encounter open</div><div class="good"><b>Idle</b>Between encounters</div>
+</div>
+<p class="loop">↶ &nbsp; Another start from Idle or Finalizing returns to Encountering.</p>
+<div style="text-align:center;margin:16px 0">From Idle, a successful MDM generation advances the note ↓</div>
+<div class="flow">
+<div><b>Finalizing</b>Review the draft</div><div><b>Pending sign-off</b>Ready for signature</div><div class="good"><b>Signed</b>Locked</div>
+</div>
+<figcaption>The diagram shows the domain transitions, including actions whose iPhone screens are still pending. MDM means medical decision making. Recording again after a draft reopens the encounter cycle.</figcaption>
+</figure>
+<table>
+<thead><tr><th>Condition</th><th>What the workspace prioritizes</th></tr></thead>
+<tbody>
+<tr><td>Registered</td><td>Record, subject to consent and eligibility. Add data is available through the chart. Data entry by itself leaves the visit Registered.</td></tr>
+<tr><td>Encountering elsewhere</td><td>An open encounter on another device blocks starting a second one. The local recording clock depends on this phone’s recorder.</td></tr>
+<tr><td>Idle, no usable input yet</td><td>Resume. A scratch note or pasted context alone does not satisfy the MDM input check.</td></tr>
+<tr><td>Idle with usable input</td><td>Generate MDM. An HPI, objective item, reviewed data or disposition qualifies. The iPhone action remains disabled in this build.</td></tr>
+<tr><td>Finalizing</td><td>Review draft opens the note to read. Advancing it to sign-off is a separate decision.</td></tr>
+<tr><td>Pending sign-off or Signed</td><td>The rules choose Sign or Copy note respectively. Those dock actions, Share and saved prompts still await their screens. Both phases block recording.</td></tr>
+</tbody>
+</table>
+<p class="callout"><strong>Why this matters for the paste-only workflow.</strong> A clinician can add chart data to a new visit. The current MDM path also requires Idle. The plan identifies the Registered-to-MDM path as future work. A populated chart alone cannot take that route yet.</p>
+<p>“Changes since this draft” also has a specific boundary. Using sample data, Overview can put a late result and a new encounter above the earlier timeline. The live adapter still needs the core to supply the list. Comparing timestamps in Swift would be misleading when a sample was drawn before the draft and resulted afterward.</p>
+<div class="links"><b>Trace the code</b>
+<a href="../../ios/ErNote/State/WorkspaceActions.swift">WorkspaceActions.swift</a>
+<a href="../../ios/ErNote/State/WorkspacePresentation.swift">WorkspacePresentation.swift</a>
+<a href="../../ios/ErNote/Screens/Patient/PatientWorkspace.swift">PatientWorkspace.swift</a>
+<a href="../../crates/er-domain/src/state.rs">state.rs</a></div>
+</section>
+<section id="capture">
+<div class="kicker">5.5 &nbsp; / &nbsp; Consent, capture and recovery</div>
+<h2>When does the microphone actually move?</h2>
+<p>Consent belongs to a visit. The app distinguishes unknown, granted, declined and revoked. Ambient capture needs a current grant. Solo dictation lets the clinician speak separately when ambient recording is unavailable. Choosing solo changes the capture mode. The patient’s answer stays on the record.</p>
+<p>Each saved answer carries its time, actor scope, wording version and revision. The core checks the expected revision before accepting a change. Each recording segment keeps the mode and consent revision it started under. A clinician can prepare Room 4 while Room 7 records, but Room 7’s running segment keeps its original mode. Saving a non-granted answer for a running visit triggers a pause in either mode.</p>
+<figure>
+<div class="kicker">Try a switch from Room 7 to Room 4</div>
+<label for="scenario"><b>Choose what happens</b></label>
+<div style="margin:10px 0 20px"><select id="scenario">
+<option value="ok">Room 4 is eligible</option>
+<option value="consent">Room 4 needs ambient consent</option>
+<option value="mic">iOS refuses the microphone check</option>
+<option value="storage">Storage check fails after selection</option>
+<option value="changed">The live patient changes before the tap</option>
+</select></div>
+<ol class="steps" id="checks">
+<li><b>Check the intended visit and current recorder</b><p>Confirm the shift, patient, expected live patient, note phase, recording capability and consent.</p></li>
+<li><b>Ask iOS for microphone access</b><p>Read the state again after the permission prompt. The clinician may have left it open for a while.</p></li>
+<li><b>Select Room 4</b><p>Rust pauses Room 7 and saves the new selection. This is the point where the previous recording ends.</p></li>
+<li><b>Check again and start</b><p>Recheck Room 4 on the refreshed snapshot. The service checks disk space and microphone readiness. Rust enforces capture rules and starts the adapter.</p></li>
+</ol>
+<div class="box" id="switchResult" aria-live="polite"></div>
+<figcaption>The highlighted step determines this outcome. The switch sheet can route missing consent straight to setup. The model repeats checks for other entry points and for changes while an action is in progress.</figcaption>
+</figure>
+<p><strong>Why repeat the checks?</strong> A prompt can delay a tap, and selecting a patient can itself change the situation. The first check protects the previous recording. The last check protects the destination. Selection and the new start are separate operations, so the app has to report a successful selection followed by a failed start.</p>
+<h3>What Record and Pause save</h3>
+<figure>
+<div class="flow">
+<div class="swift"><b>Swift audio adapter</b>Start input for a fresh segment ID supplied by Rust.</div>
+<div class="good"><b>SQLite transaction</b>Save the segment metadata and AudioStarted together. Both carry the same encounter ID.</div>
+<div><b>In-memory note</b>Apply the saved event, increment the encounter count and open the timeline entry.</div>
+</div>
+<p class="loop">↓ &nbsp; Microphone samples arrive while the encounter is open. &nbsp; ↓</p>
+<div class="flow">
+<div class="swift"><b>Pause input</b>Finish the last file and hand it over to the core.</div>
+<div class="good"><b>SQLite transaction</b>Save the stop time and reason alongside AudioStopped for the existing ID.</div>
+<div><b>In-memory note</b>Close that encounter, return to Idle and show the processing detail.</div>
+</div>
+<figcaption>The database transaction covers device metadata and the corresponding clinical event. Audio bytes live in files. The recorder and database have separate failure handling.</figcaption>
+</figure>
+<p>If the start transaction fails, Rust attempts to stop the adapter. If a stop cannot finish, Rust retains the original stop event ID, time and proposed state. The Swift pause method retries once. A stop still pending blocks unrelated saves until that boundary is committed. A later retry completes the same stop.</p>
+<p>The screen reads a real level from the mono samples fed to the encoder, updated at most ten times per second. The clock comes from the open segment’s start time. The persistent strip can take you back to the live recorder or show the latest local pause and reason. Opening the strip by itself never starts capture.</p>
+<h3>What if the app is killed at 74 seconds?</h3>
+<p>Consider an illustrative run with two finished 30-second files and 14 seconds in a file still being written. The recorder uses AAC-LC at 16 kHz mono. It closes each file and renames it from <code>.partial</code> to <code>.m4a</code> before handing it off.</p>
+<figure>
+<div class="chunks">
+<div class="good"><b>0–30 s</b>Saved file</div>
+<div class="good"><b>30–60 s</b>Saved file</div>
+<div class="caution"><b>60–74 s</b>Partial</div>
+</div>
+<p class="loop">↓ &nbsp; Relaunch finds an open encounter and marks it interrupted.</p>
+<div class="split">
+<div class="box good"><b>Recover recording</b>Ingest completed audio, find the last accepted end time and close this encounter at 60 seconds. The microphone stays off.</div>
+<div class="box caution"><b>Resume separately</b>Open a new encounter with its own ID. The unfinished tail from the first encounter may be lost. Earlier audio issues remain visible.</div>
+</div>
+<figcaption>These times illustrate the algorithm. The app cannot measure the missing tail from its encounter snapshot. With zero accepted chunks, recovery uses the segment start as the boundary.</figcaption>
+</figure>
+<p>An ordinary call or input change can give the recorder a chance to close its file and report a pause reason. An abrupt termination leaves the app to reconstruct the end from saved evidence. Using the relaunch time would count every minute the app was closed as recorded audio.</p>
+<div class="links"><b>Trace the code</b>
+<a href="../../ios/ErNote/State/RecordCheck.swift">RecordCheck.swift</a>
+<a href="../../ios/ErNote/State/ConsentPresentation.swift">ConsentPresentation.swift</a>
+<a href="../../crates/er-device/src/core.rs">DeviceCore</a>
+<a href="../../crates/er-store/src/device.rs">SQLite commit</a>
+<a href="../../ios/ErNoteKit/Sources/ErNoteKit/ChunkRecorder.swift">ChunkRecorder.swift</a>
+<a href="../../crates/er-device/src/audio_core.rs">audio_core.rs</a></div>
+</section>
+<section id="merge">
+<div class="kicker">Across all four steps</div>
+<h2>How two recordings become one note</h2>
+<p>After a pause, the encounter detail exposes four milestones. The iPhone displays evidence from the audio records and the note. The existing sync and worker code does the work behind those labels when the service is connected.</p>
+<figure>
+<div class="flow" style="--n:4">
+<div><b>Recorded</b>The phone has saved audio for this encounter.</div>
+<div><b>Uploaded</b>The audio has reached the server-side upload path.</div>
+<div class="swift"><b>Transcribed</b>The encounter has an assembled transcript.</div>
+<div class="good"><b>Merged</b>A section history entry outside MDM references this encounter.</div>
+</div>
+<figcaption>A chunk can finish transcription before the encounter transcript exists. A gap can coexist with a partial transcript and a merged summary. Detail preserves both facts.</figcaption>
+</figure>
+<p>For a patient with pending events, sync sends the encounter boundaries before sending that patient’s audio. The server worker assembles the transcript, scrubs it for summarization and supplies the existing note sections along with the new transcript. Returning events update the phone’s local view.</p>
+<figure>
+<div class="eyebrow">Room 7 · Example with two successive summaries</div>
+<div class="flow" style="margin-top:15px">
+<div class="swift"><b>Encounter 1</b>Initial conversation → transcript 1</div>
+<div><b>First summary</b>Transcript 1 plus the current sections</div>
+<div class="good"><b>HPI · first version</b>Initial history. Source ID points to encounter 1.</div>
+</div>
+<p class="loop">↓ &nbsp; The next summary receives the existing HPI as context. &nbsp; ↓</p>
+<div class="flow">
+<div class="swift"><b>Encounter 2</b>Re-evaluation → transcript 2</div>
+<div><b>Second summary</b>Transcript 2 plus the existing sections</div>
+<div class="good"><b>HPI · revised version</b>Can retain the initial history and add the update. Worker supplies source ID 2.</div>
+</div>
+<figcaption>Room 4’s dictation has a separate patient ID and event history. Its position between the two conversations on the clock does not make it part of Room 7’s note.</figcaption>
+</figure>
+<p>When Rust applies <code>EncounterSummarized</code>, it replaces only the supplied HPI, review of systems and exam fields. Earlier versions remain in section history. The MDM and disposition have their own events, so a re-evaluation can update the history while the earlier MDM still needs review.</p>
+<p class="callout"><strong>What the source labels can tell you.</strong> “Merged” checks the entire section history. The current section card reads only the newest version’s source IDs. The server worker passes the encounter it just processed. An earlier encounter can therefore show “Merged” even when the latest HPI lists only the later encounter. The recorded IDs alone cannot trace every sentence back through prior summaries.</p>
+<div class="links"><b>Trace the code</b>
+<a href="../../ios/ErNote/State/EncounterDetailPresentation.swift">EncounterDetailPresentation.swift</a>
+<a href="../../crates/er-server/src/worker.rs">worker.rs</a>
+<a href="../../crates/er-domain/src/replay.rs">replay.rs</a>
+<a href="../../crates/er-domain/src/note.rs">note.rs</a>
+<a href="../../crates/er-device/src/core.rs">note_view</a></div>
+</section>
+<section id="coverage">
+<div class="kicker">Implementation status &nbsp; / &nbsp; 6428b1c</div>
+<h2>What the tests establish</h2>
+<p>These are examples from the checked-in tests and recorded runs. Tests with fixture data check presentation. Tests with the real core and synthetic speech also exercise the bridge and local storage. A physical microphone run is a separate check.</p>
+<table>
+<thead><tr><th>Question</th><th>Where to look</th></tr></thead>
+<tbody>
+<tr><td>Does the shift survive a restart?</td><td><a href="../../ios/ErNoteUITests/ShellTests.swift">ShellTests.swift</a> · <code>testTwoPatientShiftSurvivesRelaunchOnDeviceCore</code> reopens the same store during and after the shift.</td></tr>
+<tr><td>Can a delayed tap stop the wrong visit?</td><td><a href="../../ios/ErNoteTests/SwitchPatientTests.swift">SwitchPatientTests.swift</a> changes the live patient while a sheet is open and checks refusal. It also makes the destination ineligible after selection.</td></tr>
+<tr><td>Is the right action shown?</td><td><a href="../../ios/ErNoteTests/WorkspaceActionsTests.swift">WorkspaceActionsTests.swift</a> sweeps combinations of note, recorder, consent and capabilities. <a href="../../ios/ErNoteTests/WorkspacePresentationTests.swift">WorkspacePresentationTests.swift</a> checks counts, duplicate labels and mismatches.</td></tr>
+<tr><td>What if consent is declined?</td><td><a href="../../ios/ErNoteUITests/ShellTests.swift">ShellTests.swift</a> · <code>testDeclinedPatientIsRecordedSoloWhileAnotherRecordsOnDeviceCore</code> exercises preparation and handoff with the real core.</td></tr>
+<tr><td>Does recovery restart the microphone?</td><td><a href="../../ios/ErNoteUITests/ShellTests.swift">ShellTests.swift</a> · <code>testRelaunchRecoversTheEncounterWithoutRestartingTheMicrophone</code> checks the interrupted case. <a href="../../ios/ErNoteTests/EncounterDetailTests.swift">EncounterDetailTests.swift</a> covers saved, missing and partial audio.</td></tr>
+</tbody>
+</table>
+<p>The implementation checklist marks 5.2 through 5.4 and 5.5.1 through 5.5.10 complete. The combined 5.5.11 test step and physical microphone verification remain open. The consent wording is still versioned for development. The live changes-since-draft list and the later iPhone generation, sign and export screens are separate work.</p>
+<div class="links"><a href="../planning/phase5/phase5-step5-implementation-steps.md">Implementation plan and test records</a><a href="../ops/phase5-step5-3-phone-test.md">Board and closeout phone drill</a><a href="phase5-step2-device-core.html">Earlier device core guide</a></div>
+</section>
+<footer><a href="#shift">↑ Return to the two-patient walkthrough</a></footer>
+</main>
+<script>
+const story = [
+  {
+    title: "Record the first encounter in Room 7", view: 7, selected: 7, mic: 7, column: 1,
+    detail: "The clinician starts ambient capture with consent granted. Room 7 is selected, the recorder runs, and the note enters Encountering. Room 4 has no encounters yet.",
+    change: "Room 7 · AudioStarted → encounter 1"
+  },
+  {
+    title: "Open Room 4’s chart", view: 4, selected: 7, mic: 7, column: 2,
+    detail: "The router opens Room 4. The warning and recording strip identify Room 7 as live. A sentence spoken now still belongs to Room 7.",
+    change: "Navigation only · no device command"
+  },
+  {
+    title: "Try to switch without Room 4’s consent", view: 4, selected: 7, mic: 7, column: 2,
+    detail: "The switch sheet sends you to Room 4’s consent controls. Room 7 is still recording. The switch has stopped at the eligibility check.",
+    change: "Consent sheet opens · no selection change"
+  },
+  {
+    title: "Record a decline and choose solo dictation", view: 4, selected: 7, mic: 7, column: 2,
+    detail: "Room 4’s answer and capture mode save independently. Choosing solo prepares that visit. Wait for the actual handoff before dictating.",
+    change: "Room 4 · consent = declined · mode = solo"
+  },
+  {
+    title: "Switch and record for Room 4", view: 4, selected: 4, mic: 4, column: 3,
+    detail: "The microphone check succeeds. Selection closes Room 7’s encounter. The app checks Room 4 again and starts solo capture. Only Room 4 receives the dictation.",
+    change: "Room 7 · AudioStopped → select Room 4 → Room 4 · AudioStarted"
+  },
+  {
+    title: "Pause the dictation", view: 4, selected: 4, mic: null, column: 4,
+    detail: "The last file is closed. Room 4 stays selected, and encounter detail shows what has been saved. The phone can now begin a sync pass if configured and eligible.",
+    change: "Room 4 · AudioStopped → encounter 1 closed"
+  },
+  {
+    title: "Return to Room 7 for a re-evaluation", view: 7, selected: 4, mic: null, column: 4,
+    detail: "Opening the chart restores Room 7’s tab. Room 4 remains selected. Neither patient is recording. Room 7’s first encounter is still on its timeline.",
+    change: "Navigation only · Room 7 has one closed encounter"
+  },
+  {
+    title: "Resume for Room 7", view: 7, selected: 7, mic: 7, column: 5,
+    detail: "With Room 7 still eligible, Resume selects the visit and starts a new encounter. Its fresh ID keeps the two conversations separate in the timeline while the visit ID connects both to the same note.",
+    change: "Room 7 · AudioStarted → encounter 2 · same visit"
+  }
+];
+const outcomes = {
+  ok: [3, "Room 4 selected · Room 4 recording", "Both operations succeeded. The next sentence belongs to Room 4."],
+  consent: [0, "Room 7 selected · Room 7 recording", "Open Room 4’s consent sheet. The clinician can prepare solo dictation here."],
+  mic: [1, "Room 7 selected · the switch sends no stop", "The permission refusal ends this attempt before selection. It does not record a patient consent decision."],
+  storage: [3, "Room 4 selected · microphone off", "The prior stop is already saved. The app names the Room 7 recording that stopped and explains why Room 4 could not start."],
+  changed: [0, "The newer recording continues", "The sheet expected Room 7. Another patient has since become live, so the outdated action is refused before selection."]
+};
+const element = id => document.getElementById(id);
+let current = 0;
+function renderStory() {
+  const step = story[current];
+  element("position").textContent = (current + 1) + " / " + story.length;
+  element("back").disabled = current === 0;
+  element("next").textContent = current === story.length - 1 ? "Start over" : "Next step →";
+  element("action").textContent = step.title;
+  for (const key of ["view", "selected", "mic"]) {
+    element(key).textContent = step[key] ? "Room " + step[key] : "Off";
+  }
+  element("micBox").classList.toggle("on", Boolean(step.mic));
+  element("detail").textContent = step.detail;
+  element("write").textContent = step.change;
+  for (const row of document.querySelectorAll(".trackline")) {
+    Array.from(row.children).forEach((cell, index) => cell.classList.toggle("now", index === step.column));
+  }
+}
+function showOutcome() {
+  const scenario = element("scenario").value;
+  const [step, title, description] = outcomes[scenario];
+  const tone = scenario === "ok" ? "good" : "caution";
+  Array.from(element("checks").children).forEach((item, index) => {
+    item.className = index === step ? tone : "";
+  });
+  const result = element("switchResult");
+  result.className = "box " + tone;
+  const heading = document.createElement("b");
+  heading.textContent = title;
+  const paragraph = document.createElement("p");
+  paragraph.textContent = description;
+  result.replaceChildren(heading, paragraph);
+}
+element("back").addEventListener("click", () => {
+  current = Math.max(0, current - 1);
+  renderStory();
+});
+element("next").addEventListener("click", () => {
+  current = (current + 1) % story.length;
+  renderStory();
+});
+element("scenario").addEventListener("change", showOutcome);
+renderStory();
+showOutcome();
+</script>
+</body>
+</html>

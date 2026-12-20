@@ -693,8 +693,16 @@ final class ShellTests: XCTestCase {
             // Open from a chart: at the largest size the board's second action follows the roster.
             let chart = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
             XCTAssertTrue(chart.waitForExistence(timeout: 10))
-            if size != "L" { app.swipeUp() }
+            // The second row can be taller than half the screen. A single fast swipe
+            // can pass it entirely, or leave its tap point under Add patient.
+            let dock = app.buttons["Add patient"]
+            for _ in 0..<6 where chart.frame.midY >= dock.frame.minY {
+                app.swipeUp(velocity: .slow)
+            }
+            XCTAssertTrue(chart.isHittable)
+            XCTAssertLessThan(chart.frame.midY, dock.frame.minY)
             chart.tap()
+            XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
             let row = openSwitcher(app).firstMatch
             let record = switchAndRecord(app)
             for _ in 0..<6 where row.frame.midY > record.frame.minY { app.swipeUp() }
@@ -906,7 +914,110 @@ final class ShellTests: XCTestCase {
         room.typeText(label)
         waitForKeyboardIfPresent(app)
         app.buttons["Create only"].tap()
-        XCTAssertTrue(complaint.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(complaint.waitForNonExistence(timeout: 10))
+    }
+
+    /// The 5.5 gate uses isolated Rust stores and the synthetic input, never a preview patient.
+    @MainActor
+    private func openFirstVisitForRecording(appearance: String, secondVisit: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", appearance]
+        app.launch()
+        let start = app.buttons["Start shift"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Ankle pain", room: "RM 1")
+        if secondVisit { createOnly(app, complaint: "Headache", room: "RM 2") }
+        app.buttons.matching(identifier: "patientRow").matching(NSPredicate(format: "label BEGINSWITH 'RM 1,'"))
+            .firstMatch.tap()
+        openConsent(app)
+        return app
+    }
+
+    @MainActor
+    private func assertRecording(_ app: XCUIApplication, patient: String, mode: String, encounter: Int) {
+        XCTAssertTrue(recorderHero(app, recording: patient).waitForExistence(timeout: 5))
+        let status = app.descendants(matching: .any)["recorderStatus"]
+        XCTAssertTrue(status.label.hasPrefix("Recording"), status.label)
+        XCTAssertTrue(status.label.contains(mode), status.label)
+        XCTAssertTrue(status.label.contains("Encounter \(encounter)"), status.label)
+        let meter = app.staticTexts["recorderLevel"]
+        XCTAssertTrue(meter.waitForExistence(timeout: 5))
+        XCTAssertEqual(meter.label, "Input level")
+        XCTAssertTrue(app.buttons["Pause"].isEnabled)
+    }
+
+    /// The live meter redraws at 10 Hz. XCTest reports whole, visibly intact labels as
+    /// clipped when it compares different frames. The fixture recorder runs the full text
+    /// sweep in both appearances, and RecorderViewTests measures the meter at fixed sizes.
+    @MainActor
+    private func auditLiveRecorder(_ app: XCUIApplication) throws {
+        try app.performAccessibilityAudit(for: .all.subtracting([.dynamicType, .textClipped]))
+    }
+
+    /// Path B: the one-tap fallback changes the mode without changing the patient's answer.
+    @MainActor
+    func testPathBDeclineThenRecordSoloOnDeviceCore() throws {
+        let app = openFirstVisitForRecording(appearance: "dark")
+        XCTAssertFalse(sheetDockButton("Record", app).isEnabled)
+        answerConsent("declined", app)
+        XCTAssertTrue(element(app, containing: "Ambient recording is off for this visit.").exists)
+        XCTAssertFalse(sheetDockButton("Record", app).isEnabled)
+        let solo = app.buttons["consentUseSolo"]
+        XCTAssertTrue(solo.isHittable)
+        captureBoard("B • Declined, ambient off")
+        solo.tap()
+        XCTAssertTrue(element(app, containing: "Solo dictation is set for this visit.").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["consentAnswer.declined"].isSelected)
+        XCTAssertFalse(app.buttons["liveRecording"].exists)
+        let record = sheetDockButton("Record", app)
+        XCTAssertTrue(record.isEnabled)
+        record.tap()
+        assertRecording(app, patient: "RM 1", mode: "Solo dictation", encounter: 1)
+        captureBoard("B • Solo dictation")
+        try auditLiveRecorder(app)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.navigationBars["Encounter 1"].waitForExistence(timeout: 5))
+    }
+
+    /// Path C: switching closes the first segment. Returning resumes the original visit.
+    @MainActor
+    func testPathCSwitchPauseReturnAndResumeOnDeviceCore() throws {
+        let app = openFirstVisitForRecording(appearance: "light", secondVisit: true)
+        answerConsent("granted", app)
+        sheetDockButton("Record", app).tap()
+        assertRecording(app, patient: "RM 1", mode: "Ambient", encounter: 1)
+
+        openSwitcher(app).matching(NSPredicate(format: "label BEGINSWITH 'RM 2,'")).firstMatch.tap()
+        switchAndRecord(app).tap()
+        XCTAssertTrue(app.navigationBars["Consent and mode"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any)["consentPatient"].label, "RM 2, Headache")
+        XCTAssertTrue(element(app, containing: "Consent unknown").exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 1").exists)
+        captureBoard("C • Second visit needs its own consent")
+        answerConsent("granted", app)
+        sheetDockButton("Switch and record", app).tap()
+        assertRecording(app, patient: "RM 2", mode: "Ambient", encounter: 1)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.navigationBars["Encounter 1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["recorderStatus"].exists)
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["RM 2"].waitForExistence(timeout: 5))
+
+        openSwitcher(app).matching(NSPredicate(format: "label BEGINSWITH 'RM 1,'")).firstMatch.tap()
+        app.buttons["Select only"].tap()
+        XCTAssertTrue(app.navigationBars["RM 1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["liveRecording"].exists)
+        openConsent(app)
+        XCTAssertTrue(app.buttons["consentAnswer.granted"].isSelected)
+        XCTAssertTrue(app.staticTexts["Stopped when you switched patients"].exists)
+        sheetDockButton("Resume", app).tap()
+        assertRecording(app, patient: "RM 1", mode: "Ambient", encounter: 2)
+        captureBoard("C • First visit resumed")
+        try auditLiveRecorder(app)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.navigationBars["Encounter 2"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -1357,8 +1468,13 @@ final class ShellTests: XCTestCase {
         app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "dark"]
         app.launch()
         let rows = app.buttons.matching(identifier: "patientRow")
-        XCTAssertTrue(rows.element(boundBy: 4).waitForExistence(timeout: 10))
-        rows.element(boundBy: 4).tap()
+        // On shorter screens the last row exists behind the pinned dock.
+        let signed = app.buttons["Signed, 1"]
+        XCTAssertTrue(signed.waitForExistence(timeout: 10))
+        signed.tap()
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("Hall 2,"))
+        rows.firstMatch.tap()
         let blocked = app.buttons["Switch recording to Hall 2"]
         XCTAssertTrue(blocked.waitForExistence(timeout: 5))
         XCTAssertFalse(blocked.isEnabled)
@@ -1369,6 +1485,7 @@ final class ShellTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["liveRecording"].exists)
         XCTAssertTrue(app.navigationBars["Hall 2"].exists)
         goBack(app)
+        app.buttons["All, 5"].tap()
         let active = rows.matching(NSPredicate(format: "label CONTAINS 'Active'")).firstMatch
         XCTAssertTrue(active.waitForExistence(timeout: 5))
         XCTAssertTrue(active.label.hasPrefix("RM 7,"))

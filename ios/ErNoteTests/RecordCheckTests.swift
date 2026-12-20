@@ -206,6 +206,69 @@ final class RecordCheckTests: XCTestCase {
         XCTAssertEqual(other.dock.caption, Copy.Action.stopsRecording("RM 7"))
     }
 
+    /// 5.5.11: exercise the same start command as the dock and compare what it presents
+    /// with the lifetime of the input, including a withdrawal during an open segment.
+    func testAmbientStartAndRevocationOnDeviceCore() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = SyntheticAudioInput()
+        let service = RustDeviceService(
+            databaseURL: folder.appendingPathComponent("device.sqlite"),
+            accountScope: "synthetic-record-check", recorder: ChunkRecorder(input: input)
+        )
+        let model = WorkspaceModel(service: service)
+        await model.load()
+        await model.startShift()
+        let created = await model.createPatient(displayLabel: "RM 1", chiefComplaint: "Synthetic visit")
+        let id = try XCTUnwrap(created)
+
+        for consent in [ConsentStatus.unknown, .declined] {
+            if consent == .declined { await model.setConsent(consent, for: id) }
+            XCTAssertEqual(model.snapshot.patients[0].consent, consent)
+            let result = await model.startRecording(for: id)
+            XCTAssertEqual(result, .needsConsent)
+            XCTAssertNil(model.snapshot.selectedPatientID)
+            XCTAssertEqual(input.startCount, 0)
+            XCTAssertNil(screen(model, 0).encounter)
+            XCTAssertFalse(screen(model, 0).dock.primary.isEnabled)
+            XCTAssertEqual(screen(model, 0).dock.secondary?.action, .useSoloDictation)
+        }
+
+        await model.setConsent(.granted, for: id)
+        let started = await model.startRecording(for: id)
+        XCTAssertEqual(started, .switched)
+        XCTAssertTrue(input.isRunning)
+        let live = screen(model, 0)
+        let start = try XCTUnwrap(model.snapshot.patients[0].recordingStartedAt)
+        XCTAssertEqual(live.status, .recording(since: start))
+        XCTAssertEqual(live.encounter, 1)
+        XCTAssertEqual(live.mode, .ambient)
+        XCTAssertEqual(live.dock.primary.action, .pause)
+        let level = try XCTUnwrap(model.levelReader(for: model.snapshot.patients[0]))
+        for _ in 0..<50 where level() == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNotNil(level(), "wait for samples before withdrawing consent")
+
+        await model.setConsent(.revoked, for: id)
+        let paused = screen(model, 0)
+        XCTAssertFalse(input.isRunning)
+        XCTAssertEqual(input.releaseCount, 1)
+        XCTAssertNil(level())
+        XCTAssertNil(RecorderPresentation.current(model.snapshot))
+        XCTAssertNotNil(model.snapshot.patients[0].encounters.first?.stoppedAtMs)
+        XCTAssertEqual(paused.status, .stopped(
+            title: Copy.Recorder.paused(reason: nil), reason: Copy.Recorder.paused(reason: "consent_changed")
+        ))
+        XCTAssertEqual(paused.dock.primary.title, Copy.Action.resume)
+        XCTAssertFalse(paused.dock.primary.isEnabled)
+        XCTAssertEqual(paused.dock.secondary?.action, .useSoloDictation)
+        let retry = await model.startRecording(for: id)
+        XCTAssertEqual(retry, .needsConsent)
+        XCTAssertEqual(input.startCount, 1)
+        XCTAssertEqual(model.snapshot.patients[0].encounterCount, 1)
+        try await service.close()
+    }
+
     // MARK: Navigation
 
     func testStripFollowsTheMicrophoneThroughSelectionAndResume() async throws {

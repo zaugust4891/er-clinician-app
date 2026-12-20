@@ -278,6 +278,7 @@ private struct LevelMeter: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Copy.Recorder.inputLevel)
                 .accessibilityValue(level.formatted(.percent.precision(.fractionLength(0))))
+                .accessibilityAddTraits([.isStaticText, .updatesFrequently])
                 .accessibilityIdentifier("recorderLevel")
             }
         }
