@@ -1852,6 +1852,61 @@
         }
       }
     },
+    "disposition.ama_detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Against medical advice"
+          }
+        }
+      }
+    },
+    "disposition.bed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bed (optional)"
+          }
+        }
+      }
+    },
+    "disposition.choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a disposition."
+          }
+        }
+      }
+    },
+    "disposition.current" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current disposition"
+          }
+        }
+      }
+    },
+    "disposition.destination" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination"
+          }
+        }
+      }
+    },
     "disposition.discharge" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1859,6 +1914,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discharge"
+          }
+        }
+      }
+    },
+    "disposition.follow_up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow-up (optional)"
+          }
+        }
+      }
+    },
+    "disposition.instructions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discharge instructions"
           }
         }
       }
@@ -1874,6 +1951,17 @@
         }
       }
     },
+    "disposition.lwbs_detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left without being seen"
+          }
+        }
+      }
+    },
     "disposition.other" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1881,6 +1969,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set"
+          }
+        }
+      }
+    },
+    "disposition.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason (optional)"
+          }
+        }
+      }
+    },
+    "disposition.replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace disposition"
+          }
+        }
+      }
+    },
+    "disposition.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save disposition"
+          }
+        }
+      }
+    },
+    "disposition.service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admitting service"
           }
         }
       }

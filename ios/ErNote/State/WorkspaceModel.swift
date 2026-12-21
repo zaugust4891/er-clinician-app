@@ -292,6 +292,7 @@ final class WorkspaceModel: ObservableObject {
             case let .diagnosis(text, code, primary):
                 try await service.recordDiagnosis(text, icd10Code: code, primary: primary, for: id)
             case .reviewed(let text): try await service.recordDataReviewed(text, for: id)
+            case .disposition(let input): try await service.setDisposition(input, for: id)
             case .context(let item):
                 do {
                     try await service.saveContext(item, for: id)

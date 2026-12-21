@@ -316,6 +316,18 @@ public enum Copy {
         case dispositionAMA = "disposition.ama"
         case dispositionLWBS = "disposition.lwbs"
         case dispositionOther = "disposition.other"
+        case dispositionAmaDetail = "disposition.ama_detail"
+        case dispositionBed = "disposition.bed"
+        case dispositionChoose = "disposition.choose"
+        case dispositionCurrent = "disposition.current"
+        case dispositionDestination = "disposition.destination"
+        case dispositionFollowUp = "disposition.follow_up"
+        case dispositionInstructions = "disposition.instructions"
+        case dispositionLwbsDetail = "disposition.lwbs_detail"
+        case dispositionReason = "disposition.reason"
+        case dispositionReplace = "disposition.replace"
+        case dispositionSave = "disposition.save"
+        case dispositionService = "disposition.service"
 
         case sectionHPI = "section.hpi"
         case sectionROS = "section.ros"
@@ -975,6 +987,21 @@ public enum Copy {
         case .stale: text(.dataBadgeStale)
         case .enteredByHand: text(.dataBadgeEnteredByHand)
         }
+    }
+
+    public enum Disposition {
+        public static var amaDetail: String { Copy.text(.dispositionAmaDetail) }
+        public static var bed: String { Copy.text(.dispositionBed) }
+        public static var choose: String { Copy.text(.dispositionChoose) }
+        public static var current: String { Copy.text(.dispositionCurrent) }
+        public static var destination: String { Copy.text(.dispositionDestination) }
+        public static var followUp: String { Copy.text(.dispositionFollowUp) }
+        public static var instructions: String { Copy.text(.dispositionInstructions) }
+        public static var lwbsDetail: String { Copy.text(.dispositionLwbsDetail) }
+        public static var reason: String { Copy.text(.dispositionReason) }
+        public static var replace: String { Copy.text(.dispositionReplace) }
+        public static var save: String { Copy.text(.dispositionSave) }
+        public static var service: String { Copy.text(.dispositionService) }
     }
 
     /// The word for a disposition kind from the device core.

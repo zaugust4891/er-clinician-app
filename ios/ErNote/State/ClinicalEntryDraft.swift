@@ -9,6 +9,7 @@ enum ClinicalEntry: Equatable {
     case diagnosis(String, code: String?, primary: Bool)
     case reviewed(String)
     case context(ContextItem)
+    case disposition(DispositionInput)
 
     func action(for id: UUID) -> WorkspaceModel.Action {
         if case .context = self { return .context(id) }
@@ -20,10 +21,10 @@ struct ClinicalEntryDraft {
     typealias Words = Copy.Clinical
 
     enum Category: CaseIterable, Identifiable {
-        case lab, imaging, vital, medication, diagnosis, reviewed, context
+        case lab, imaging, vital, medication, diagnosis, reviewed, context, disposition
         var id: Self { self }
 
-        var token: DataCategoryToken {
+        var symbol: Symbol {
             switch self {
             case .lab: .lab
             case .imaging: .imaging
@@ -32,6 +33,7 @@ struct ClinicalEntryDraft {
             case .diagnosis: .diagnosis
             case .reviewed: .dataReviewed
             case .context: .history
+            case .disposition: .disposition
             }
         }
 
@@ -40,7 +42,11 @@ struct ClinicalEntryDraft {
             case .lab: Words.lab
             case .reviewed: Words.review
             case .context: Copy.Context.title
-            default: token.title
+            case .imaging: DataCategoryToken.imaging.title
+            case .vital: DataCategoryToken.vital.title
+            case .medication: DataCategoryToken.medication.title
+            case .diagnosis: DataCategoryToken.diagnosis.title
+            case .disposition: Copy.Overview.disposition
             }
         }
 
@@ -53,18 +59,49 @@ struct ClinicalEntryDraft {
             case .diagnosis: Words.saveDiagnosis
             case .reviewed: Words.saveReview
             case .context: Copy.Context.save
+            case .disposition: Copy.Disposition.save
+            }
+        }
+    }
+
+    enum Disposition: String, CaseIterable, Identifiable {
+        case discharge, admit, transfer, ama, lwbs
+        var id: Self { self }
+
+        var symbol: Symbol {
+            switch self {
+            case .discharge: .dispositionDischarge
+            case .admit: .dispositionAdmit
+            case .transfer: .dispositionTransfer
+            case .ama: .dispositionAMA
+            case .lwbs: .dispositionLWBS
             }
         }
 
-        var fields: [Field] {
+        var detail: String? {
             switch self {
-            case .lab: [.labName, .value, .unit]
-            case .imaging: [.modality, .bodyPart, .impression]
-            case .vital: [.value, .unit]
-            case .medication: [.name, .dose, .route, .frequency]
-            case .diagnosis: [.diagnosis, .code]
-            case .reviewed: [.entry]
-            case .context: [.entry, .source]
+            case .ama: Copy.Disposition.amaDetail
+            case .lwbs: Copy.Disposition.lwbsDetail
+            default: nil
+            }
+        }
+    }
+
+    var fields: [Field] {
+        switch category {
+        case .lab: [.labName, .value, .unit]
+        case .imaging: [.modality, .bodyPart, .impression]
+        case .vital: [.value, .unit]
+        case .medication: [.name, .dose, .route, .frequency]
+        case .diagnosis: [.diagnosis, .code]
+        case .reviewed: [.entry]
+        case .context: [.entry, .source]
+        case .disposition:
+            switch disposition {
+            case .discharge: [.instructions, .followUp]
+            case .admit: [.service, .bed]
+            case .transfer: [.destination, .reason]
+            case .ama, .lwbs, nil: []
             }
         }
     }
@@ -72,6 +109,7 @@ struct ClinicalEntryDraft {
     enum Field {
         case labName, value, unit, modality, bodyPart, impression
         case name, dose, route, frequency, diagnosis, code, entry, source
+        case instructions, followUp, service, bed, destination, reason
 
         var title: String {
             switch self {
@@ -89,6 +127,12 @@ struct ClinicalEntryDraft {
             case .code: Words.code
             case .entry: Words.entry
             case .source: Copy.Context.source
+            case .instructions: Copy.Disposition.instructions
+            case .followUp: Copy.Disposition.followUp
+            case .service: Copy.Disposition.service
+            case .bed: Copy.Disposition.bed
+            case .destination: Copy.Disposition.destination
+            case .reason: Copy.Disposition.reason
             }
         }
 
@@ -97,15 +141,15 @@ struct ClinicalEntryDraft {
             switch self {
             case .unit, .modality, .code: 64
             case .route: 128
-            case .labName, .bodyPart, .name, .dose, .frequency, .source: 256
-            case .diagnosis: 2_048
-            case .entry: 8_192
+            case .labName, .bodyPart, .name, .dose, .frequency, .source, .service, .bed, .destination: 256
+            case .diagnosis, .followUp, .reason: 2_048
+            case .entry, .instructions: 8_192
             case .impression: 16_384
             case .value: nil
             }
         }
 
-        var required: Bool { ![.dose, .route, .frequency, .code].contains(self) }
+        var required: Bool { ![.dose, .route, .frequency, .code, .followUp, .bed, .reason].contains(self) }
     }
 
     static let vitals: [(kind: VitalKind, title: String)] = [
@@ -125,6 +169,7 @@ struct ClinicalEntryDraft {
     var reviewed = false
     var observedAt: Date?
     var original: ContextItem?
+    var disposition: Disposition?
 
     static func editing(_ item: ContextItem) -> Self {
         Self(category: .context, text: [.entry: item.text, .source: item.source],
@@ -165,11 +210,12 @@ struct ClinicalEntryDraft {
     }
 
     var issue: String? {
+        if category == .disposition && disposition == nil { return Copy.Disposition.choose }
         if let observedAt, !(Date(timeIntervalSince1970: 0)...(original?.enteredAt ?? .now)).contains(observedAt) {
             return Copy.Failure.invalidInput.message
         }
         var check = FormCheck()
-        for field in category.fields {
+        for field in fields {
             if let error = error(field) { return error }
             if field.required { check.require(field.title.lowercased(), text[field, default: ""]) }
         }
@@ -200,6 +246,22 @@ struct ClinicalEntryDraft {
             return .diagnosis(trimmed(.diagnosis), code: code.isEmpty ? nil : code, primary: flagged)
         case .reviewed:
             return .reviewed(trimmed(.entry))
+        case .disposition:
+            func optional(_ field: Field) -> String? {
+                let value = trimmed(field)
+                return value.isEmpty ? nil : value
+            }
+            switch disposition {
+            case .discharge:
+                return .disposition(.discharge(instructions: trimmed(.instructions), followUp: optional(.followUp)))
+            case .admit:
+                return .disposition(.admit(service: trimmed(.service), bed: optional(.bed)))
+            case .transfer:
+                return .disposition(.transfer(destination: trimmed(.destination), reason: optional(.reason)))
+            case .ama: return .disposition(.ama)
+            case .lwbs: return .disposition(.lwbs)
+            case nil: return nil
+            }
         case .context:
             return .context(ContextItem(
                 id: original?.id ?? UUID(), category: contextCategory, text: self[.entry],

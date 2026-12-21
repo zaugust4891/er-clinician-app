@@ -46,6 +46,7 @@ public enum Symbol: String, CaseIterable, Sendable {
     case phaseSigned = "checkmark.seal"
 
     // Dispositions
+    case disposition = "signpost.right"
     case dispositionDischarge = "house"
     case dispositionAdmit = "bed.double"
     case dispositionTransfer = "arrow.left.arrow.right"

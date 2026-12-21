@@ -417,6 +417,33 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index].dataReviewed.append(text)
     }
 
+    public func setDisposition(_ input: DispositionInput, for id: UUID) throws {
+        let index = try editableChart(id)
+        let kind: String
+        let summary: String
+        switch input {
+        case let .discharge(instructions, followUp):
+            kind = "discharge"
+            summary = "Discharged with instructions: \(instructions)" + (followUp.map { "; follow-up: \($0)" } ?? "")
+        case let .admit(service, bed):
+            kind = "admit"
+            summary = "Admitted to \(service)" + (bed.map { " (bed \($0))" } ?? "")
+        case let .transfer(destination, reason):
+            kind = "transfer"
+            summary = "Transferred to \(destination)" + (reason.map { " for \($0)" } ?? "")
+        case .ama:
+            kind = "ama"
+            summary = "Left against medical advice (AMA)"
+        case .lwbs:
+            kind = "lwbs"
+            summary = "Left without being seen (LWBS)"
+        }
+        var patient = snapshot.patients[index]
+        patient.dispositionKind = kind
+        patient.disposition = summary
+        snapshot.patients[index] = patient
+    }
+
     public func saveContext(_ item: ContextItem, for id: UUID) async throws {
         let index = try editableChart(id)
         guard !snapshot.patients.contains(where: { patient in

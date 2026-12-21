@@ -43,7 +43,7 @@ struct ClinicalEntrySheet: View {
                 RowGroup(Category.allCases) { category in
                     ChoiceRow(
                         title: category.title, detail: status(category),
-                        symbol: category.token.symbol, isGrouped: true
+                        symbol: category.symbol, isGrouped: true
                     ) {
                         selection = category
                     }
@@ -57,8 +57,13 @@ struct ClinicalEntrySheet: View {
         }
     }
 
+    private var patient: PatientView? {
+        model.snapshot.patients.first { $0.id == patientID }
+    }
+
     private func status(_ category: Category) -> String? {
         if drafts[category] != nil { return Copy.Clinical.inProgress }
+        if category == .disposition, let kind = patient?.dispositionKind { return Copy.dispositionTitle(kind) }
         if lastSaved == category { return Copy.Clinical.saved }
         return category == .context ? Copy.Context.detail : nil
     }
@@ -80,7 +85,8 @@ struct ClinicalEntrySheet: View {
         let row = RosterRow.rows(model.snapshot).first { $0.id == patientID }
         let issue = draft.wrappedValue.issue
         let enabled = issue == nil && row != nil && (editing == nil || drafts[category] != nil)
-        let action = DockAction(category.saveTitle, isEnabled: enabled, isWorking: saving) {
+        let replacing = category == .disposition && patient?.dispositionKind != nil
+        let action = DockAction(replacing ? Copy.Disposition.replace : category.saveTitle, isEnabled: enabled, isWorking: saving) {
             guard !saving, let entry = draft.wrappedValue.command else { return }
             saving = true
             Task {
@@ -128,6 +134,9 @@ struct ClinicalEntrySheet: View {
     private func fields(_ draft: Binding<ClinicalEntryDraft>, row: RosterRow?) -> some View {
         if let row {
             identity(row)
+            if draft.wrappedValue.category == .disposition, let current = patient?.disposition {
+                NoteSectionCard(Copy.Disposition.current, text: current)
+            }
             ClinicalFields(draft: draft)
                 .id(editing?.version)
         } else {
@@ -178,19 +187,22 @@ private struct ClinicalFields: View {
             ], selection: $draft.medicationKind)
         }
 
-        ForEach(draft.category.fields, id: \.self) { field in
-            LabeledField(
-                field.title, text: $draft[field], prompt: field == .source ? Copy.Context.sourceExample : "",
-                error: draft.error(field),
-                isMultiline: [.impression, .diagnosis, .entry].contains(field),
-                isMeasured: [.value, .unit, .dose].contains(field),
-                keyboard: field == .value ? .numbersAndPunctuation : .default,
-                focusOnAppear: field == .entry && insertedStarts > 0
-            )
-            // On iOS 17 a programmatic append can leave the old insertion point at the
-            // beginning. Focus a fresh field containing the full starter, ready to continue.
-            .id(insertedStarts)
-            .textInputAutocapitalization([.unit, .value, .dose].contains(field) ? .never : .sentences)
+        if draft.category == .disposition {
+            RowGroup(ClinicalEntryDraft.Disposition.allCases) { option in
+                let selected = draft.disposition == option
+                ChoiceRow(
+                    title: Copy.dispositionTitle(option.rawValue), detail: option.detail, symbol: option.symbol,
+                    accessory: .selection(isSelected: selected), isGrouped: true
+                ) {
+                    draft.disposition = option
+                }
+                if selected && !draft.fields.isEmpty {
+                    VStack(spacing: Metrics.Space.md) { entryFields }
+                        .padding(Metrics.Space.md)
+                }
+            }
+        } else {
+            entryFields
         }
 
         switch draft.category {
@@ -222,7 +234,24 @@ private struct ClinicalFields: View {
                     .frame(minHeight: Metrics.Control.minimum)
             }
             ToggleRow(Copy.Context.reviewed, isOn: $draft.reviewed)
-        case .vital: EmptyView()
+        case .vital, .disposition: EmptyView()
+        }
+    }
+
+    private var entryFields: some View {
+        ForEach(draft.fields, id: \.self) { field in
+            LabeledField(
+                field.title, text: $draft[field], prompt: field == .source ? Copy.Context.sourceExample : "",
+                error: draft.error(field),
+                isMultiline: [.impression, .diagnosis, .entry, .instructions, .followUp, .reason].contains(field),
+                isMeasured: [.value, .unit, .dose].contains(field),
+                keyboard: field == .value ? .numbersAndPunctuation : .default,
+                focusOnAppear: field == .entry && insertedStarts > 0
+            )
+            // On iOS 17 a programmatic append can leave the old insertion point at the
+            // beginning. Focus a fresh field containing the full starter, ready to continue.
+            .id(insertedStarts)
+            .textInputAutocapitalization([.unit, .value, .dose].contains(field) ? .never : .sentences)
         }
     }
 }

@@ -1487,9 +1487,88 @@ final class ShellTests: XCTestCase {
                 for _ in 0..<6 where !app.switches["Reviewed"].isHittable { app.swipeUp() }
                 XCTAssertTrue(app.switches["Reviewed"].isHittable)
                 captureBoard("Context controls largest dark")
+                goBack(app)
+                let disposition = app.buttons["Disposition"]
+                for _ in 0..<8 where !disposition.isHittable { app.swipeUp() }
+                disposition.tap()
+                let save = app.buttons["Save disposition"]
+                XCTAssertTrue(save.waitForExistence(timeout: 5))
+                XCTAssertFalse(save.isEnabled)
+                captureBoard("Disposition largest dark")
+                let lwbs = element(app, containing: "Left without being seen")
+                for _ in 0..<8 where !(lwbs.isHittable && lwbs.frame.maxY <= save.frame.minY) { app.swipeUp() }
+                lwbs.tap()
+                XCTAssertTrue(save.isEnabled)
+                captureBoard("Disposition LWBS largest dark")
             }
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testDispositionSavesAndReplacesOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start shift"].waitForExistence(timeout: 10))
+        app.buttons["Start shift"].tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Ankle pain", room: "RM 1")
+        app.buttons["patientRow"].tap()
+        tab("Chart data", app).tap()
+        app.buttons["Add data"].tap()
+        let disposition = app.buttons["Disposition"]
+        XCTAssertTrue(disposition.waitForExistence(timeout: 5))
+        if !disposition.isHittable { app.swipeUp() }
+        disposition.tap()
+        let save = app.buttons["Save disposition"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        captureBoard("Disposition choices light")
+        app.buttons["Discharge"].tap()
+        XCTAssertTrue(app.textFields["Discharge instructions"].exists)
+        XCTAssertTrue(app.textFields["Follow-up (optional)"].exists)
+        XCTAssertFalse(save.isEnabled)
+        captureBoard("Disposition discharge light")
+        app.buttons["Admit"].tap()
+        XCTAssertFalse(app.textFields["Discharge instructions"].exists)
+        XCTAssertFalse(save.isEnabled)
+        let service = app.textFields["Admitting service"]
+        service.tap()
+        service.typeText("Medicine")
+        XCTAssertTrue(save.isEnabled)
+        goBack(app)
+        element(app, containing: "Disposition, In progress").tap()
+        XCTAssertEqual(service.value as? String, "Medicine")
+        XCTAssertTrue(app.buttons["Admit"].isSelected)
+        let bed = app.textFields["Bed (optional)"]
+        bed.tap()
+        bed.typeText("4")
+        captureBoard("Disposition admission ready")
+        save.tap()
+        let saved = element(app, containing: "Disposition, Admit")
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        saved.tap()
+        let replace = app.buttons["Replace disposition"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        XCTAssertFalse(replace.isEnabled)
+        XCTAssertTrue(app.staticTexts["Admitted to Medicine (bed 4)"].exists)
+        captureBoard("Disposition current light")
+        app.buttons["Transfer"].tap()
+        XCTAssertTrue(app.textFields["Destination"].exists)
+        XCTAssertTrue(app.textFields["Reason (optional)"].exists)
+        XCTAssertFalse(replace.isEnabled)
+        let ama = element(app, containing: "Against medical advice")
+        if !ama.isHittable || ama.frame.maxY > replace.frame.minY { app.swipeUp() }
+        ama.tap()
+        XCTAssertTrue(replace.isEnabled)
+        replace.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Left against medical advice (AMA)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Chart data"].isSelected)
+        XCTAssertFalse(app.staticTexts["Admitted to Medicine (bed 4)"].exists)
+        captureBoard("Disposition chart light")
     }
 
     @MainActor

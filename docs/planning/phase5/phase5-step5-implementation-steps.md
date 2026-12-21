@@ -1259,8 +1259,11 @@ at all) work, which is the product's main value claim.
   - **Tests.** 29 targeted unit tests and 4 UI tests passed across iPhone 17 and 18 Pro
     Simulators, including focused reruns after navigation fixes. Verified conflict handling
     and persistence on the local core. Full regression deferred to the 5.6 gate.
-- [ ] **5.6.5 — Disposition** (Claude). Five choice rows (Discharge, Admit, Transfer, AMA, LWBS)
-  with the fields each needs, through `setDisposition`.
+- [x] **5.6.5 — Disposition.** Add data → Disposition saves or replaces Discharge, Admit,
+  Transfer, AMA or LWBS through `setDisposition` for the viewed visit. Only the selected
+  fields are validated. Chart data shows the saved disposition separately from counted entries.
+  - **Tests.** 33 targeted unit tests and 4 UI tests passed on iPhone Simulators, including
+    local persistence and replacement. Full regression deferred to the 5.6 gate.
 - [ ] **5.6.6 — Signed notes are locked before the form, not after** (Claude). For a signed
   note, **Add data** is replaced by a locked state that says results can no longer be added.
   Mockup 6f lets the clinician fill in a form and then refuses it.

@@ -68,6 +68,100 @@ final class ClinicalEntryTests: XCTestCase {
         )))
     }
 
+    func testDispositionValidatesOnlyTheChosenFieldsAndKeepsDrafts() {
+        var draft = ClinicalEntryDraft(category: .disposition)
+        XCTAssertEqual(draft.issue, Copy.Disposition.choose)
+        draft.disposition = .discharge
+        draft[.instructions] = "  Synthetic instructions\n"
+        draft[.followUp] = "  "
+        XCTAssertEqual(draft.command, .disposition(.discharge(instructions: "Synthetic instructions", followUp: nil)))
+        draft[.followUp] = " PCP "
+        draft.disposition = .admit
+        XCTAssertNil(draft.command)
+        draft[.service] = " Medicine "
+        XCTAssertEqual(draft.command, .disposition(.admit(service: "Medicine", bed: nil)))
+        draft[.bed] = " 4 "
+        XCTAssertEqual(draft.command, .disposition(.admit(service: "Medicine", bed: "4")))
+        draft.disposition = .transfer
+        draft[.destination] = " Center "
+        XCTAssertEqual(draft.command, .disposition(.transfer(destination: "Center", reason: nil)))
+        draft[.reason] = " Imaging "
+        XCTAssertEqual(draft.command, .disposition(.transfer(destination: "Center", reason: "Imaging")))
+        draft[.reason] = "bad\0"
+        XCTAssertNil(draft.command)
+        draft.disposition = .ama
+        XCTAssertEqual(draft.command, .disposition(.ama))
+        draft.disposition = .lwbs
+        XCTAssertEqual(draft.command, .disposition(.lwbs))
+        draft.disposition = .discharge
+        XCTAssertEqual(draft.command, .disposition(.discharge(instructions: "Synthetic instructions", followUp: "PCP")))
+    }
+
+    func testDispositionFieldRequirementsAndUTF8Limits() {
+        typealias Draft = ClinicalEntryDraft
+        let cases: [(Draft.Disposition, Draft.Field, Int, Draft.Field, Int)] = [
+            (.discharge, .instructions, 8192, .followUp, 2048),
+            (.admit, .service, 256, .bed, 256),
+            (.transfer, .destination, 256, .reason, 2048)
+        ]
+        for (kind, required, limit, optional, optionalLimit) in cases {
+            var draft = Draft(category: .disposition, disposition: kind)
+            XCTAssertEqual(draft.fields, [required, optional])
+            draft[required] = " \n"
+            draft[optional] = String(repeating: "é", count: optionalLimit / 2)
+            XCTAssertNil(draft.command)
+            draft[required] = String(repeating: "é", count: limit / 2)
+            XCTAssertNotNil(draft.command)
+            for field in draft.fields {
+                let valid = draft[field]
+                draft[field] += "a"
+                XCTAssertNil(draft.command)
+                draft[field] = "bad\0"
+                XCTAssertNil(draft.command)
+                draft[field] = valid
+            }
+        }
+    }
+
+    func testDispositionReplacesOnlyTheViewedVisitAndPersistsOnDeviceCore() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = directory.appendingPathComponent("device.sqlite")
+        let service = RustDeviceService(databaseURL: database, accountScope: "synthetic-disposition")
+        try await service.load()
+        try await service.startShift()
+        let first = try await service.createPatient(displayLabel: "RM 1", chiefComplaint: "Synthetic")
+        let viewed = try await service.createPatient(displayLabel: "RM 2", chiefComplaint: "Synthetic")
+        try await service.selectPatient(first)
+        let model = WorkspaceModel(service: service)
+        let preview = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        let recording = preview.snapshot.patients[0].id
+        let other = preview.snapshot.patients[1].id
+        let inputs: [DispositionInput] = [
+            .discharge(instructions: "Synthetic", followUp: "PCP"), .admit(service: "Medicine", bed: "4"),
+            .ama, .lwbs, .transfer(destination: "Center", reason: "Imaging")
+        ]
+        for input in inputs {
+            let saved = await model.recordClinicalEntry(.disposition(input), for: viewed)
+            let simulated = await preview.recordClinicalEntry(.disposition(input), for: other)
+            XCTAssertTrue(saved && simulated)
+            let patient = try XCTUnwrap(model.snapshot.patients.first { $0.id == viewed })
+            XCTAssertEqual(patient.dispositionKind, preview.snapshot.patients[1].dispositionKind)
+            XCTAssertEqual(patient.disposition, preview.snapshot.patients[1].disposition)
+            XCTAssertTrue(ChartDataPresentation(patient).groups.isEmpty)
+        }
+        XCTAssertEqual(RecorderPresentation.current(preview.snapshot)?.id, recording)
+        XCTAssertNil(preview.snapshot.patients[0].disposition)
+        try await service.close()
+        let reopened = RustDeviceService(databaseURL: database, accountScope: "synthetic-disposition")
+        try await reopened.load()
+        XCTAssertEqual(reopened.snapshot.selectedPatientID, first)
+        XCTAssertNil(reopened.snapshot.patients.first { $0.id == first }?.disposition)
+        XCTAssertEqual(reopened.snapshot.patients.first { $0.id == viewed }?.disposition, "Transferred to Center for Imaging")
+        try await reopened.close()
+    }
+
     func testCommonStartsKeepExistingText() {
         var review = ClinicalEntryDraft(category: .reviewed, text: [.entry: "Synthetic review"])
         review.appendStart("Consulted")
@@ -221,7 +315,7 @@ final class ClinicalEntryTests: XCTestCase {
         }
         XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, recording)
         let patient = try XCTUnwrap(model.snapshot.patients.first { $0.id == viewed })
-        XCTAssertEqual(ChartDataPresentation(patient).groups.map(\.id), drafts.map(\.category.token))
+        XCTAssertEqual(ChartDataPresentation(patient).groups.map(\.id), [.lab, .imaging, .vital, .medication, .diagnosis, .dataReviewed])
         XCTAssertEqual(patient.dataReviewed, ["Synthetic review"])
     }
 

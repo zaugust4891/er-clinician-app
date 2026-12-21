@@ -9,11 +9,14 @@ struct ChartDataTab: View {
 
     var body: some View {
         let chart = ChartDataPresentation(patient)
-        if chart.groups.isEmpty {
+        if chart.groups.isEmpty && patient.disposition == nil {
             EmptyState(symbol: .lab, title: Copy.Chart.emptyTitle, message: Copy.Chart.emptyMessage)
         } else {
             ForEach(chart.groups) { group in
                 section(group)
+            }
+            if let disposition = patient.disposition {
+                NoteSectionCard(Copy.Overview.disposition, text: disposition)
             }
         }
     }
