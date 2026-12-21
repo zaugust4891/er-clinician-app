@@ -146,7 +146,11 @@ public final class FixtureDeviceService: DeviceService {
         // RM 12 gets its changes once its MDM exists, below.
         case .staleDraft: break
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
-        case .signed: snapshot.patients[2].phase = .signed
+        case .signed:
+            snapshot.patients[2].phase = .signed
+            snapshot.patients[2].context = [
+                ContextItem(category: .history, text: "Synthetic prior visit", source: "Outside record", observedAt: nil)
+            ]
         case .chartData: addChart(to: 1, referenceDate: referenceDate)
         case .derivedDocumentReady: snapshot.patients[4].separateDraft = "Synthetic discharge instructions for review."
         }

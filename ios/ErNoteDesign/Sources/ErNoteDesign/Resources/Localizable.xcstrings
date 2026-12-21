@@ -531,6 +531,17 @@
         }
       }
     },
+    "chart.locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is signed. Results can no longer be added."
+          }
+        }
+      }
+    },
     "chart.source" : {
       "extractionState" : "manual",
       "localizations" : {

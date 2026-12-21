@@ -134,14 +134,14 @@ public struct ConsentControl: View {
 }
 
 /// Why a control is locked, under it: a lock and the reason in words.
-struct LockedNote: View {
+public struct LockedNote: View {
     private let reason: String
 
-    init(_ reason: String) {
+    public init(_ reason: String) {
         self.reason = reason
     }
 
-    var body: some View {
+    public var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.xs) {
             Symbol.locked.image.accessibilityHidden(true)
             Text(reason)

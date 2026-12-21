@@ -10,8 +10,12 @@ struct ChartDataTab: View {
     var body: some View {
         let chart = ChartDataPresentation(patient)
         if chart.groups.isEmpty && patient.disposition == nil {
-            EmptyState(symbol: .lab, title: Copy.Chart.emptyTitle, message: Copy.Chart.emptyMessage)
+            EmptyState(
+                symbol: patient.chartLockReason == nil ? .lab : .locked,
+                title: Copy.Chart.emptyTitle, message: patient.chartLockReason ?? Copy.Chart.emptyMessage
+            )
         } else {
+            if let reason = patient.chartLockReason { LockedNote(reason) }
             ForEach(chart.groups) { group in
                 section(group)
             }
@@ -39,7 +43,7 @@ struct ChartDataTab: View {
                     category: row.category, text: row.text, value: row.value, unit: row.unit,
                     detail: row.detail, time: row.time, flag: row.flag, badges: row.badges
                 )
-                if let item = row.context, patient.phase != .signed {
+                if let item = row.context, patient.chartLockReason == nil {
                     Button { editContext(item) } label: {
                         HStack(alignment: .top, spacing: Metrics.Space.sm) {
                             entry.frame(maxWidth: .infinity, alignment: .leading)

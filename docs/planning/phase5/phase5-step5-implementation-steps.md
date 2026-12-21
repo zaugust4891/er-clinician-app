@@ -1264,9 +1264,10 @@ at all) work, which is the product's main value claim.
   fields are validated. Chart data shows the saved disposition separately from counted entries.
   - **Tests.** 33 targeted unit tests and 4 UI tests passed on iPhone Simulators, including
     local persistence and replacement. Full regression deferred to the 5.6 gate.
-- [ ] **5.6.6 — Signed notes are locked before the form, not after** (Claude). For a signed
-  note, **Add data** is replaced by a locked state that says results can no longer be added.
-  Mockup 6f lets the clinician fill in a form and then refuses it.
+- [x] **5.6.6 — Signed chart data.** Empty and populated charts explain that results can
+  no longer be added. Saved entries stay readable. Signing also locks an open entry sheet.
+  - **Tests.** 23 targeted unit tests and 4 UI tests passed across iPhone 17 and 18 Pro
+    Simulators, including a context-edit rerun. Full regression deferred to the 5.6 gate.
 - [ ] **5.6.7 — New and corrected results** (Claude). A badge on the Chart data tab and on the
   board row, and a "corrected" marker on the row, driven by the fixture until Step 7B.
 - [ ] **5.6.8 — Tests** (Claude). Hosted tests for form validation and grouping. UI test: add

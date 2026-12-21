@@ -233,6 +233,7 @@ public enum Copy {
         case chartSource = "chart.source"
         case chartEmptyTitle = "chart.empty.title"
         case chartEmptyMessage = "chart.empty.message"
+        case chartLocked = "chart.locked"
         case chartLabs = "chart.labs"
         case chartVitals = "chart.vitals"
         case chartTreatments = "chart.treatments"
@@ -883,6 +884,7 @@ public enum Copy {
         public static var source: String { Copy.text(.chartSource) }
         public static var emptyTitle: String { Copy.text(.chartEmptyTitle) }
         public static var emptyMessage: String { Copy.text(.chartEmptyMessage) }
+        public static var locked: String { Copy.text(.chartLocked) }
 
         public static func heading(_ category: DataCategoryToken) -> String {
             switch category {

@@ -1403,6 +1403,58 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    func testSignedChartKeepsContextReadableWithoutEntryActions() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "signed", "-appearancePreference", "light"]
+        app.launch()
+        let signed = app.buttons["Signed, 2"]
+        XCTAssertTrue(signed.waitForExistence(timeout: 10))
+        signed.tap()
+        let visit = app.buttons.matching(identifier: "patientRow")
+            .matching(NSPredicate(format: "label BEGINSWITH 'RM 12,'")).firstMatch
+        visit.tap()
+        XCTAssertTrue(app.buttons["Pause RM 7"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add data"].exists)
+        app.buttons["Pause RM 7"].tap()
+        app.buttons["Chart data, 1"].tap()
+        let lock = element(app, containing: "This note is signed. Results can no longer be added.")
+        XCTAssertTrue(lock.waitForExistence(timeout: 5))
+        XCTAssertTrue(lock.isHittable)
+        XCTAssertTrue(element(app, containing: "Synthetic prior visit").exists)
+        XCTAssertFalse(app.buttons["editContext"].exists)
+        XCTAssertFalse(app.buttons["Add data"].exists)
+        captureBoard("Signed chart with history")
+    }
+
+    @MainActor
+    func testEmptySignedChartExplainsLockInsteadOfInvitingEntry() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "closeoutComplete", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"
+        ]
+        app.launch()
+        let row = app.buttons.matching(identifier: "patientRow").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        let chart = tab("Chart data", app)
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !chart.isHittable { app.swipeUp() }
+        chart.tap()
+        let empty = element(app, containing: "No chart data")
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        // The dock can cover text that XCTest still considers hittable.
+        let dock = app.buttons["Copy note"]
+        for _ in 0..<5 where empty.frame.maxY > dock.frame.minY { app.swipeUp() }
+        XCTAssertLessThanOrEqual(empty.frame.maxY, dock.frame.minY)
+        XCTAssertGreaterThanOrEqual(empty.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertTrue(empty.label.contains("This note is signed. Results can no longer be added."))
+        XCTAssertFalse(element(app, containing: "as you add them").exists)
+        XCTAssertFalse(app.buttons["Add data"].exists)
+        captureBoard("Empty signed chart at large text")
+    }
+
+    @MainActor
     func testRegisteredPatientStartsEmptyAndAddDataOpensTheForms() {
         for (size, appearance) in [("L", "light"), ("AccessibilityXXXL", "dark")] {
             let app = XCUIApplication()

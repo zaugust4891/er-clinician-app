@@ -378,6 +378,11 @@ struct OverviewPresentation {
     }
 }
 
+extension PatientView {
+    /// Pending sign-off locks recording, but chart data stays editable until signing.
+    var chartLockReason: String? { phase == .signed ? Copy.Chart.locked : nil }
+}
+
 /// The Chart data tab combines results and context under the same category headings.
 struct ChartDataPresentation {
     struct Group: Identifiable {

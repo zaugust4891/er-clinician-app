@@ -18,7 +18,15 @@ struct ClinicalEntrySheet: View {
 
     var body: some View {
         Group {
-            if editing != nil {
+            // A refreshed visit can become signed while the picker or a form is open.
+            if let reason = patient?.chartLockReason {
+                SheetScaffold(title: Copy.Clinical.title, close: .done, onCancel: cancel, banner: { LiveStrip(model: model) }) {
+                    if let row = RosterRow.rows(model.snapshot).first(where: { $0.id == patientID }) {
+                        identity(row)
+                    }
+                    LockedNote(reason)
+                }
+            } else if editing != nil {
                 form(.context)
             } else {
                 picker

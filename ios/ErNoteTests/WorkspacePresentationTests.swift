@@ -85,7 +85,8 @@ final class WorkspacePresentationTests: XCTestCase {
                 let context = "\(scenario) row \(index)"
                 let stale = scenario == .staleDraft && index == 2
                 let full = scenario == .chartData && index == 1
-                let count: Int? = full ? 8 : stale ? 3 : nil
+                let signedHistory = scenario == .signed && index == 2
+                let count: Int? = full ? 8 : stale ? 3 : signedHistory ? 1 : nil
                 XCTAssertEqual(rows[index].complaint, patient.chiefComplaint, context)
                 XCTAssertEqual(rows[index].consent, empty ? .unknown : .granted, context)
                 XCTAssertEqual(WorkspaceTab.items(patient).map(\.count), [nil, count, notes[index]], context)
@@ -512,7 +513,19 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertNotNil(model.snapshot.patients[1].encounters.last?.stoppedAtMs)
     }
 
-    // MARK: Chart data (5.6.1–2)
+    // MARK: Chart data
+
+    func testSigningLocksChartEntryWithoutHidingResultsOrContext() {
+        var visit = patient(.chartData, 1)
+        visit.context = patient(.signed, 2).context
+        visit.phase = .pendingSignOff
+        XCTAssertNil(visit.chartLockReason)
+        let entries = ChartDataPresentation(visit).groups.flatMap(\.rows)
+        visit.phase = .signed
+        XCTAssertEqual(visit.chartLockReason, Copy.Chart.locked)
+        XCTAssertEqual(ChartDataPresentation(visit).groups.flatMap(\.rows), entries)
+        XCTAssertEqual(patient(.fivePatients, 4).chartLockReason, Copy.Chart.locked)
+    }
 
     private func objective(
         _ summary: String, value: Double? = nil, unit: String? = nil, flag: String? = nil,
