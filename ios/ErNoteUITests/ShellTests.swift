@@ -1377,7 +1377,16 @@ final class ShellTests: XCTestCase {
 
         app.buttons["Chart data, 8"].tap()
         XCTAssertTrue(element(app, containing: "Synthetic potassium").waitForExistence(timeout: 5))
+        let source = app.staticTexts["No chart connection. Entries are entered by hand."]
+        XCTAssertTrue(source.isHittable)
+        XCTAssertFalse(element(app, containing: "No chart data").exists)
+        XCTAssertTrue(element(app, containing: "Labs, 2").exists)
+        XCTAssertTrue(element(app, containing: "Imaging, 1").exists)
+        XCTAssertTrue(element(app, containing: "Lab, Abnormal, Synthetic potassium, 3.1 mmol/L").exists)
         captureBoard("Workspace chart data")
+        app.swipeUp()
+        XCTAssertTrue(source.isHittable, "the source stays with the pinned tabs")
+        captureBoard("Chart data scrolled")
         goBack(app)
         rows.element(boundBy: 2).tap()
         XCTAssertTrue(tab("Overview", app).waitForExistence(timeout: 5))
@@ -1419,6 +1428,11 @@ final class ShellTests: XCTestCase {
             XCTAssertTrue(record.isHittable)
             captureBoard("Workspace registered \(size)")
             if size == "L" {
+                tab("Chart data", app).tap()
+                XCTAssertTrue(element(app, containing: "No chart data").waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["No chart connection. Entries are entered by hand."].isHittable)
+                captureBoard("Empty chart data")
+                tab("Overview", app).tap()
                 app.buttons["Add data"].tap()
                 XCTAssertTrue(tab("Chart data", app).wait(for: \.isSelected, toEqual: true, timeout: 5))
                 XCTAssertTrue(app.textFields["Manual context"].isHittable || app.textViews["Manual context"].isHittable)
@@ -1429,6 +1443,13 @@ final class ShellTests: XCTestCase {
                 captureBoard("Workspace registered end \(size)")
                 solo.tap()
                 XCTAssertTrue(record.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+                let chart = tab("Chart data", app)
+                for _ in 0..<12 where !chart.isHittable { app.swipeDown() }
+                chart.tap()
+                let empty = element(app, containing: "No chart data")
+                for _ in 0..<6 where !empty.isHittable { app.swipeUp() }
+                XCTAssertTrue(empty.isHittable)
+                captureBoard("Empty chart data at largest text")
             }
             app.terminate()
         }

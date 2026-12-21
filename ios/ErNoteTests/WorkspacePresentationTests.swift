@@ -511,7 +511,8 @@ final class WorkspacePresentationTests: XCTestCase {
         await model.pauseRecording(for: target)
         XCTAssertNotNil(model.snapshot.patients[1].encounters.last?.stoppedAtMs)
     }
-    // MARK: Chart data (5.6.1)
+
+    // MARK: Chart data (5.6.1–2)
 
     private func objective(
         _ summary: String, value: Double? = nil, unit: String? = nil, flag: String? = nil,
@@ -597,14 +598,39 @@ final class WorkspacePresentationTests: XCTestCase {
 
     func testTheChartTabListsEveryEntryTheTabCounts() {
         var patient = patient(.chartData, 1)
-        patient.context = [ContextItem(category: .history, text: "Synthetic", source: "Clinician supplied", observedAt: nil)]
-        let rows = ChartDataPresentation(patient).rows
+        patient.context = [
+            ContextItem(category: .treatment, text: "Synthetic splint", source: "Clinician supplied", observedAt: nil),
+            ContextItem(category: .history, text: "Synthetic history", source: "Clinician supplied", observedAt: nil),
+            ContextItem(category: .lab, text: "Synthetic prior lab", source: "Outside record", observedAt: nil, needsReview: true)
+        ]
+        let groups = ChartDataPresentation(patient).groups
+        XCTAssertEqual(groups.map(\.title), [
+            "Labs", "Imaging", "Vitals", "Medications", "Diagnoses", "History", "Treatments", "Data reviewed"
+        ])
+        XCTAssertEqual(groups.map { $0.rows.count }, [3, 1, 1, 2, 1, 1, 1, 1])
+        let rows = groups.flatMap(\.rows)
         XCTAssertEqual(rows.count, WorkspaceTab.items(patient).first { $0.id == .chart }?.count)
         XCTAssertEqual(Set(rows.map(\.id)).count, rows.count)
-        XCTAssertEqual(rows.map(\.category).suffix(2), [.dataReviewed, .history])
-        let potassium = rows.first { $0.text == "Synthetic potassium" }
-        XCTAssertEqual(potassium?.value, "3.1")
-        XCTAssertEqual(potassium?.flag, .abnormal)
+        let labs = groups.first?.rows
+        XCTAssertEqual(labs?.map(\.text), ["Synthetic potassium", "Synthetic sodium", "Synthetic prior lab"])
+        XCTAssertEqual(labs?.first?.value, "3.1")
+        XCTAssertEqual(labs?.map(\.flag), [.abnormal, nil, nil])
+        XCTAssertEqual(labs?.last?.badges, [.needsReview])
+    }
+
+    func testEmptyAndPartialChartsOnlyShowCategoriesWithEntries() {
+        var patient = registered()
+        patient.dispositionKind = "admit"
+        XCTAssertTrue(ChartDataPresentation(patient).groups.isEmpty)
+        patient.dataReviewed = ["Synthetic record", "Synthetic record"]
+        let reviewed = ChartDataPresentation(patient).groups
+        XCTAssertEqual(reviewed.map(\.id), [.dataReviewed])
+        XCTAssertEqual(reviewed.first?.rows.map(\.id), ["reviewed-0", "reviewed-1"])
+
+        patient.objectiveItems = [objective("Synthetic result", flag: "unknown")]
+        let groups = ChartDataPresentation(patient).groups
+        XCTAssertEqual(groups.map(\.id), [.lab, .dataReviewed])
+        XCTAssertNil(groups.first?.rows.first?.flag)
     }
 
     /// The split depends on the core's result line, so check it against the real core.

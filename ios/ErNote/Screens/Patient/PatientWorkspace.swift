@@ -30,6 +30,7 @@ struct PatientWorkspace: View {
         ScrollViewReader { scroll in
             TabbedScaffold(
                 title: row.label, tabs: WorkspaceTab.items(patient), selection: $tab,
+                tabCaption: tab == .chart ? Copy.Chart.source : nil,
                 dock: dock(scroll)
             ) {
                 PatientHeader(row: row).id(Anchor.top)

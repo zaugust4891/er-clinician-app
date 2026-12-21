@@ -1239,10 +1239,13 @@ at all) work, which is the product's main value claim.
     `testRegisteredPatientStartsEmptyAndAddDataOpensTheForms` and
     `testMismatchFollowsTheChartUntilExplicitSwitch`. `testWorkspaceAccessibility` fails without
     this change too (the paused strip at large Dynamic Type sizes; 5.10.2). Full suite deferred to the 5.5 gate.
-- [ ] **5.6.2 — Chart data tab** (Claude). Grouped by category with counts: labs, imaging,
-  vitals, medications, diagnoses, history, treatments, data reviewed. A fixed line states the
-  truth about the source: "No chart connection. Entries are entered by hand." Unknown is never
-  drawn as normal. Empty state (6e).
+- [x] **5.6.2 — Chart data tab.** Counted headings show populated categories in order
+  (labs, imaging, vitals, medications, diagnoses, history, treatments, data reviewed).
+  Context follows structured entries within each group. Unknown flags stay unmarked.
+  “No chart connection. Entries are entered by hand.” stays with the tabs, which scroll at
+  accessibility sizes. Empty charts use 6e. The existing forms remain until 5.6.3.
+  - **Tests.** 33 targeted unit tests and 3 UI tests passed on the iPhone 17 Simulator.
+    Full regression deferred to the 5.6 gate.
 - [ ] **5.6.3 — Add clinical information: picker and forms** (Claude). One sheet. First a
   category picker (6a), then the form for that category: lab; imaging; vital sign (seven kinds);
   medication (given in ED or home, name, dose, route, frequency, time); diagnosis (text, ICD-10,

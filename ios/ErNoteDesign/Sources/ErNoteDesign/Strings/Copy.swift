@@ -230,6 +230,13 @@ public enum Copy {
         case encounterOtherDeviceDetail = "encounter.detail.other_device_detail"
         case encounterGapDetail = "encounter.gap_detail"
 
+        case chartSource = "chart.source"
+        case chartEmptyTitle = "chart.empty.title"
+        case chartEmptyMessage = "chart.empty.message"
+        case chartLabs = "chart.labs"
+        case chartVitals = "chart.vitals"
+        case chartTreatments = "chart.treatments"
+
         case dataLab = "data.category.lab"
         case dataImaging = "data.category.imaging"
         case dataVital = "data.category.vital"
@@ -799,6 +806,23 @@ public enum Copy {
         case .noAudio: text(.encounterNoAudio)
         case .otherDevice: text(.encounterOtherDevice)
         case .unassigned: text(.encounterUnassigned)
+        }
+    }
+
+    public enum Chart {
+        public static var source: String { Copy.text(.chartSource) }
+        public static var emptyTitle: String { Copy.text(.chartEmptyTitle) }
+        public static var emptyMessage: String { Copy.text(.chartEmptyMessage) }
+
+        public static func heading(_ category: DataCategoryToken) -> String {
+            switch category {
+            case .lab: Copy.text(.chartLabs)
+            case .vital: Copy.text(.chartVitals)
+            case .medication: Overview.medications
+            case .diagnosis: Overview.diagnoses
+            case .treatment: Copy.text(.chartTreatments)
+            case .imaging, .history, .dataReviewed: category.title
+            }
         }
     }
 

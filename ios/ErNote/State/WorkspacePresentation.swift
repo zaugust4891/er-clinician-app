@@ -378,9 +378,14 @@ struct OverviewPresentation {
     }
 }
 
-/// The Chart data tab's rows, in the order the core keeps them: results, medications and
-/// diagnoses, then reviewed data, then pasted context. 5.6.2 groups them by category.
+/// The Chart data tab combines results and context under the same category headings.
 struct ChartDataPresentation {
+    struct Group: Identifiable {
+        let id: DataCategoryToken
+        let rows: [Row]
+        var title: String { Copy.Chart.heading(id) }
+    }
+
     struct Row: Identifiable, Equatable {
         let id: String
         let category: DataCategoryToken
@@ -395,14 +400,19 @@ struct ChartDataPresentation {
         var badges: [DataBadgeToken] = []
     }
 
-    let rows: [Row]
+    let groups: [Group]
 
     init(_ patient: PatientView, now: Date = .now) {
-        rows = patient.objectiveItems.map { Self.row($0, now: now) }
+        let rows = patient.objectiveItems.map { Self.row($0, now: now) }
             + patient.dataReviewed.enumerated().map { offset, text in
                 Row(id: "reviewed-\(offset)", category: .dataReviewed, text: text)
             }
             + patient.context.map { Self.row($0, now: now) }
+        // Keep core order within a category, with pasted context after structured entries.
+        let byCategory = Dictionary(grouping: rows, by: \.category)
+        groups = DataCategoryToken.allCases.compactMap { category in
+            byCategory[category].map { Group(id: category, rows: $0) }
+        }
     }
 
     static func row(_ item: ObjectiveDto, now: Date) -> Row {

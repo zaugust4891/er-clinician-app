@@ -498,6 +498,72 @@
         }
       }
     },
+    "chart.empty.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results, medications and diagnoses appear here as you add them."
+          }
+        }
+      }
+    },
+    "chart.empty.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No chart data"
+          }
+        }
+      }
+    },
+    "chart.labs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labs"
+          }
+        }
+      }
+    },
+    "chart.source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No chart connection. Entries are entered by hand."
+          }
+        }
+      }
+    },
+    "chart.treatments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treatments"
+          }
+        }
+      }
+    },
+    "chart.vitals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitals"
+          }
+        }
+      }
+    },
     "closeout.all_local_signed" : {
       "extractionState" : "manual",
       "localizations" : {

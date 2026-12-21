@@ -113,6 +113,7 @@ public struct TabbedScaffold<Tab: Hashable, Header: View, Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let tabs: [SegmentItem<Tab>]
+    private let tabCaption: String?
     @Binding private var selection: Tab
     private let dock: ActionDock?
     private let header: Header
@@ -122,12 +123,14 @@ public struct TabbedScaffold<Tab: Hashable, Header: View, Content: View>: View {
         title: String,
         tabs: [SegmentItem<Tab>],
         selection: Binding<Tab>,
+        tabCaption: String? = nil,
         dock: ActionDock? = nil,
         @ViewBuilder header: () -> Header,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.tabs = tabs
+        self.tabCaption = tabCaption
         _selection = selection
         self.dock = dock
         self.header = header()
@@ -155,10 +158,19 @@ public struct TabbedScaffold<Tab: Hashable, Header: View, Content: View>: View {
                     } header: {
                         // A tapped tab opens at its top. Keeping the last tab's offset would
                         // start it midway.
-                        SegmentBar(tabs, selection: Binding { selection } set: {
-                            selection = $0
-                            scroll.scrollTo(Anchor.top, anchor: .top)
-                        })
+                        VStack(alignment: .leading, spacing: 0) {
+                            SegmentBar(tabs, selection: Binding { selection } set: {
+                                selection = $0
+                                scroll.scrollTo(Anchor.top, anchor: .top)
+                            })
+                            if let tabCaption {
+                                Text(tabCaption)
+                                    .typeRole(.meta)
+                                    .foregroundStyle(Palette.Ink.secondary)
+                                    .padding(.horizontal, Metrics.gutter)
+                                    .padding(.vertical, Metrics.Space.sm)
+                            }
+                        }
                         .background(Palette.Surface.raised)
                     }
                 }

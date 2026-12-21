@@ -8,30 +8,19 @@ struct ContextDraft: Equatable {
     var text = ""
 }
 
-/// What is on the chart, one `DataRow` each, then the two entry forms. 5.6.2 groups the rows
-/// and 5.6.3 replaces the forms.
+/// The chart by category, then the two entry forms until 5.6.3.
 struct ChartDataTab: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
     @Binding var draft: ContextDraft
 
     var body: some View {
-        Text("EMR disconnected • manual and synthetic context only")
-            .typeRole(.meta)
-            .foregroundStyle(Palette.Ink.secondary)
-
-        let rows = ChartDataPresentation(patient).rows
-        if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: Metrics.Space.md) {
-                ForEach(rows) { row in
-                    VStack(alignment: .leading, spacing: Metrics.Space.md) {
-                        DataRow(
-                            category: row.category, text: row.text, value: row.value, unit: row.unit,
-                            detail: row.detail, time: row.time, flag: row.flag, badges: row.badges
-                        )
-                        Rectangle().fill(Palette.Line.hairline).frame(height: Metrics.Stroke.hairline)
-                    }
-                }
+        let chart = ChartDataPresentation(patient)
+        if chart.groups.isEmpty {
+            EmptyState(symbol: .lab, title: Copy.Chart.emptyTitle, message: Copy.Chart.emptyMessage)
+        } else {
+            ForEach(chart.groups) { group in
+                section(group)
             }
         }
 
@@ -41,6 +30,29 @@ struct ChartDataTab: View {
             ObjectiveEntry(model: model, patientID: patient.id)
         }
         .id(PatientWorkspace.Anchor.entry)
+    }
+
+    private func section(_ group: ChartDataPresentation.Group) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.md) {
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.Space.sm) {
+                Text(group.title)
+                    .typeRole(.title)
+                    .foregroundStyle(Palette.Ink.primary)
+                Text(group.rows.count, format: .number)
+                    .typeRole(.data)
+                    .foregroundStyle(Palette.Ink.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+
+            ForEach(group.rows) { row in
+                DataRow(
+                    category: row.category, text: row.text, value: row.value, unit: row.unit,
+                    detail: row.detail, time: row.time, flag: row.flag, badges: row.badges
+                )
+                Rectangle().fill(Palette.Line.hairline).frame(height: Metrics.Stroke.hairline)
+            }
+        }
     }
 
     private var contextEntry: some View {
