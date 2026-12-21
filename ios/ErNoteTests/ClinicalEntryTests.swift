@@ -76,6 +76,130 @@ final class ClinicalEntryTests: XCTestCase {
         XCTAssertEqual(review.command, .reviewed("Synthetic review\nConsulted specialist"))
     }
 
+    func testPastedContextRequiresSourceAndKeepsTheBlockUnreviewedAndUntimed() {
+        let block = "Synthetic history\n  Line two\n"
+        var draft = ClinicalEntryDraft(category: .context, text: [.entry: block, .source: "  "])
+        XCTAssertNil(draft.command)
+        draft[.source] = " EMS "
+        for category in ContextCategory.allCases {
+            draft.contextCategory = category
+            guard case .context(let item) = draft.command else { return XCTFail("Expected context") }
+            XCTAssertEqual(item.category, category)
+            XCTAssertEqual(item.text, block)
+            XCTAssertEqual(item.source, "EMS")
+            XCTAssertEqual(item.version, 0)
+            XCTAssertTrue(item.needsReview)
+            XCTAssertNil(item.observedAt)
+        }
+        draft[.entry] = String(repeating: "é", count: 8_192)
+        draft[.source] = String(repeating: "é", count: 128)
+        XCTAssertNotNil(draft.command)
+        for field in [ClinicalEntryDraft.Field.entry, .source] {
+            let valid = draft[field]
+            for invalid in [valid + "a", "\n ", "bad\0"] {
+                draft[field] = invalid
+                XCTAssertNil(draft.command)
+            }
+            draft[field] = valid
+        }
+    }
+
+    func testEditPreservesEntryIdentityAndBoundsClinicalTimeByOriginalEntry() {
+        let entered = Date(timeIntervalSince1970: 1_700_000_000)
+        let item = ContextItem(category: .history, text: "Synthetic", source: "EMS", observedAt: entered,
+                               enteredAt: entered, version: 4, needsReview: false, isStale: true)
+        var draft = ClinicalEntryDraft.editing(item)
+        XCTAssertEqual(draft.command, .context(item))
+        for invalid in [Date(timeIntervalSince1970: -1), entered.addingTimeInterval(1)] {
+            draft.observedAt = invalid
+            XCTAssertNil(draft.command)
+        }
+        draft.observedAt = nil
+        draft.reviewed = false
+        guard case .context(let edited) = draft.command else { return XCTFail("Expected context") }
+        XCTAssertNil(edited.observedAt)
+        XCTAssertTrue(edited.needsReview)
+        XCTAssertTrue(edited.isStale)
+        XCTAssertEqual(edited.version, 4)
+        XCTAssertEqual(edited.id, item.id)
+    }
+
+    func testContextMetadataEditAndStaleVersionOnDeviceCore() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = directory.appendingPathComponent("device.sqlite")
+        let service = RustDeviceService(databaseURL: database, accountScope: "synthetic-context")
+        try await service.load()
+        try await service.startShift()
+        let first = try await service.createPatient(displayLabel: "RM 1", chiefComplaint: "Synthetic")
+        let viewed = try await service.createPatient(displayLabel: "RM 2", chiefComplaint: "Synthetic")
+        try await service.selectPatient(first)
+        let model = WorkspaceModel(service: service)
+        let draft = ClinicalEntryDraft(category: .context, text: [.entry: "Synthetic\nblock", .source: "EMS"])
+        let created = await model.recordClinicalEntry(try XCTUnwrap(draft.command), for: viewed)
+        XCTAssertTrue(created)
+        let original = try XCTUnwrap(model.snapshot.patients.first { $0.id == viewed }?.context.first)
+        XCTAssertEqual(original.version, 1)
+        var edit = ClinicalEntryDraft.editing(original)
+        edit.contextCategory = .treatment
+        edit[.source] = "Outside record"
+        edit.observedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        try await service.saveContext(ContextItem(category: .history, text: "Another entry",
+                                                  source: "Patient", observedAt: nil), for: viewed)
+        let saved = await model.recordClinicalEntry(try XCTUnwrap(edit.command), for: viewed)
+        XCTAssertTrue(saved)
+        var stale = ClinicalEntryDraft.editing(original)
+        stale.reviewed = true
+        let overwritten = await model.recordClinicalEntry(try XCTUnwrap(stale.command), for: viewed)
+        XCTAssertFalse(overwritten)
+        XCTAssertEqual(model.failures[.context(viewed)], .conflict)
+        let entries = try XCTUnwrap(model.snapshot.patients.first { $0.id == viewed }?.context)
+        XCTAssertEqual(entries.count, 2)
+        let current = try XCTUnwrap(entries.first { $0.id == original.id })
+        XCTAssertEqual(current.version, 2)
+        XCTAssertEqual(current.source, "Outside record")
+        XCTAssertEqual(current.observedAt, edit.observedAt)
+        XCTAssertEqual(current.enteredAt, original.enteredAt)
+        XCTAssertEqual(current.category, .treatment)
+        XCTAssertTrue(current.needsReview)
+        var retry = ClinicalEntryDraft.editing(current)
+        retry.reviewed = true
+        let reviewed = await model.recordClinicalEntry(try XCTUnwrap(retry.command), for: viewed)
+        XCTAssertTrue(reviewed)
+        XCTAssertNil(model.errors[.context(viewed)])
+        try await service.close()
+        let reopened = RustDeviceService(databaseURL: database, accountScope: "synthetic-context")
+        try await reopened.load()
+        XCTAssertEqual(reopened.snapshot.selectedPatientID, first)
+        XCTAssertEqual(reopened.snapshot.patients.first { $0.id == first }?.context, [])
+        let persisted = try XCTUnwrap(reopened.snapshot.patients.first { $0.id == viewed }?.context.first)
+        XCTAssertEqual(persisted.version, 3)
+        XCTAssertEqual(persisted.text, "Synthetic\nblock")
+        XCTAssertFalse(persisted.needsReview)
+        try await reopened.close()
+    }
+
+    func testFixtureRejectsStaleAndWrongVisitEditsWithoutMovingTheRecorder() async throws {
+        let service = FixtureDeviceService(scenario: .fivePatients)
+        let model = WorkspaceModel(service: service)
+        let recording = model.snapshot.patients[0].id
+        let viewed = model.snapshot.patients[1].id
+        let item = ContextItem(category: .history, text: "Synthetic", source: "Patient", observedAt: nil,
+                               needsReview: true, isStale: true)
+        try await service.saveContext(item, for: viewed)
+        let stale = await model.recordClinicalEntry(.context(item), for: viewed)
+        XCTAssertFalse(stale)
+        XCTAssertEqual(model.failures[.context(viewed)], .conflict)
+        let current = try XCTUnwrap(model.snapshot.patients[1].context.first)
+        XCTAssertTrue(current.isStale)
+        XCTAssertEqual(current.version, 1)
+        let wrongVisit = await model.recordClinicalEntry(.context(current), for: recording)
+        XCTAssertFalse(wrongVisit)
+        XCTAssertTrue(model.snapshot.patients[0].context.isEmpty)
+        XCTAssertEqual(RecorderPresentation.current(model.snapshot)?.id, recording)
+    }
+
     private var drafts: [ClinicalEntryDraft] {
         [
             .init(category: .lab, text: [.labName: "Test", .value: "2.5", .unit: "mg"], flagged: true),

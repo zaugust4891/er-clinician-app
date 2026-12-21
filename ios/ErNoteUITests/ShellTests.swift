@@ -1447,10 +1447,13 @@ final class ShellTests: XCTestCase {
                     captureBoard("Clinical " + name)
                     goBack(app)
                 }
+                element(app, containing: "Type or paste history").tap()
+                XCTAssertTrue(app.buttons["Save context"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["Save context"].isEnabled)
+                captureBoard("Context light")
+                goBack(app)
                 app.buttons["Done"].tap()
                 XCTAssertTrue(tab("Chart data", app).wait(for: \.isSelected, toEqual: true, timeout: 5))
-                app.buttons["Add manual context"].tap()
-                XCTAssertTrue(app.textFields["Manual context"].exists || app.textViews["Manual context"].exists)
             } else {
                 XCTAssertTrue(app.staticTexts["Consent not granted."].isHittable)
                 let solo = app.buttons["Use solo dictation"]
@@ -1466,16 +1469,81 @@ final class ShellTests: XCTestCase {
                 XCTAssertTrue(empty.isHittable)
                 captureBoard("Empty chart data at largest text")
                 let add = app.buttons["Add data"]
-                for _ in 0..<8 where !add.isHittable { app.swipeUp() }
+                // The overflow action can report hittable while the Record dock covers it.
+                for _ in 0..<8 where !(add.isHittable && add.frame.maxY <= record.frame.minY) { app.swipeUp() }
+                XCTAssertLessThanOrEqual(add.frame.maxY, record.frame.minY)
                 add.tap()
                 XCTAssertTrue(app.buttons["Lab result"].waitForExistence(timeout: 5))
                 captureBoard("Clinical picker largest dark")
                 app.buttons["Lab result"].tap()
                 XCTAssertTrue(app.buttons["Save lab"].waitForExistence(timeout: 5))
                 captureBoard("Clinical lab largest dark")
+                goBack(app)
+                let context = element(app, containing: "Type or paste history")
+                for _ in 0..<8 where !context.isHittable { app.swipeUp() }
+                context.tap()
+                XCTAssertTrue(app.buttons["Save context"].waitForExistence(timeout: 5))
+                captureBoard("Context largest dark")
+                for _ in 0..<6 where !app.switches["Reviewed"].isHittable { app.swipeUp() }
+                XCTAssertTrue(app.switches["Reviewed"].isHittable)
+                captureBoard("Context controls largest dark")
             }
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testContextKeepsDraftAndEditsTheSameEntryOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start shift"].waitForExistence(timeout: 10))
+        app.buttons["Start shift"].tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Ankle pain", room: "RM 1")
+        app.buttons["patientRow"].tap()
+        tab("Chart data", app).tap()
+        app.buttons["Add data"].tap()
+        let context = element(app, containing: "Type or paste history")
+        XCTAssertTrue(context.waitForExistence(timeout: 5))
+        context.tap()
+        let entry = app.textFields["Entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        entry.typeText("Synthetic splint")
+        let save = app.buttons["Save context"]
+        XCTAssertFalse(save.isEnabled)
+        goBack(app)
+        element(app, containing: "Chart context,").tap()
+        XCTAssertEqual(entry.value as? String, "Synthetic splint")
+        let source = app.textFields["Source"]
+        source.tap()
+        source.typeText("EMS")
+        save.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        let row = app.buttons["editContext"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("History, Synthetic splint, EMS, Time unverified, Needs review"), row.label)
+        captureBoard("Context unreviewed")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Edit context"].waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertEqual(source.value as? String, "EMS")
+        app.buttons["contextCategory"].tap()
+        app.buttons["Treatment"].tap()
+        for label in ["Clinical time", "Reviewed"] {
+            let control = app.switches[label].firstMatch
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        captureBoard("Context edit dark")
+        save.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Chart data, 1"].exists)
+        XCTAssertTrue(row.label.contains("Treatment, Synthetic splint, EMS"), row.label)
+        XCTAssertFalse(row.label.contains("Time unverified"))
+        XCTAssertFalse(row.label.contains("Needs review"))
+        captureBoard("Context reviewed")
     }
 
     @MainActor

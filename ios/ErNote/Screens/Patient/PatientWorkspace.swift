@@ -14,11 +14,10 @@ struct PatientWorkspace: View {
     /// This visit's consent and mode, in a sheet over the chart.
     let openConsent: () -> Void
     let addData: () -> Void
+    let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
     /// A recording that started here: on to its record screen.
     let showRecorder: () -> Void
-    /// Half-typed context. It lives here so that reading another tab does not clear it.
-    @State private var context = ContextDraft()
     /// Where the dock is taking the clinician, until the tab that holds it is on screen.
     @State private var destination: Anchor?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -47,7 +46,7 @@ struct PatientWorkspace: View {
                         ActionButton(add.title, symbol: .add, kind: .secondary, action: addData)
                             .disabled(!add.isEnabled)
                     }
-                    ChartDataTab(model: model, patient: patient, draft: $context)
+                    ChartDataTab(patient: patient, editContext: editContext)
                 case .note:
                     NoteTab(model: model, patient: patient)
                 }

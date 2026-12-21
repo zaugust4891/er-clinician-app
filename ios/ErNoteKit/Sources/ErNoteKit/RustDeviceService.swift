@@ -278,6 +278,11 @@ public final class RustDeviceService: DeviceService {
     public func setCaptureMode(_ mode: CaptureMode, for id: UUID) async throws {
         try await mutate { try $0.setMode(patientId: id.uuidString, solo: mode == .soloDictation) }
     }
+    public func saveContext(_ item: ContextItem, for id: UUID) async throws {
+        try await mutate { device in
+            _ = try device.saveContext(input: item.input(for: id), expectedVersion: item.version)
+        }
+    }
     public func replaceContext(_ context: [ContextItem], for id: UUID) async throws {
         // The shell currently adds/edits items only. Reject removal until it has
         // an explicit archive/delete interaction; never silently discard data.
@@ -286,12 +291,10 @@ public final class RustDeviceService: DeviceService {
             guard existing.allSatisfy({ old in context.contains { UUID(uuidString: old.id) == $0.id } }) else { throw FfiError.InvalidInput }
             for item in context {
                 let old = existing.first { UUID(uuidString: $0.id) == item.id }
-                if let old, old.text == item.text, old.reviewed == !item.needsReview { continue }
-                _ = try device.saveContext(input: ChartContextDto(
-                    id: item.id.uuidString, patientId: id.uuidString, version: item.version,
-                    category: bridgeCategory(item.category), text: item.text, source: item.source,
-                    clinicalAtMs: item.observedAt.map(epoch), enteredAtMs: epoch(item.enteredAt), reviewed: !item.needsReview
-                ), expectedVersion: item.version)
+                let input = item.input(for: id)
+                if let old, old.version == item.version, old.text == item.text, old.reviewed == input.reviewed,
+                   old.category == input.category, old.source == input.source, old.clinicalAtMs == input.clinicalAtMs { continue }
+                _ = try device.saveContext(input: input, expectedVersion: item.version)
             }
         }
     }
@@ -362,6 +365,15 @@ public final class RustDeviceService: DeviceService {
 
 private func epoch(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded(.down)) }
 private func epochNow() -> Int64 { epoch(Date()) }
+private extension ContextItem {
+    func input(for patientID: UUID) -> ChartContextDto {
+        ChartContextDto(
+            id: id.uuidString, patientId: patientID.uuidString, version: version,
+            category: bridgeCategory(category), text: text, source: source,
+            clinicalAtMs: observedAt.map(epoch), enteredAtMs: epoch(enteredAt), reviewed: !needsReview
+        )
+    }
+}
 private func bridgeCategory(_ category: ContextCategory) -> ChartCategory {
     switch category { case .history: return .history; case .medication: return .medication; case .vital: return .vital; case .lab: return .lab; case .imaging: return .imaging; case .treatment: return .treatment; case .diagnosis: return .diagnosis }
 }

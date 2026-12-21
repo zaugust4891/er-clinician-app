@@ -17,14 +17,14 @@ final class Router: ObservableObject {
     enum Sheet: Identifiable, Equatable {
         case addPatient, switchPatient
         /// That visit's consent and mode, over their chart.
-        case consent(UUID), clinicalEntry(UUID)
+        case consent(UUID), clinicalEntry(UUID, editing: ContextItem? = nil)
         case preference(SavedPreference)
         var id: String {
             switch self {
             case .addPatient: "add"
             case .switchPatient: "switch"
             case .consent(let id): "consent-" + id.uuidString
-            case .clinicalEntry(let id): "clinical-" + id.uuidString
+            case let .clinicalEntry(id, item): "clinical-" + id.uuidString + (item?.id.uuidString ?? "")
             case .preference(let item): item.id.uuidString
             }
         }

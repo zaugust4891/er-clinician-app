@@ -1249,12 +1249,16 @@ at all) work, which is the product's main value claim.
 - [x] **5.6.3 — Add clinical information.** One patient-scoped sheet for labs, imaging,
   seven vital signs, ED or home medications, diagnoses and reviewed data with common starts.
   Back and failed saves keep drafts. Save returns to the picker for another entry. Done
-  returns to Chart data. Manual context remains available there until 5.6.4.
+  returns to Chart data.
   - **Tests.** 23 targeted unit tests and 3 UI tests passed on the iPhone 17 Simulator,
     including repeat saves on the local core. Full regression deferred to the 5.6 gate.
-- [ ] **5.6.4 — Pasted and manual context** (Claude). History, treatments and any pasted block,
-  with category, source line, optional clinical time and review status. Editing uses the
-  existing expected-version check; a version conflict reloads and says so.
+- [x] **5.6.4 — Pasted and manual context.** Add data → Chart context accepts typed or
+  pasted text in all seven categories, including history and treatments. Source is required.
+  Clinical time is optional and review is explicit. Tap a context row to edit. A version
+  conflict reloads the latest entry and explains that the edit wasn’t saved.
+  - **Tests.** 29 targeted unit tests and 4 UI tests passed across iPhone 17 and 18 Pro
+    Simulators, including focused reruns after navigation fixes. Verified conflict handling
+    and persistence on the local core. Full regression deferred to the 5.6 gate.
 - [ ] **5.6.5 — Disposition** (Claude). Five choice rows (Discharge, Admit, Transfer, AMA, LWBS)
   with the fields each needs, through `setDisposition`.
 - [ ] **5.6.6 — Signed notes are locked before the form, not after** (Claude). For a signed

@@ -8,13 +8,19 @@ enum ClinicalEntry: Equatable {
     case medication(MedicationInput)
     case diagnosis(String, code: String?, primary: Bool)
     case reviewed(String)
+    case context(ContextItem)
+
+    func action(for id: UUID) -> WorkspaceModel.Action {
+        if case .context = self { return .context(id) }
+        return .objective(id)
+    }
 }
 
 struct ClinicalEntryDraft {
     typealias Words = Copy.Clinical
 
     enum Category: CaseIterable, Identifiable {
-        case lab, imaging, vital, medication, diagnosis, reviewed
+        case lab, imaging, vital, medication, diagnosis, reviewed, context
         var id: Self { self }
 
         var token: DataCategoryToken {
@@ -25,6 +31,7 @@ struct ClinicalEntryDraft {
             case .medication: .medication
             case .diagnosis: .diagnosis
             case .reviewed: .dataReviewed
+            case .context: .history
             }
         }
 
@@ -32,6 +39,7 @@ struct ClinicalEntryDraft {
             switch self {
             case .lab: Words.lab
             case .reviewed: Words.review
+            case .context: Copy.Context.title
             default: token.title
             }
         }
@@ -44,6 +52,7 @@ struct ClinicalEntryDraft {
             case .medication: Words.saveMedication
             case .diagnosis: Words.saveDiagnosis
             case .reviewed: Words.saveReview
+            case .context: Copy.Context.save
             }
         }
 
@@ -55,13 +64,14 @@ struct ClinicalEntryDraft {
             case .medication: [.name, .dose, .route, .frequency]
             case .diagnosis: [.diagnosis, .code]
             case .reviewed: [.entry]
+            case .context: [.entry, .source]
             }
         }
     }
 
     enum Field {
         case labName, value, unit, modality, bodyPart, impression
-        case name, dose, route, frequency, diagnosis, code, entry
+        case name, dose, route, frequency, diagnosis, code, entry, source
 
         var title: String {
             switch self {
@@ -78,6 +88,7 @@ struct ClinicalEntryDraft {
             case .diagnosis: DataCategoryToken.diagnosis.title
             case .code: Words.code
             case .entry: Words.entry
+            case .source: Copy.Context.source
             }
         }
 
@@ -86,7 +97,7 @@ struct ClinicalEntryDraft {
             switch self {
             case .unit, .modality, .code: 64
             case .route: 128
-            case .labName, .bodyPart, .name, .dose, .frequency: 256
+            case .labName, .bodyPart, .name, .dose, .frequency, .source: 256
             case .diagnosis: 2_048
             case .entry: 8_192
             case .impression: 16_384
@@ -110,6 +121,16 @@ struct ClinicalEntryDraft {
     var vital = VitalKind.heartRate
     var medicationKind = MedicationKindDto.administeredInEd
     var administeredAt = Date.now
+    var contextCategory = ContextCategory.history
+    var reviewed = false
+    var observedAt: Date?
+    var original: ContextItem?
+
+    static func editing(_ item: ContextItem) -> Self {
+        Self(category: .context, text: [.entry: item.text, .source: item.source],
+             contextCategory: item.category, reviewed: !item.needsReview,
+             observedAt: item.observedAt, original: item)
+    }
 
     subscript(_ field: Field) -> String {
         get { text[field, default: ""] }
@@ -137,12 +158,16 @@ struct ClinicalEntryDraft {
     func error(_ field: Field) -> String? {
         let value = text[field, default: ""]
         if value.utf8.contains(0) { return Copy.AddPatient.invalidCharacter }
-        if let max = field.byteLimit, value.utf8.count > max { return Words.shorten }
+        let limit = category == .context && field == .entry ? 16_384 : field.byteLimit
+        if let limit, value.utf8.count > limit { return Words.shorten }
         if field == .value, !trimmed(field).isEmpty, number == nil { return Words.number }
         return nil
     }
 
     var issue: String? {
+        if let observedAt, !(Date(timeIntervalSince1970: 0)...(original?.enteredAt ?? .now)).contains(observedAt) {
+            return Copy.Failure.invalidInput.message
+        }
         var check = FormCheck()
         for field in category.fields {
             if let error = error(field) { return error }
@@ -175,6 +200,12 @@ struct ClinicalEntryDraft {
             return .diagnosis(trimmed(.diagnosis), code: code.isEmpty ? nil : code, primary: flagged)
         case .reviewed:
             return .reviewed(trimmed(.entry))
+        case .context:
+            return .context(ContextItem(
+                id: original?.id ?? UUID(), category: contextCategory, text: self[.entry],
+                source: trimmed(.source), observedAt: observedAt, enteredAt: original?.enteredAt ?? .now,
+                version: original?.version ?? 0, needsReview: !reviewed, isStale: original?.isStale ?? false
+            ))
         }
     }
 }

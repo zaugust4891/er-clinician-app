@@ -398,6 +398,7 @@ struct ChartDataPresentation {
         var time: String?
         var flag: DataFlagToken?
         var badges: [DataBadgeToken] = []
+        var context: ContextItem?
     }
 
     let groups: [Group]
@@ -435,7 +436,8 @@ struct ChartDataPresentation {
             id: item.id.uuidString, category: category(item.category), text: item.text,
             detail: item.source.isEmpty ? nil : item.source,
             // Pasted context may have no clinical time. Saying so keeps it from reading as current.
-            time: item.observedAt.map { time($0, now: now) } ?? Copy.dataTimeUnverified, badges: badges
+            time: item.observedAt.map { time($0, now: now) } ?? Copy.dataTimeUnverified, badges: badges,
+            context: item
         )
     }
 

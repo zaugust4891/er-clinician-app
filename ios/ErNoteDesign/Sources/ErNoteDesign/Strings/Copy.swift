@@ -237,6 +237,17 @@ public enum Copy {
         case chartVitals = "chart.vitals"
         case chartTreatments = "chart.treatments"
 
+        case contextTitle = "context.title"
+        case contextDetail = "context.detail"
+        case contextEdit = "context.edit"
+        case contextCategory = "context.category"
+        case contextSource = "context.source"
+        case contextSourceExample = "context.source.example"
+        case contextTime = "context.time"
+        case contextReviewed = "context.reviewed"
+        case contextSave = "context.save"
+        case contextReloaded = "context.reloaded"
+
         case clinicalTitle = "clinical.title"
         case clinicalLab = "clinical.lab"
         case clinicalReview = "clinical.review"
@@ -871,6 +882,19 @@ public enum Copy {
             case .imaging, .history, .dataReviewed: category.title
             }
         }
+    }
+
+    public enum Context {
+        public static var title: String { Copy.text(.contextTitle) }
+        public static var detail: String { Copy.text(.contextDetail) }
+        public static var edit: String { Copy.text(.contextEdit) }
+        public static var category: String { Copy.text(.contextCategory) }
+        public static var source: String { Copy.text(.contextSource) }
+        public static var sourceExample: String { Copy.text(.contextSourceExample) }
+        public static var time: String { Copy.text(.contextTime) }
+        public static var reviewed: String { Copy.text(.contextReviewed) }
+        public static var save: String { Copy.text(.contextSave) }
+        public static var reloaded: String { Copy.text(.contextReloaded) }
     }
 
     public enum Clinical {

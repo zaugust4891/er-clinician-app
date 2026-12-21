@@ -285,13 +285,21 @@ final class WorkspaceModel: ObservableObject {
     /// Only a completed write returns the form to the picker. A duplicate tap is not a save.
     func recordClinicalEntry(_ entry: ClinicalEntry, for id: UUID) async -> Bool {
         var saved = false
-        await perform(.objective(id)) {
+        await perform(entry.action(for: id)) {
             switch entry {
             case .objective(let input): try await service.recordObjective(input, for: id)
             case .medication(let input): try await service.recordMedication(input, for: id)
             case let .diagnosis(text, code, primary):
                 try await service.recordDiagnosis(text, icd10Code: code, primary: primary, for: id)
             case .reviewed(let text): try await service.recordDataReviewed(text, for: id)
+            case .context(let item):
+                do {
+                    try await service.saveContext(item, for: id)
+                } catch FfiError.Conflict {
+                    // A rejected mutation does not publish a fresh service snapshot.
+                    try await service.load()
+                    throw FfiError.Conflict
+                }
             }
             saved = true
         }

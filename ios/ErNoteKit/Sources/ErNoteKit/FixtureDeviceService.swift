@@ -417,6 +417,23 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index].dataReviewed.append(text)
     }
 
+    public func saveContext(_ item: ContextItem, for id: UUID) async throws {
+        let index = try editableChart(id)
+        guard !snapshot.patients.contains(where: { patient in
+            patient.id != id && patient.context.contains { $0.id == item.id }
+        }) else { throw FfiError.NotFound }
+        var entries = snapshot.patients[index].context
+        let position = entries.firstIndex { $0.id == item.id }
+        guard (position.map { entries[$0].version } ?? 0) == item.version else { throw FfiError.Conflict }
+        let saved = ContextItem(
+            id: item.id, category: item.category, text: item.text, source: item.source,
+            observedAt: item.observedAt, enteredAt: item.enteredAt, version: item.version + 1,
+            needsReview: item.needsReview, isStale: item.isStale
+        )
+        if let position { entries[position] = saved } else { entries.append(saved) }
+        snapshot.patients[index].context = entries
+    }
+
     public func replaceContext(_ context: [ContextItem], for id: UUID) throws {
         let index = try index(of: id)
         snapshot.patients[index].context = context

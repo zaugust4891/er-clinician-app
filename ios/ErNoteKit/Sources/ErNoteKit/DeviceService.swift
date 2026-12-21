@@ -280,6 +280,8 @@ public protocol DeviceService: AnyObject {
     func selectPatient(_ id: UUID) async throws
     func setConsent(_ consent: ConsentStatus, for id: UUID) async throws
     func setCaptureMode(_ mode: CaptureMode, for id: UUID) async throws
+    /// Write only this entry, checking the version the editor opened.
+    func saveContext(_ item: ContextItem, for id: UUID) async throws
     func replaceContext(_ context: [ContextItem], for id: UUID) async throws
     /// Manual editing remains available independently of recording, consent,
     /// and generation. The future Rust adapter must preserve manual revisions.
@@ -300,6 +302,7 @@ public protocol DeviceService: AnyObject {
 
 @MainActor
 public extension DeviceService {
+    func saveContext(_ item: ContextItem, for id: UUID) async throws { throw DeviceServiceError.unavailable }
     /// Services without a recorder refuse the start itself, with their own reason.
     func prepareMicrophone() async -> Bool { true }
     func levelReader(for segmentID: String) -> (@Sendable () -> Double?)? { nil }
