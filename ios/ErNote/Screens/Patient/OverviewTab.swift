@@ -146,7 +146,7 @@ private func workspacePreview(
     return NavigationStack {
         PatientWorkspace(
             model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
-            tab: .constant(tab), openConsent: {}, switchPatient: {}, showRecorder: {}
+            tab: .constant(tab), openConsent: {}, addData: {}, switchPatient: {}, showRecorder: {}
         )
         .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
     }

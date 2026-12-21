@@ -281,7 +281,22 @@ final class WorkspaceModel: ObservableObject {
     }
     func endShift() async { await perform(.endShift) { try await service.endShift() } }
     func clearSelection() async { await perform(.clearSelection) { try await service.clearSelection() } }
-    func recordObjective(_ input: ObjectiveInput, for id: UUID) async { await perform(.objective(id)) { try await service.recordObjective(input, for: id) } }
+
+    /// Only a completed write returns the form to the picker. A duplicate tap is not a save.
+    func recordClinicalEntry(_ entry: ClinicalEntry, for id: UUID) async -> Bool {
+        var saved = false
+        await perform(.objective(id)) {
+            switch entry {
+            case .objective(let input): try await service.recordObjective(input, for: id)
+            case .medication(let input): try await service.recordMedication(input, for: id)
+            case let .diagnosis(text, code, primary):
+                try await service.recordDiagnosis(text, icd10Code: code, primary: primary, for: id)
+            case .reviewed(let text): try await service.recordDataReviewed(text, for: id)
+            }
+            saved = true
+        }
+        return saved
+    }
 
     func refresh() {
         // Unsaved drafts remain separate from the refreshed service snapshot.

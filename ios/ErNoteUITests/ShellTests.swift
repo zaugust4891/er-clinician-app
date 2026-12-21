@@ -1434,8 +1434,23 @@ final class ShellTests: XCTestCase {
                 captureBoard("Empty chart data")
                 tab("Overview", app).tap()
                 app.buttons["Add data"].tap()
+                XCTAssertTrue(app.navigationBars["Add clinical information"].waitForExistence(timeout: 5))
+                for name in ["Lab result", "Imaging", "Vital sign", "Medication", "Diagnosis", "Reviewed data"] {
+                    XCTAssertTrue(app.buttons[name].isHittable, name)
+                }
+                captureBoard("Clinical picker light")
+                for (name, save) in [("Imaging", "Save imaging"), ("Vital sign", "Save vital sign"),
+                                     ("Medication", "Save medication"), ("Diagnosis", "Save diagnosis")] {
+                    app.buttons[name].tap()
+                    XCTAssertTrue(app.buttons[save].waitForExistence(timeout: 5))
+                    XCTAssertFalse(app.buttons[save].isEnabled)
+                    captureBoard("Clinical " + name)
+                    goBack(app)
+                }
+                app.buttons["Done"].tap()
                 XCTAssertTrue(tab("Chart data", app).wait(for: \.isSelected, toEqual: true, timeout: 5))
-                XCTAssertTrue(app.textFields["Manual context"].isHittable || app.textViews["Manual context"].isHittable)
+                app.buttons["Add manual context"].tap()
+                XCTAssertTrue(app.textFields["Manual context"].exists || app.textViews["Manual context"].exists)
             } else {
                 XCTAssertTrue(app.staticTexts["Consent not granted."].isHittable)
                 let solo = app.buttons["Use solo dictation"]
@@ -1450,9 +1465,63 @@ final class ShellTests: XCTestCase {
                 for _ in 0..<6 where !empty.isHittable { app.swipeUp() }
                 XCTAssertTrue(empty.isHittable)
                 captureBoard("Empty chart data at largest text")
+                let add = app.buttons["Add data"]
+                for _ in 0..<8 where !add.isHittable { app.swipeUp() }
+                add.tap()
+                XCTAssertTrue(app.buttons["Lab result"].waitForExistence(timeout: 5))
+                captureBoard("Clinical picker largest dark")
+                app.buttons["Lab result"].tap()
+                XCTAssertTrue(app.buttons["Save lab"].waitForExistence(timeout: 5))
+                captureBoard("Clinical lab largest dark")
             }
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testClinicalEntryReturnsToPickerForAnotherSaveOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start shift"].waitForExistence(timeout: 10))
+        app.buttons["Start shift"].tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Ankle pain", room: "RM 1")
+        app.buttons["patientRow"].tap()
+        // A visit without consent can take manual data without changing recording mode.
+        tab("Chart data", app).tap()
+        app.buttons["Add data"].tap()
+        let picker = app.navigationBars["Add clinical information"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        captureBoard("Clinical picker dark")
+        app.buttons["Lab result"].tap()
+        let save = app.buttons["Save lab"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        for (label, value) in [("Lab name", "Synthetic"), ("Value", "5.8"), ("Unit", "mmol/L")] {
+            let field = app.textFields[label]
+            field.tap()
+            field.typeText(value)
+        }
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        captureBoard("Clinical lab ready")
+        save.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Lab result, Saved").exists)
+        captureBoard("Clinical picker saved")
+        app.buttons["Reviewed data"].tap()
+        XCTAssertTrue(app.buttons["Consulted"].waitForExistence(timeout: 5))
+        captureBoard("Clinical reviewed data")
+        app.buttons["Consulted"].tap()
+        let entry = app.textFields["Entry"]
+        entry.typeText("specialist")
+        XCTAssertEqual(entry.value as? String, "Consulted specialist")
+        app.buttons["Save reviewed data"].tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Chart data, 2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "5.8 mmol/L").exists)
+        XCTAssertTrue(element(app, containing: "Consulted specialist").exists)
     }
 
     @MainActor

@@ -237,6 +237,53 @@ public enum Copy {
         case chartVitals = "chart.vitals"
         case chartTreatments = "chart.treatments"
 
+        case clinicalTitle = "clinical.title"
+        case clinicalLab = "clinical.lab"
+        case clinicalReview = "clinical.review"
+        case clinicalLabName = "clinical.lab_name"
+        case clinicalValue = "clinical.value"
+        case clinicalUnit = "clinical.unit"
+        case clinicalModality = "clinical.modality"
+        case clinicalBodyPart = "clinical.body_part"
+        case clinicalImpression = "clinical.impression"
+        case clinicalVitalKind = "clinical.vital_kind"
+        case clinicalHeartRate = "clinical.heart_rate"
+        case clinicalSystolic = "clinical.systolic"
+        case clinicalDiastolic = "clinical.diastolic"
+        case clinicalRespiratoryRate = "clinical.respiratory_rate"
+        case clinicalTemperature = "clinical.temperature"
+        case clinicalOxygen = "clinical.oxygen"
+        case clinicalPain = "clinical.pain"
+        case clinicalMedicationKind = "clinical.medication_kind"
+        case clinicalGiven = "clinical.given"
+        case clinicalHome = "clinical.home"
+        case clinicalName = "clinical.name"
+        case clinicalDose = "clinical.dose"
+        case clinicalRoute = "clinical.route"
+        case clinicalFrequency = "clinical.frequency"
+        case clinicalTime = "clinical.time"
+        case clinicalCode = "clinical.code"
+        case clinicalPrimary = "clinical.primary"
+        case clinicalEntry = "clinical.entry"
+        case clinicalStarts = "clinical.starts"
+        case clinicalConsulted = "clinical.consulted"
+        case clinicalOrdered = "clinical.ordered"
+        case clinicalPrior = "clinical.prior"
+        case clinicalFamily = "clinical.family"
+        case clinicalSaveLab = "clinical.save_lab"
+        case clinicalSaveImaging = "clinical.save_imaging"
+        case clinicalSaveVital = "clinical.save_vital"
+        case clinicalSaveMedication = "clinical.save_medication"
+        case clinicalSaveDiagnosis = "clinical.save_diagnosis"
+        case clinicalSaveReview = "clinical.save_review"
+        case clinicalNumber = "clinical.number"
+        case clinicalShorten = "clinical.shorten"
+        case clinicalSaveFailed = "clinical.save_failed"
+        case clinicalSaved = "clinical.saved"
+        case clinicalInProgress = "clinical.in_progress"
+        case clinicalDiscard = "clinical.discard"
+        case clinicalDiscardAction = "clinical.discard_action"
+
         case dataLab = "data.category.lab"
         case dataImaging = "data.category.imaging"
         case dataVital = "data.category.vital"
@@ -824,6 +871,55 @@ public enum Copy {
             case .imaging, .history, .dataReviewed: category.title
             }
         }
+    }
+
+    public enum Clinical {
+        public static var title: String { Copy.text(.clinicalTitle) }
+        public static var lab: String { Copy.text(.clinicalLab) }
+        public static var review: String { Copy.text(.clinicalReview) }
+        public static var labName: String { Copy.text(.clinicalLabName) }
+        public static var value: String { Copy.text(.clinicalValue) }
+        public static var unit: String { Copy.text(.clinicalUnit) }
+        public static var modality: String { Copy.text(.clinicalModality) }
+        public static var bodyPart: String { Copy.text(.clinicalBodyPart) }
+        public static var impression: String { Copy.text(.clinicalImpression) }
+        public static var vitalKind: String { Copy.text(.clinicalVitalKind) }
+        public static var heartRate: String { Copy.text(.clinicalHeartRate) }
+        public static var systolic: String { Copy.text(.clinicalSystolic) }
+        public static var diastolic: String { Copy.text(.clinicalDiastolic) }
+        public static var respiratoryRate: String { Copy.text(.clinicalRespiratoryRate) }
+        public static var temperature: String { Copy.text(.clinicalTemperature) }
+        public static var oxygen: String { Copy.text(.clinicalOxygen) }
+        public static var pain: String { Copy.text(.clinicalPain) }
+        public static var medicationKind: String { Copy.text(.clinicalMedicationKind) }
+        public static var given: String { Copy.text(.clinicalGiven) }
+        public static var home: String { Copy.text(.clinicalHome) }
+        public static var name: String { Copy.text(.clinicalName) }
+        public static var dose: String { Copy.text(.clinicalDose) }
+        public static var route: String { Copy.text(.clinicalRoute) }
+        public static var frequency: String { Copy.text(.clinicalFrequency) }
+        public static var time: String { Copy.text(.clinicalTime) }
+        public static var code: String { Copy.text(.clinicalCode) }
+        public static var primary: String { Copy.text(.clinicalPrimary) }
+        public static var entry: String { Copy.text(.clinicalEntry) }
+        public static var starts: String { Copy.text(.clinicalStarts) }
+        public static var consulted: String { Copy.text(.clinicalConsulted) }
+        public static var ordered: String { Copy.text(.clinicalOrdered) }
+        public static var prior: String { Copy.text(.clinicalPrior) }
+        public static var family: String { Copy.text(.clinicalFamily) }
+        public static var saveLab: String { Copy.text(.clinicalSaveLab) }
+        public static var saveImaging: String { Copy.text(.clinicalSaveImaging) }
+        public static var saveVital: String { Copy.text(.clinicalSaveVital) }
+        public static var saveMedication: String { Copy.text(.clinicalSaveMedication) }
+        public static var saveDiagnosis: String { Copy.text(.clinicalSaveDiagnosis) }
+        public static var saveReview: String { Copy.text(.clinicalSaveReview) }
+        public static var number: String { Copy.text(.clinicalNumber) }
+        public static var shorten: String { Copy.text(.clinicalShorten) }
+        public static var saveFailed: String { Copy.text(.clinicalSaveFailed) }
+        public static var saved: String { Copy.text(.clinicalSaved) }
+        public static var inProgress: String { Copy.text(.clinicalInProgress) }
+        public static var discard: String { Copy.text(.clinicalDiscard) }
+        public static var discardAction: String { Copy.text(.clinicalDiscardAction) }
     }
 
     public static func dataCategoryTitle(_ category: DataCategoryToken) -> String {

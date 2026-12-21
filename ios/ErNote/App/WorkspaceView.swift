@@ -93,6 +93,8 @@ struct WorkspaceView: View {
                     model: model, patientID: id, close: { router.sheet = nil },
                     showRecorder: { router.showRecorder(id) }
                 )
+            case .clinicalEntry(let id):
+                ClinicalEntrySheet(model: model, patientID: id, close: { router.sheet = nil })
             case .preference(let item):
                 PreferenceEditor(model: model, preference: item)
                     .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
@@ -119,6 +121,10 @@ struct WorkspaceView: View {
                     model: model, patient: patient, row: row,
                     tab: Binding { router.tab(for: id) } set: { router.setTab($0, for: id) },
                     openConsent: { router.sheet = .consent(id) },
+                    addData: {
+                        router.setTab(.chart, for: id)
+                        router.sheet = .clinicalEntry(id)
+                    },
                     switchPatient: { router.sheet = .switchPatient },
                     showRecorder: { router.showRecorder(id) }
                 )

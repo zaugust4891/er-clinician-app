@@ -360,6 +360,63 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index].captureMode = mode
     }
 
+    // Synthetic entries only. Mirror the chart projection without selecting the visit.
+    private func editableChart(_ id: UUID) throws -> Int {
+        let index = try index(of: id)
+        guard snapshot.patients[index].phase != .signed else { throw FfiError.InvalidState }
+        guard !snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { throw FfiError.Recovery }
+        return index
+    }
+
+    public func recordObjective(_ input: ObjectiveInput, for id: UUID) throws {
+        let index = try editableChart(id)
+        let itemID = UUID().uuidString
+        let item: ObjectiveDto
+        switch input {
+        case let .lab(name, value, unit, abnormal):
+            item = ObjectiveDto(
+                flag: abnormal ? "abnormal" : "normal", value: value, unit: unit, id: itemID, category: .lab,
+                summary: "\(name): \(value) \(unit)", source: "manual", clinicalAtMs: Self.now
+            )
+        case let .imaging(modality, bodyPart, impression, critical):
+            item = ObjectiveDto(
+                flag: critical ? "critical" : nil, value: nil, unit: nil, id: itemID, category: .imaging,
+                summary: "\(modality) \(bodyPart): \(impression)", source: "manual", clinicalAtMs: Self.now
+            )
+        case let .vital(kind, value, unit):
+            item = ObjectiveDto(
+                flag: nil, value: value, unit: unit, id: itemID, category: .vital,
+                summary: "\(kind): \(value) \(unit)", source: "manual", clinicalAtMs: Self.now
+            )
+        }
+        snapshot.patients[index].objectiveItems.append(item)
+    }
+
+    public func recordMedication(_ input: MedicationInput, for id: UUID) throws {
+        let index = try editableChart(id)
+        let kind = input.kind == .home ? "(home medication)" : "(administered in ED)"
+        let parts = [input.name, input.dose, input.route ?? "", kind]
+        snapshot.patients[index].objectiveItems.append(ObjectiveDto(
+            flag: nil, value: nil, unit: nil, id: UUID().uuidString, category: .medication,
+            summary: parts.filter { !$0.isEmpty }.joined(separator: " "),
+            source: "unspecified", clinicalAtMs: input.administeredAtMs
+        ))
+    }
+
+    public func recordDiagnosis(_ text: String, icd10Code: String?, primary: Bool, for id: UUID) throws {
+        let index = try editableChart(id)
+        let summary = text + (primary ? " (primary)" : "") + (icd10Code.map { " [\($0)]" } ?? "")
+        snapshot.patients[index].objectiveItems.append(ObjectiveDto(
+            flag: nil, value: nil, unit: nil, id: UUID().uuidString, category: .diagnosis,
+            summary: summary, source: "unspecified", clinicalAtMs: nil
+        ))
+    }
+
+    public func recordDataReviewed(_ text: String, for id: UUID) throws {
+        let index = try editableChart(id)
+        snapshot.patients[index].dataReviewed.append(text)
+    }
+
     public func replaceContext(_ context: [ContextItem], for id: UUID) throws {
         let index = try index(of: id)
         snapshot.patients[index].context = context

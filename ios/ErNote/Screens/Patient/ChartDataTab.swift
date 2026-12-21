@@ -4,11 +4,12 @@ import ErNoteKit
 
 /// A context entry that has not been saved.
 struct ContextDraft: Equatable {
+    var expanded = false
     var category = ContextCategory.history
     var text = ""
 }
 
-/// The chart by category, then the two entry forms until 5.6.3.
+/// The chart by category. Manual context stays available until 5.6.4.
 struct ChartDataTab: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
@@ -24,12 +25,14 @@ struct ChartDataTab: View {
             }
         }
 
-        VStack(alignment: .leading, spacing: Metrics.Space.lg) {
-            ActionErrors(model: model, actions: [.context(patient.id), .objective(patient.id)])
-            contextEntry
-            ObjectiveEntry(model: model, patientID: patient.id)
+        if patient.phase != .signed {
+            ActionErrors(model: model, actions: [.context(patient.id)])
+            DisclosureGroup("Add manual context", isExpanded: $draft.expanded) {
+                contextEntry
+            }
+            .tint(Palette.Accent.text)
+            .frame(minHeight: Metrics.Control.minimum)
         }
-        .id(PatientWorkspace.Anchor.entry)
     }
 
     private func section(_ group: ChartDataPresentation.Group) -> some View {
@@ -57,7 +60,6 @@ struct ChartDataTab: View {
 
     private var contextEntry: some View {
         VStack(alignment: .leading, spacing: Metrics.Space.md) {
-            Text("Add manual context").typeRole(.title).accessibilityAddTraits(.isHeader)
             LabeledContent {
                 Picker("Category", selection: $draft.category) {
                     ForEach(ContextCategory.allCases, id: \.self) { value in
@@ -87,33 +89,6 @@ struct ChartDataTab: View {
                 }
             }
             .disabled(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-    }
-}
-
-@MainActor
-private struct ObjectiveEntry: View {
-    @ObservedObject var model: WorkspaceModel
-    let patientID: UUID
-    @State private var name = ""
-    @State private var value = ""
-    @State private var unit = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.Space.md) {
-            Text("Add manual lab").typeRole(.title).accessibilityAddTraits(.isHeader)
-            LabeledField("Lab name", text: $name)
-            LabeledField("Value", text: $value, isMeasured: true, keyboard: .numbersAndPunctuation)
-            LabeledField("Unit", text: $unit, isMeasured: true)
-            ActionButton("Save lab", kind: .secondary) {
-                guard let number = Double(value) else { return }
-                Task {
-                    await model.recordObjective(
-                        .lab(name: name, value: number, unit: unit, abnormal: false), for: patientID
-                    )
-                }
-            }
-            .disabled(name.isEmpty || value.isEmpty || unit.isEmpty)
         }
     }
 }

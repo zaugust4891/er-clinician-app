@@ -5,7 +5,7 @@ import ErNoteKit
 /// One patient's chart: who they are, three tabs, and the one right action in the dock.
 @MainActor
 struct PatientWorkspace: View {
-    enum Anchor { case top, notices, entry, draft }
+    enum Anchor { case top, notices, draft }
 
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
@@ -13,6 +13,7 @@ struct PatientWorkspace: View {
     @Binding var tab: WorkspaceTab
     /// This visit's consent and mode, in a sheet over the chart.
     let openConsent: () -> Void
+    let addData: () -> Void
     let switchPatient: () -> Void
     /// A recording that started here: on to its record screen.
     let showRecorder: () -> Void
@@ -40,6 +41,12 @@ struct PatientWorkspace: View {
                 case .overview:
                     OverviewTab(model: model, patient: patient, openConsent: openConsent)
                 case .chart:
+                    // Consent, recording and review can take both places in the dock.
+                    let actions = WorkspaceActions(patient, in: model.snapshot, capabilities: model.capabilities)
+                    if let add = actions.others.dropFirst().first(where: { $0.action == .addData }) {
+                        ActionButton(add.title, symbol: .add, kind: .secondary, action: addData)
+                            .disabled(!add.isEnabled)
+                    }
                     ChartDataTab(model: model, patient: patient, draft: $context)
                 case .note:
                     NoteTab(model: model, patient: patient)
@@ -154,7 +161,7 @@ struct PatientWorkspace: View {
         case .recover: showRecorder()
         case .useSoloDictation: Task { await model.setCaptureMode(.soloDictation, for: patient.id) }
         case .switchPatient: switchPatient()
-        case .addData: open(.chart, at: .entry, scroll)
+        case .addData: addData()
         case .reviewDraft: open(.note, at: .draft, scroll)
         // `WorkspaceDock` keeps these disabled until their screens exist.
         case .generateMDM, .sign, .copyNote, .share, .runPrompt: break

@@ -1246,11 +1246,12 @@ at all) work, which is the product's main value claim.
   accessibility sizes. Empty charts use 6e. The existing forms remain until 5.6.3.
   - **Tests.** 33 targeted unit tests and 3 UI tests passed on the iPhone 17 Simulator.
     Full regression deferred to the 5.6 gate.
-- [ ] **5.6.3 — Add clinical information: picker and forms** (Claude). One sheet. First a
-  category picker (6a), then the form for that category: lab; imaging; vital sign (seven kinds);
-  medication (given in ED or home, name, dose, route, frequency, time); diagnosis (text, ICD-10,
-  primary); reviewed data (free text with "common starts" chips). Each form is a list of form-kit
-  fields plus one submit action — no bespoke layout per category.
+- [x] **5.6.3 — Add clinical information.** One patient-scoped sheet for labs, imaging,
+  seven vital signs, ED or home medications, diagnoses and reviewed data with common starts.
+  Back and failed saves keep drafts. Save returns to the picker for another entry. Done
+  returns to Chart data. Manual context remains available there until 5.6.4.
+  - **Tests.** 23 targeted unit tests and 3 UI tests passed on the iPhone 17 Simulator,
+    including repeat saves on the local core. Full regression deferred to the 5.6 gate.
 - [ ] **5.6.4 — Pasted and manual context** (Claude). History, treatments and any pasted block,
   with category, source line, optional clinical time and review status. Editing uses the
   existing expected-version check; a version conflict reloads and says so.

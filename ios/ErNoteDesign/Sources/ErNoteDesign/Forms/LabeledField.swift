@@ -14,6 +14,7 @@ public struct LabeledField: View {
     private let isMultiline: Bool
     private let isMeasured: Bool
     private let keyboard: UIKeyboardType
+    private let focusOnAppear: Bool
     @FocusState private var isFocused: Bool
 
     /// - Parameters:
@@ -28,7 +29,8 @@ public struct LabeledField: View {
         error: String? = nil,
         isMultiline: Bool = false,
         isMeasured: Bool = false,
-        keyboard: UIKeyboardType = .default
+        keyboard: UIKeyboardType = .default,
+        focusOnAppear: Bool = false
     ) {
         self.label = label
         _text = text
@@ -38,6 +40,7 @@ public struct LabeledField: View {
         self.isMultiline = isMultiline
         self.isMeasured = isMeasured
         self.keyboard = keyboard
+        self.focusOnAppear = focusOnAppear
     }
 
     public var body: some View {
@@ -53,6 +56,7 @@ public struct LabeledField: View {
                 .foregroundStyle(Palette.Ink.primary)
                 .keyboardType(keyboard)
                 .focused($isFocused)
+                .onAppear { if focusOnAppear { isFocused = true } }
                 .padding(.horizontal, Metrics.Space.md)
                 .padding(.vertical, Metrics.Space.sm + Metrics.Space.hair)
                 .frame(
