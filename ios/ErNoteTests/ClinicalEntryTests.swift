@@ -305,6 +305,27 @@ final class ClinicalEntryTests: XCTestCase {
         ]
     }
 
+    func testEachStructuredFieldIsValidatedBeforeSaving() {
+        typealias Field = ClinicalEntryDraft.Field
+        let optional: Set<Field> = [.dose, .route, .frequency, .code]
+        for draft in drafts {
+            XCTAssertNotNil(draft.command, draft.category.title)
+            for field in draft.fields {
+                var edited = draft
+                edited[field] = " \n"
+                XCTAssertEqual(edited.command != nil, optional.contains(field), field.title)
+                edited[field] = "bad\0"
+                XCTAssertNil(edited.command, field.title)
+                if let limit = field.byteLimit {
+                    edited[field] = String(repeating: "é", count: limit / 2)
+                    XCTAssertNotNil(edited.command, field.title)
+                    edited[field] += "a"
+                    XCTAssertNil(edited.command, field.title)
+                }
+            }
+        }
+    }
+
     func testSyntheticPreviewSupportsRepeatEntryWithoutMovingTheRecorder() async throws {
         let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
         let recording = model.snapshot.patients[0].id
@@ -346,7 +367,37 @@ final class ClinicalEntryTests: XCTestCase {
         XCTAssertEqual(ChartDataPresentation(patient).groups.map(\.id), [.lab, .imaging, .vital, .medication, .diagnosis, .dataReviewed])
         XCTAssertEqual(patient.objectiveItems.compactMap(\.flag), ["abnormal", "critical"])
         XCTAssertEqual(patient.dataReviewed, ["Synthetic review"])
+        for category in ContextCategory.allCases {
+            let draft = ClinicalEntryDraft(category: .context, text: [.entry: "Prior", .source: "EMS"],
+                                           contextCategory: category)
+            let saved = await model.recordClinicalEntry(try XCTUnwrap(draft.command), for: viewed)
+            XCTAssertTrue(saved)
+        }
+        let saved = await model.recordClinicalEntry(.disposition(.admit(service: "Medicine", bed: nil)), for: viewed)
+        XCTAssertTrue(saved)
         try await service.close()
+
+        let reopened = RustDeviceService(databaseURL: directory.appendingPathComponent("device.sqlite"), accountScope: "synthetic-entry")
+        try await reopened.load()
+        let visit = try XCTUnwrap(reopened.snapshot.patients.first { $0.id == viewed })
+        XCTAssertEqual(visit.encounterCount, 0)
+        XCTAssertEqual(visit.disposition, "Admitted to Medicine")
+        let groups = ChartDataPresentation(visit).groups
+        XCTAssertEqual(groups.map(\.id), [.lab, .imaging, .vital, .medication, .diagnosis, .history, .treatment, .dataReviewed])
+        XCTAssertEqual(groups.map { $0.rows.count }, [2, 2, 2, 2, 2, 1, 1, 1])
+        let rows = groups.flatMap(\.rows)
+        XCTAssertEqual(Set(rows.map(\.id)).count, 13)
+        XCTAssertEqual(WorkspaceTab.items(visit).first { $0.id == .chart }?.count, rows.count)
+        for group in groups where group.id != .dataReviewed {
+            let context = try XCTUnwrap(group.rows.last)
+            XCTAssertEqual(context.context?.category.rawValue, group.id.rawValue)
+            XCTAssertEqual(context.detail, "EMS")
+            XCTAssertEqual(context.badges, [.needsReview])
+            if group.rows.count == 2 { XCTAssertNil(group.rows.first?.context) }
+        }
+        XCTAssertEqual(groups.prefix(3).map { $0.rows.first?.badges }, [[.enteredByHand], [.enteredByHand], [.enteredByHand]])
+        XCTAssertEqual(reopened.snapshot.patients.first { $0.id == first }, other)
+        try await reopened.close()
     }
 }
 #endif

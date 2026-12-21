@@ -78,10 +78,15 @@ final class ShellTests: XCTestCase {
         try app.performAccessibilityAudit(for: .all.subtracting(textChecks).subtracting(skipped), isMistaken)
     }
 
-    /// A workspace tab. Its label is "Note", or "Note, 2" with a count.
+    /// A workspace tab or picker option, with an optional count or status after the title.
+    @MainActor
+    private func titledButton(_ name: String, _ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+    }
+
     @MainActor
     private func tab(_ name: String, _ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")).firstMatch
+        titledButton(name, app)
     }
 
     /// From a chart's Overview to the sheet with its consent, mode and recorder.
@@ -1721,6 +1726,94 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.buttons["Chart data, 2"].waitForExistence(timeout: 5))
         XCTAssertTrue(element(app, containing: "5.8 mmol/L").exists)
         XCTAssertTrue(element(app, containing: "Consulted specialist").exists)
+    }
+
+    /// Path D uses a named, isolated Rust store so the second launch must reload the visit.
+    @MainActor
+    func testPathDAllChartCategoriesAndDispositionSurviveRelaunchOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteTestCore", "-ErNoteTestCoreStore", UUID().uuidString, "-appearancePreference", "light"
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start shift"].waitForExistence(timeout: 10))
+        app.buttons["Start shift"].tap()
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 5))
+        createOnly(app, complaint: "Synthetic ankle pain", room: "RM 6")
+        app.buttons["patientRow"].tap()
+        tab("Chart data", app).tap()
+        app.buttons["Add data"].tap()
+
+        let picker = app.navigationBars["Add clinical information"]
+        func save(_ category: String, _ action: String, _ fields: [(String, String)], choice: String? = nil) {
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            let option = titledButton(category, app)
+            if !option.isHittable { app.swipeUp() }
+            option.tap()
+            let button = app.buttons[action]
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            XCTAssertFalse(button.isEnabled)
+            if let choice {
+                if category == "Chart context" { app.buttons["contextCategory"].tap() }
+                app.buttons[choice].tap()
+            }
+            for (label, value) in fields {
+                let field = app.textFields[label]
+                field.tap()
+                field.typeText(value)
+            }
+            XCTAssertTrue(button.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+            button.tap()
+        }
+
+        save("Lab result", "Save lab", [("Lab name", "Sodium"), ("Value", "139"), ("Unit", "mmol/L")])
+        save("Imaging", "Save imaging", [("Modality", "XR"), ("Body part", "Ankle"), ("Impression", "No fracture")])
+        save("Vital sign", "Save vital sign", [("Value", "78"), ("Unit", "bpm")])
+        save("Medication", "Save medication", [("Medication name", "Ibuprofen")])
+        save("Diagnosis", "Save diagnosis", [("Diagnosis", "Ankle sprain")])
+        save("Reviewed data", "Save reviewed data", [("Entry", "Prior films")])
+        save("Chart context", "Save context", [("Entry", "Fall"), ("Source", "Patient")])
+        save("Chart context", "Save context", [("Entry", "Splint"), ("Source", "EMS")], choice: "Treatment")
+        save("Disposition", "Save disposition", [("Admitting service", "Medicine")], choice: "Admit")
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        let chart = app.buttons["Chart data, 8"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Admitted to Medicine"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        let visit = app.buttons["patientRow"]
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        XCTAssertTrue(visit.label.contains("RM 6"))
+        visit.tap()
+        XCTAssertTrue(element(app, containing: "No encounters yet").waitForExistence(timeout: 5))
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        chart.tap()
+        XCTAssertTrue(app.staticTexts["No chart connection. Entries are entered by hand."].waitForExistence(timeout: 5))
+        for label in ["Sodium, 139 mmol/L", "XR Ankle: No fracture", "78 bpm"] {
+            let row = element(app, containing: label)
+            XCTAssertTrue(row.exists && row.label.contains("Entered by hand"), label)
+        }
+        for label in [
+            "Ibuprofen (administered in ED)",
+            "Diagnosis, Ankle sprain", "History, Fall, Patient", "Treatment, Splint, EMS",
+            "Data reviewed, Prior films"
+        ] {
+            XCTAssertTrue(element(app, containing: label).exists, label)
+        }
+        captureBoard("Path D results after relaunch")
+        app.swipeUp()
+        captureBoard("Path D medications and diagnosis after relaunch")
+        let disposition = app.staticTexts["Admitted to Medicine"]
+        XCTAssertTrue(disposition.exists)
+        let record = app.buttons["Record"]
+        for _ in 0..<4 where !disposition.isHittable || disposition.frame.maxY > record.frame.minY {
+            app.swipeUp()
+        }
+        XCTAssertTrue(disposition.isHittable)
+        XCTAssertLessThanOrEqual(disposition.frame.maxY, record.frame.minY)
+        captureBoard("Path D context and disposition after relaunch")
     }
 
     @MainActor

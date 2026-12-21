@@ -95,6 +95,51 @@ final class SyncDrillTests: XCTestCase {
     }
 
     @MainActor
+    func testPathDStructuredEntriesAndDispositionReachASecondStore() async throws {
+        let drill = try drill()
+        let configuration = try await configuration(drill)
+        let (service, directory) = try await openService()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await service.startShift()
+        let id = try await service.createPatient(displayLabel: "RM 6", chiefComplaint: "Synthetic ankle pain")
+        try await service.recordObjective(.lab(name: "Sodium", value: 139, unit: "mmol/L", abnormal: false), for: id)
+        try await service.recordObjective(.imaging(modality: "XR", bodyPart: "Ankle", impression: "No fracture", critical: false), for: id)
+        try await service.recordObjective(.vital(kind: .heartRate, value: 78, unit: "bpm"), for: id)
+        try await service.recordMedication(MedicationInput(
+            name: "Ibuprofen", dose: "", route: nil, kind: .administeredInEd, frequency: "",
+            administeredAtMs: Int64(Date.now.timeIntervalSince1970 * 1000)
+        ), for: id)
+        try await service.recordDiagnosis("Ankle sprain", icd10Code: nil, primary: false, for: id)
+        try await service.recordDataReviewed("Prior films", for: id)
+        try await service.saveContext(ContextItem(category: .history, text: "Fall", source: "Patient", observedAt: nil), for: id)
+        try await service.saveContext(ContextItem(category: .treatment, text: "Splint", source: "EMS", observedAt: nil), for: id)
+        try await service.setDisposition(.admit(service: "Medicine", bed: nil), for: id)
+        let original = try XCTUnwrap(service.snapshot.patients.first { $0.id == id })
+        XCTAssertEqual(original.objectiveItems.count, 5)
+        XCTAssertEqual(original.context.count, 2)
+        service.configureSync(configuration, tokens: BoundedTokenSource { _ in drill.token })
+        _ = try await settle(service)
+
+        // A clean store can only read back what actually reached the server.
+        let (reader, otherDirectory) = try await openService()
+        defer { try? FileManager.default.removeItem(at: otherDirectory) }
+        reader.configureSync(configuration, tokens: BoundedTokenSource { _ in drill.token })
+        let remote = try await settle(reader)
+        try await reader.close()
+        try await service.endShift()
+        _ = try await settle(service)
+        try await service.close()
+
+        let visit = try XCTUnwrap(remote.patients.first { $0.id == id })
+        XCTAssertEqual(visit.encounterCount, 0)
+        XCTAssertEqual(visit.objectiveItems, original.objectiveItems)
+        XCTAssertEqual(visit.dataReviewed, ["Prior films"])
+        XCTAssertEqual(visit.disposition, "Admitted to Medicine")
+        // Step 3's local_only_context contract excludes both history and treatment.
+        XCTAssertTrue(visit.context.isEmpty)
+    }
+
+    @MainActor
     func testAnExpiredTokenIsRefreshedOnceWithoutHanging() async throws {
         let drill = try drill()
         let configuration = try await configuration(drill)

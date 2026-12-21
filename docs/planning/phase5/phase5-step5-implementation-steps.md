@@ -1273,11 +1273,23 @@ at all) work, which is the product's main value claim.
   “Corrected” marker after review. Fixture-driven until Step 7B.
   - **Tests.** 49 targeted unit tests and 4 UI tests passed across iPhone 17 and 18 Pro
     Simulators. Full regression deferred to the 5.6 gate.
-- [ ] **5.6.8 — Tests** (Claude). Hosted tests for form validation and grouping. UI test: add
-  one item of each category and a disposition, relaunch, see them all.
+- [x] **5.6.8 — Tests.** Hosted tests cover field validation and grouping after reopening
+  the Rust store. Path D enters all eight categories and a disposition without recording,
+  then checks them after relaunch. The HTTPS drill reads the visit from a second empty store.
 
 **Gate.** Path D's data entry works on the real core for every category, survives relaunch, and
 syncs to the local server. Each row shows its source.
+
+**Gate run (2026-12-21) — open.** Path D passed on iPhone 17 Simulator. The local HTTPS
+drill confirmed seven events in a second store (three results, medication, diagnosis,
+reviewed data and disposition). History and treatment remain device-only under
+`local_only_context`. Medications and diagnoses report `unspecified`, and reviewed data
+has no row source.
+
+Bridge, design checks and all six builds passed. Design tests had 52 passes and 2 skips.
+After seeding the signed fixture’s context ID and time, the hosted rerun had 186 passes
+and 7 skips. UI had 53 passes and 9 failures. The keyboard-focus case passed on rerun.
+Eight existing accessibility audits remain open under 5.10.2.
 
 ### Substep 5.7 — Note, MDM, review, sign and export
 
