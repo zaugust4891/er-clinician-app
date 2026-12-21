@@ -1211,12 +1211,34 @@ back with its source and freshness. This is the input the MDM is generated from.
 **Why here.** It needs only the workspace frame and the form kit. It makes path D (no recording
 at all) work, which is the product's main value claim.
 
-- [ ] **5.6.1 — DataRow** (Claude). One row for all seven categories: symbol, name, detail,
+- [x] **5.6.1 — DataRow** (Claude). One row for all seven categories: symbol, name, detail,
   value and unit in monospaced digits, time, a flag with a word (abnormal, critical), and small
   badges for source ("entered by hand"), "needs review" and "stale".
   5.4.6 built the first cut (`DataRow`, `DataCategoryToken`, `DataFlagToken`) with the symbol,
   the category word, the entry and the flag. This task adds the value and unit column and the
   badges, and uses it on the Chart data tab.
+  - **Row.** Optional `value`, `unit`, `detail`, `time` and `badges`; the Overview call is
+    unchanged. The value trails the name (`.data` role) and stacks at large sizes; time joins
+    the category line. `DataBadgeToken`: review and stale are caution chips, "Entered by hand"
+    is a quiet symbol and word (a chip on every row out-shouted the flags). `FlowLayout` moved
+    to `Frames/` so badges wrap on watchOS too.
+  - **Mapping** (`ChartDataPresentation`). A summary shaped like the core's result line
+    ("name: value unit [abnormal]") is split into the name and the core's own figure text;
+    any other shape is drawn whole. Only source `"manual"` reads "Entered by hand". An untimed
+    result draws no time; untimed context says "Time unverified"; a time not today has its date.
+  - **Tab.** Chart data draws every entry as a `DataRow`. Grouping, the source line and the
+    empty state stay with 5.6.2, the forms with 5.6.3.
+  - **Open.** The real core sends medications and diagnoses as source `"unspecified"`, so
+    they show no source; the `chartData` fixture marks them `"manual"`. The gate's "each row
+    shows its source" needs that decided. Vital names arrive as `HeartRate` (Rust `Debug`). The
+    Overview change feed still passes the whole summary, so a real abnormal lab there reads
+    "… abnormal" beside the Abnormal badge.
+  - **Tests.** Passed: `EncounterRowTests`, `VoiceTests`, `ContrastTests`, `SymbolTests`,
+    `WorkspacePresentationTests` (including a check against the real core), and UI tests
+    `testEncounterAndDataRowAccessibility`, `testWorkspaceTabsCountAndAreRememberedPerPatient`,
+    `testRegisteredPatientStartsEmptyAndAddDataOpensTheForms` and
+    `testMismatchFollowsTheChartUntilExplicitSwitch`. `testWorkspaceAccessibility` fails without
+    this change too (the paused strip at large Dynamic Type sizes; 5.10.2). Full suite deferred to the 5.5 gate.
 - [ ] **5.6.2 — Chart data tab** (Claude). Grouped by category with counts: labs, imaging,
   vitals, medications, diagnoses, history, treatments, data reviewed. A fixed line states the
   truth about the source: "No chart connection. Entries are entered by hand." Unknown is never

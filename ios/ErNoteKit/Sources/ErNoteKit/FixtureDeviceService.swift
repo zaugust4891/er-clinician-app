@@ -238,9 +238,12 @@ public final class FixtureDeviceService: DeviceService {
 
     private func addChart(to index: Int, referenceDate: Date) {
         let reference = Int64(referenceDate.timeIntervalSince1970 * 1000)
-        func item(_ number: Int, _ category: ChartCategory, _ summary: String, flag: String? = nil) -> ObjectiveDto {
+        func item(
+            _ number: Int, _ category: ChartCategory, _ summary: String, flag: String? = nil,
+            value: Double? = nil, unit: String? = nil
+        ) -> ObjectiveDto {
             ObjectiveDto(
-                flag: flag, value: nil, unit: nil, id: Self.seedID(60 + number).uuidString, category: category,
+                flag: flag, value: value, unit: unit, id: Self.seedID(60 + number).uuidString, category: category,
                 summary: summary, source: "manual", clinicalAtMs: category == .diagnosis ? nil : reference - 1_200_000
             )
         }
@@ -263,9 +266,9 @@ public final class FixtureDeviceService: DeviceService {
         )]
         patient.objectiveItems = [
             item(0, .imaging, "Synthetic ankle X-ray: lateral malleolus fracture", flag: "critical"),
-            item(1, .lab, "Synthetic potassium: 3.1 mmol/L", flag: "abnormal"),
-            item(2, .lab, "Synthetic sodium: 139 mmol/L", flag: "normal"),
-            item(3, .vital, "Synthetic heart rate: 88 bpm"),
+            item(1, .lab, "Synthetic potassium: 3.1 mmol/L abnormal", flag: "abnormal", value: 3.1, unit: "mmol/L"),
+            item(2, .lab, "Synthetic sodium: 139 mmol/L", flag: "normal", value: 139, unit: "mmol/L"),
+            item(3, .vital, "Synthetic heart rate: 88 bpm", value: 88, unit: "bpm"),
             item(4, .medication, "Synthetic ibuprofen 400 mg PO"),
             item(5, .medication, "Synthetic lisinopril 10 mg"),
             item(6, .diagnosis, "Synthetic left ankle fracture")

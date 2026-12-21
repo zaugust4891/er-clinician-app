@@ -377,3 +377,94 @@ struct OverviewPresentation {
             .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
     }
 }
+
+/// The Chart data tab's rows, in the order the core keeps them: results, medications and
+/// diagnoses, then reviewed data, then pasted context. 5.6.2 groups them by category.
+struct ChartDataPresentation {
+    struct Row: Identifiable, Equatable {
+        let id: String
+        let category: DataCategoryToken
+        /// The entry as recorded, or only its name when `value` carries the figure.
+        let text: String
+        var value: String?
+        var unit: String?
+        var detail: String?
+        /// When it was taken. Nil for an untimed result; "Time unverified" for untimed context.
+        var time: String?
+        var flag: DataFlagToken?
+        var badges: [DataBadgeToken] = []
+    }
+
+    let rows: [Row]
+
+    init(_ patient: PatientView, now: Date = .now) {
+        rows = patient.objectiveItems.map { Self.row($0, now: now) }
+            + patient.dataReviewed.enumerated().map { offset, text in
+                Row(id: "reviewed-\(offset)", category: .dataReviewed, text: text)
+            }
+            + patient.context.map { Self.row($0, now: now) }
+    }
+
+    static func row(_ item: ObjectiveDto, now: Date) -> Row {
+        let reading = reading(item)
+        return Row(
+            id: item.id, category: OverviewPresentation.category(item.category),
+            text: reading?.name ?? item.summary, value: reading?.value, unit: reading?.unit,
+            time: item.clinicalAtMs.map { time(Date(timeIntervalSince1970: Double($0) / 1000), now: now) },
+            flag: OverviewPresentation.flag(item.flag),
+            // Only the core's "manual" is a claim about the source. "unspecified" says nothing.
+            badges: item.source == "manual" ? [.enteredByHand] : []
+        )
+    }
+
+    static func row(_ item: ContextItem, now: Date) -> Row {
+        var badges: [DataBadgeToken] = []
+        if item.needsReview { badges.append(.needsReview) }
+        if item.isStale { badges.append(.stale) }
+        return Row(
+            id: item.id.uuidString, category: category(item.category), text: item.text,
+            detail: item.source.isEmpty ? nil : item.source,
+            // Pasted context may have no clinical time. Saying so keeps it from reading as current.
+            time: item.observedAt.map { time($0, now: now) } ?? Copy.dataTimeUnverified, badges: badges
+        )
+    }
+
+    /// The core writes a measured result as "name: value unit", with " abnormal" after a flagged
+    /// lab. When the summary has exactly that shape, the name is drawn on its own and the figure
+    /// in the value column, exactly as the core printed it, so nothing is reformatted or shown
+    /// twice. Any other shape is drawn whole.
+    static func reading(_ item: ObjectiveDto) -> (name: String, value: String, unit: String)? {
+        guard let number = item.value, let unit = item.unit, !unit.isEmpty,
+              let colon = item.summary.range(of: ": ") else { return nil }
+        let name = item.summary[..<colon.lowerBound].trimmingCharacters(in: .whitespaces)
+        let rest = item.summary[colon.upperBound...]
+        guard !name.isEmpty, let space = rest.firstIndex(of: " ") else { return nil }
+        let figure = String(rest[..<space])
+        let tail = rest[rest.index(after: space)...]
+        guard let parsed = Double(figure), parsed == number, tail.hasPrefix(unit) else { return nil }
+        let after = tail.dropFirst(unit.count)
+        // The flag word may go only when its badge is drawn. Anything else belongs to the entry.
+        let flagged = OverviewPresentation.flag(item.flag).map { " " + $0.rawValue }
+        guard after.isEmpty || String(after) == flagged else { return nil }
+        return (name, figure, unit)
+    }
+
+    static func category(_ category: ContextCategory) -> DataCategoryToken {
+        switch category {
+        case .history: .history
+        case .medication: .medication
+        case .vital: .vital
+        case .lab: .lab
+        case .imaging: .imaging
+        case .treatment: .treatment
+        case .diagnosis: .diagnosis
+        }
+    }
+
+    /// The time alone today; the date as well otherwise, so old history never reads as today's.
+    static func time(_ date: Date, now: Date) -> String {
+        Calendar.current.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(date: .abbreviated, time: .shortened)
+    }
+}

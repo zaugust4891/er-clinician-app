@@ -8,7 +8,8 @@ struct ContextDraft: Equatable {
     var text = ""
 }
 
-/// What is on the chart, then the two entry forms. 5.6 replaces the rows and the forms.
+/// What is on the chart, one `DataRow` each, then the two entry forms. 5.6.2 groups the rows
+/// and 5.6.3 replaces the forms.
 struct ChartDataTab: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
@@ -19,15 +20,18 @@ struct ChartDataTab: View {
             .typeRole(.meta)
             .foregroundStyle(Palette.Ink.secondary)
 
-        if !patient.objectiveItems.isEmpty || !patient.dataReviewed.isEmpty || !patient.context.isEmpty {
+        let rows = ChartDataPresentation(patient).rows
+        if !rows.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.Space.md) {
-                ForEach(patient.objectiveItems, id: \.id) { item in
-                    entry { Text(item.summary).typeRole(.body) }
+                ForEach(rows) { row in
+                    VStack(alignment: .leading, spacing: Metrics.Space.md) {
+                        DataRow(
+                            category: row.category, text: row.text, value: row.value, unit: row.unit,
+                            detail: row.detail, time: row.time, flag: row.flag, badges: row.badges
+                        )
+                        Rectangle().fill(Palette.Line.hairline).frame(height: Metrics.Stroke.hairline)
+                    }
                 }
-                ForEach(Array(patient.dataReviewed.enumerated()), id: \.offset) { _, text in
-                    entry { Text(text).typeRole(.body) }
-                }
-                ForEach(patient.context) { item in entry { contextRow(item) } }
             }
         }
 
@@ -37,30 +41,6 @@ struct ChartDataTab: View {
             ObjectiveEntry(model: model, patientID: patient.id)
         }
         .id(PatientWorkspace.Anchor.entry)
-    }
-
-    private func entry<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.Space.md) {
-            content()
-                .foregroundStyle(Palette.Ink.primary)
-                .accessibilityElement(children: .combine)
-            Rectangle().fill(Palette.Line.hairline).frame(height: Metrics.Stroke.hairline)
-        }
-    }
-
-    private func contextRow(_ item: ContextItem) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.Space.xs) {
-            Text(item.category.rawValue.capitalized).typeRole(.headline)
-            Text(item.text).typeRole(.body)
-            Text(item.source).typeRole(.meta)
-            if let observed = item.observedAt {
-                Text(observed, style: .date).typeRole(.meta)
-            } else {
-                Text("Clinical time unverified").typeRole(.meta)
-            }
-            if item.isStale { Text("Stale context").typeRole(.meta) }
-            if item.needsReview { Text("Needs review").typeRole(.meta) }
-        }
     }
 
     private var contextEntry: some View {

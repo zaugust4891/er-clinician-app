@@ -40,6 +40,32 @@ final class EncounterRowTests: XCTestCase {
         XCTAssertEqual(DataRow(category: .dataReviewed, text: "Synthetic consult").spokenLabel, "Data reviewed, Synthetic consult")
     }
 
+    /// 5.6.1: the value column, the in-row time and the badges are each spoken once, in order.
+    @MainActor
+    func testADataRowSpeaksItsValueTimeAndBadges() {
+        XCTAssertEqual(
+            DataRow(category: .lab, text: "Synthetic potassium", value: "3.1", unit: "mmol/L", time: "16:11",
+                    flag: .abnormal, badges: [.enteredByHand, .needsReview, .enteredByHand]).spokenLabel,
+            "Lab, Abnormal, Synthetic potassium, 3.1 mmol/L, 16:11, Needs review, Entered by hand"
+        )
+        XCTAssertEqual(
+            DataRow(category: .history, text: "Synthetic stent", detail: "Clinician pasted", badges: [.stale]).spokenLabel,
+            "History, Synthetic stent, Clinician pasted, Stale"
+        )
+        // A unit means nothing without its figure.
+        XCTAssertEqual(DataRow(category: .vital, text: "Synthetic", unit: "bpm").spokenLabel, "Vital sign, Synthetic")
+    }
+
+    func testBadgesHaveTheirOwnWordAndSymbolAndOnlyTheSourceIsQuiet() {
+        let all = DataBadgeToken.allCases
+        XCTAssertEqual(Set(all.map(\.title)).count, all.count)
+        XCTAssertEqual(Set(all.map(\.symbol)).count, all.count)
+        XCTAssertTrue(Set(all.map(\.symbol)).isDisjoint(with: DataCategoryToken.allCases.map(\.symbol)))
+        XCTAssertFalse(all.contains { $0.tone == .live })
+        XCTAssertEqual(all.filter { $0.tone == .caution }, [.needsReview, .stale])
+        XCTAssertEqual(DataBadgeToken.enteredByHand.tone, .neutral)
+    }
+
     func testEveryCategoryHasItsOwnWordAndSymbol() {
         let all = DataCategoryToken.allCases
         XCTAssertEqual(Set(all.map(\.title)).count, all.count)

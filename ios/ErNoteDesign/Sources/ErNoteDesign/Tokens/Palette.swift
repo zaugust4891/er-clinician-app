@@ -332,6 +332,30 @@ public enum DataFlagToken: String, CaseIterable, Sendable {
     public var title: String { Copy.dataFlagTitle(self) }
 }
 
+/// What is known about where an entry came from and whether it can be trusted as it stands.
+/// Declared in drawing order: what needs the clinician comes before where it came from.
+public enum DataBadgeToken: String, CaseIterable, Sendable {
+    case needsReview, stale, enteredByHand
+
+    /// Review and staleness ask for attention. The source is a plain fact, so it stays quiet.
+    public var tone: Tone {
+        switch self {
+        case .needsReview, .stale: .caution
+        case .enteredByHand: .neutral
+        }
+    }
+
+    public var symbol: Symbol {
+        switch self {
+        case .needsReview: .needsReview
+        case .stale: .stale
+        case .enteredByHand: .enteredByHand
+        }
+    }
+
+    public var title: String { Copy.dataBadgeTitle(self) }
+}
+
 /// One text color on one background that some component draws. The contrast test checks
 /// every pair in both appearances. Add a pair here when a component introduces a new one.
 struct ContrastPair: Hashable {

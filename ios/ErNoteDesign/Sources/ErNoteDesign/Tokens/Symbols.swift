@@ -21,6 +21,9 @@ public enum Symbol: String, CaseIterable, Sendable {
     case history = "clock.arrow.circlepath"
     case treatment = "syringe"
     case dataReviewed = "checklist"
+    case enteredByHand = "hand.point.up.left"
+    case needsReview = "eye"
+    case stale = "clock.badge.exclamationmark"
 
     // Ambient consent
     case consentGranted = "checkmark.shield"

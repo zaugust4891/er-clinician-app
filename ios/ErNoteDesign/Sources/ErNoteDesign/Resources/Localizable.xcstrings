@@ -994,6 +994,39 @@
         }
       }
     },
+    "data.badge.entered_by_hand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entered by hand"
+          }
+        }
+      }
+    },
+    "data.badge.needs_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs review"
+          }
+        }
+      }
+    },
+    "data.badge.stale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stale"
+          }
+        }
+      }
+    },
     "data.category.data_reviewed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1100,6 +1133,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Critical"
+          }
+        }
+      }
+    },
+    "data.time_unverified" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time unverified"
           }
         }
       }

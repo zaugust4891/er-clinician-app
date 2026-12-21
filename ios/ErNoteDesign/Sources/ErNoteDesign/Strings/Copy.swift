@@ -240,6 +240,10 @@ public enum Copy {
         case dataReviewed = "data.category.data_reviewed"
         case dataFlagAbnormal = "data.flag.abnormal"
         case dataFlagCritical = "data.flag.critical"
+        case dataBadgeEnteredByHand = "data.badge.entered_by_hand"
+        case dataBadgeNeedsReview = "data.badge.needs_review"
+        case dataBadgeStale = "data.badge.stale"
+        case dataTimeUnverified = "data.time_unverified"
 
         case dispositionDischarge = "disposition.discharge"
         case dispositionAdmit = "disposition.admit"
@@ -815,6 +819,17 @@ public enum Copy {
         switch flag {
         case .abnormal: text(.dataFlagAbnormal)
         case .critical: text(.dataFlagCritical)
+        }
+    }
+
+    /// In place of a clinical time the entry does not have, so it never reads as current.
+    public static var dataTimeUnverified: String { text(.dataTimeUnverified) }
+
+    public static func dataBadgeTitle(_ badge: DataBadgeToken) -> String {
+        switch badge {
+        case .needsReview: text(.dataBadgeNeedsReview)
+        case .stale: text(.dataBadgeStale)
+        case .enteredByHand: text(.dataBadgeEnteredByHand)
         }
     }
 

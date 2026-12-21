@@ -511,5 +511,120 @@ final class WorkspacePresentationTests: XCTestCase {
         await model.pauseRecording(for: target)
         XCTAssertNotNil(model.snapshot.patients[1].encounters.last?.stoppedAtMs)
     }
+    // MARK: Chart data (5.6.1)
+
+    private func objective(
+        _ summary: String, value: Double? = nil, unit: String? = nil, flag: String? = nil,
+        category: ChartCategory = .lab, source: String = "manual", at: Int64? = nil
+    ) -> ObjectiveDto {
+        ObjectiveDto(flag: flag, value: value, unit: unit, id: summary, category: category,
+                     summary: summary, source: source, clinicalAtMs: at)
+    }
+
+    func testAMeasuredResultDrawsItsNameAndItsFigureOnce() throws {
+        let row = ChartDataPresentation.row(
+            objective("Synthetic potassium: 3.1 mmol/L abnormal", value: 3.1, unit: "mmol/L", flag: "abnormal"), now: .now
+        )
+        XCTAssertEqual(row.text, "Synthetic potassium")
+        XCTAssertEqual(row.value, "3.1")
+        XCTAssertEqual(row.unit, "mmol/L")
+        XCTAssertEqual(row.flag, .abnormal)
+
+        // The figure is the core's own text, never a reformatted Double.
+        let tiny = try XCTUnwrap(ChartDataPresentation.reading(
+            objective("Synthetic troponin: 0.0000001 ng/mL", value: 0.0000001, unit: "ng/mL")
+        ))
+        XCTAssertEqual(tiny.value, "0.0000001")
+        let whole = try XCTUnwrap(ChartDataPresentation.reading(objective("Synthetic sodium: 139 mmol/L", value: 139, unit: "mmol/L")))
+        XCTAssertEqual(whole.value, "139")
+    }
+
+    func testASummaryOfAnyOtherShapeIsDrawnWhole() {
+        for item in [
+            // The flag word stays when no badge would carry it.
+            objective("Synthetic potassium: 3.1 mmol/L abnormal", value: 3.1, unit: "mmol/L", flag: "normal"),
+            objective("Synthetic potassium: 3.1 mmol/L hemolyzed", value: 3.1, unit: "mmol/L"),
+            objective("Synthetic potassium: 3.2 mmol/L", value: 3.1, unit: "mmol/L"),
+            objective("Synthetic potassium 3.1 mmol/L", value: 3.1, unit: "mmol/L"),
+            objective("Synthetic potassium: 3.1 mEq/L", value: 3.1, unit: "mmol/L"),
+            objective("Synthetic ankle X-ray: lateral malleolus fracture critical", flag: "critical", category: .imaging)
+        ] {
+            let row = ChartDataPresentation.row(item, now: .now)
+            XCTAssertEqual(row.text, item.summary)
+            XCTAssertNil(row.value, item.summary)
+            XCTAssertNil(row.unit, item.summary)
+        }
+    }
+
+    func testOnlyAManualSourceIsCalledEnteredByHand() {
+        XCTAssertEqual(ChartDataPresentation.row(objective("Synthetic"), now: .now).badges, [.enteredByHand])
+        for source in ["unspecified", "fhir_pull", "hl7_feed", ""] {
+            XCTAssertEqual(ChartDataPresentation.row(objective("Synthetic", source: source), now: .now).badges, [], source)
+        }
+    }
+
+    func testNoClinicalTimeDrawsNoTimeAndAnOldOneNamesItsDay() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(ChartDataPresentation.row(objective("Synthetic", category: .diagnosis), now: now).time)
+        let today = ChartDataPresentation.row(objective("Synthetic", at: 1_800_000_000_000 - 60_000), now: now)
+        XCTAssertEqual(today.time, now.addingTimeInterval(-60).formatted(date: .omitted, time: .shortened))
+        let old = Date(timeIntervalSince1970: 1_500_000_000)
+        let context = ChartDataPresentation.row(
+            ContextItem(category: .history, text: "Synthetic stent", source: "Synthetic outside record", observedAt: old),
+            now: now
+        )
+        XCTAssertEqual(context.time, old.formatted(date: .abbreviated, time: .shortened))
+    }
+
+    func testContextKeepsItsSourceLineAndItsReviewAndStaleBadges() {
+        let item = ContextItem(
+            category: .treatment, text: "Synthetic splint", source: "Clinician supplied", observedAt: nil,
+            needsReview: true, isStale: true
+        )
+        let row = ChartDataPresentation.row(item, now: .now)
+        XCTAssertEqual(row.category, .treatment)
+        XCTAssertEqual(row.text, "Synthetic splint")
+        XCTAssertEqual(row.detail, "Clinician supplied")
+        XCTAssertEqual(row.time, "Time unverified", "no clinical time never reads as current")
+        XCTAssertEqual(row.badges, [.needsReview, .stale])
+        XCTAssertEqual(ChartDataPresentation.row(
+            ContextItem(category: .lab, text: "Synthetic", source: "Clinician supplied", observedAt: nil), now: .now
+        ).badges, [])
+        for category in ContextCategory.allCases {
+            XCTAssertEqual(ChartDataPresentation.category(category).rawValue, category.rawValue)
+        }
+    }
+
+    func testTheChartTabListsEveryEntryTheTabCounts() {
+        var patient = patient(.chartData, 1)
+        patient.context = [ContextItem(category: .history, text: "Synthetic", source: "Clinician supplied", observedAt: nil)]
+        let rows = ChartDataPresentation(patient).rows
+        XCTAssertEqual(rows.count, WorkspaceTab.items(patient).first { $0.id == .chart }?.count)
+        XCTAssertEqual(Set(rows.map(\.id)).count, rows.count)
+        XCTAssertEqual(rows.map(\.category).suffix(2), [.dataReviewed, .history])
+        let potassium = rows.first { $0.text == "Synthetic potassium" }
+        XCTAssertEqual(potassium?.value, "3.1")
+        XCTAssertEqual(potassium?.flag, .abnormal)
+    }
+
+    /// The split depends on the core's result line, so check it against the real core.
+    func testTheRealCoresResultLineSplitsIntoNameAndFigure() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let service = RustDeviceService(databaseURL: directory.appendingPathComponent("device.sqlite"), accountScope: "synthetic-row")
+        try await service.load()
+        try await service.startShift()
+        let id = try await service.createPatient(displayLabel: "RM 1", chiefComplaint: "Synthetic")
+        try await service.recordObjective(.lab(name: "Synthetic potassium", value: 5.8, unit: "mmol/L", abnormal: true), for: id)
+        try await service.recordObjective(.lab(name: "Synthetic sodium", value: 139, unit: "mmol/L", abnormal: false), for: id)
+        let items = try XCTUnwrap(service.snapshot.patients.first { $0.id == id }).objectiveItems
+        let rows = items.map { ChartDataPresentation.row($0, now: .now) }
+        XCTAssertEqual(rows.map(\.text), ["Synthetic potassium", "Synthetic sodium"], items.map(\.summary).description)
+        XCTAssertEqual(rows.map(\.value), ["5.8", "139"])
+        XCTAssertEqual(rows.map(\.flag), [.abnormal, nil])
+        XCTAssertEqual(rows.map(\.badges), [[.enteredByHand], [.enteredByHand]])
+        try await service.close()
+    }
 }
 #endif
