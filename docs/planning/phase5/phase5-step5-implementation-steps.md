@@ -1298,10 +1298,13 @@ Eight existing accessibility audits remain open under 5.10.2.
 **Why here.** It consumes everything before it. It shares its two main parts — the section card
 and the document reader — with derived documents, which follow immediately.
 
-- [ ] **5.7.1 — Note tab** (Claude). One NoteSectionCard per section in the fixed order (HPI,
-  Review of systems, Physical exam, Results reviewed, Medical decision making, Disposition).
-  Each shows its version and "from encounters 1–3". A draft banner while the note is not yet
-  reviewed. Empty state (8e) with the reason and the next step ("Set disposition first").
+- [x] **5.7.1 — Note tab.** Six cards in order (HPI, Review of systems, Physical exam,
+  Results reviewed, Medical decision making, Disposition). Generated sections show versions
+  and known sources. Reviewed entries and structured disposition have no generated provenance.
+  The draft banner clears at review. Empty notes explain the next step. **Set disposition first**
+  opens the visit’s form and returns to Note.
+  - **Tests.** 32 targeted unit tests and 6 UI tests passed on the iPhone 17 Simulator.
+    Full regression deferred to the 5.7 gate.
 - [ ] **5.7.2 — Generate MDM** (Claude). The button, its guard (the same conditions as the core:
   no recording in progress, something to generate from), and the job states drawn with
   PipelineMeter steps: queued, running, done, failed, waiting for a connection. While it runs,

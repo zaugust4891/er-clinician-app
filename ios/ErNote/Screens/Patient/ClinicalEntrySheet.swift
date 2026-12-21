@@ -8,6 +8,7 @@ struct ClinicalEntrySheet: View {
     @ObservedObject var model: WorkspaceModel
     let patientID: UUID
     @State var editing: ContextItem?
+    var dispositionOnly = false
     let close: () -> Void
     @State private var selection: Category?
     @State private var drafts: [Category: ClinicalEntryDraft] = [:]
@@ -26,6 +27,8 @@ struct ClinicalEntrySheet: View {
                     }
                     LockedNote(reason)
                 }
+            } else if dispositionOnly {
+                form(.disposition)
             } else if editing != nil {
                 form(.context)
             } else {
@@ -102,7 +105,7 @@ struct ClinicalEntrySheet: View {
                     lastSaved = category
                     selection = nil
                     drafts[category] = nil
-                    if editing != nil { close() }
+                    if editing != nil || dispositionOnly { close() }
                     AccessibilityNotification.Announcement(Copy.Clinical.saved).post()
                 } else if let editing, model.failures[.context(patientID)] == .conflict,
                           let current = model.snapshot.patients.first(where: { $0.id == patientID })?
@@ -118,8 +121,11 @@ struct ClinicalEntrySheet: View {
         }
         let dock = ActionDock(primary: action, caption: issue)
         return Group {
-            if editing != nil {
-                SheetScaffold(title: Copy.Context.edit, dock: dock, onCancel: cancel, banner: { LiveStrip(model: model) }) {
+            if editing != nil || dispositionOnly {
+                SheetScaffold(
+                    title: dispositionOnly ? category.title : Copy.Context.edit,
+                    dock: dock, onCancel: cancel, banner: { LiveStrip(model: model) }
+                ) {
                     fields(draft, row: row)
                 }
             } else {

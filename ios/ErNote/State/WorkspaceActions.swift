@@ -110,7 +110,7 @@ struct WorkspaceActions: Equatable {
 
     /// The same test as the worker, which fails a job that has none of these. Pasted context and
     /// the scratch note stay on the phone, so they do not count.
-    private static func canGenerateFrom(_ patient: PatientView) -> Bool {
+    static func canGenerateFrom(_ patient: PatientView) -> Bool {
         func hasText(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         return patient.sections.contains { $0.section == "hpi" && hasText($0.content) }
             || !patient.objectiveItems.isEmpty || !patient.dataReviewed.isEmpty

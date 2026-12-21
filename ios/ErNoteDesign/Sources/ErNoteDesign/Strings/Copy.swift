@@ -333,6 +333,20 @@ public enum Copy {
         case dispositionSave = "disposition.save"
         case dispositionService = "disposition.service"
 
+        case noteDraft = "note.draft"
+        case noteEmptyTitle = "note.empty.title"
+        case noteEmptyMessage = "note.empty.message"
+        case noteEmptyRecording = "note.empty.recording"
+        case noteEmptyProcessing = "note.empty.processing"
+        case noteEmptyLocked = "note.empty.locked"
+        case noteMissingMDM = "note.missing_mdm"
+        case noteSetDisposition = "note.set_disposition"
+        case noteMissingSection = "note.missing_section"
+        case noteGenerating = "note.generating"
+        case noteStale = "note.stale"
+        case notePreserved = "note.preserved"
+
+        case sectionResults = "section.results"
         case sectionHPI = "section.hpi"
         case sectionROS = "section.ros"
         case sectionExam = "section.exam"
@@ -1024,6 +1038,21 @@ public enum Copy {
         }
     }
 
+    public enum Note {
+        public static var draft: String { Copy.text(.noteDraft) }
+        public static var emptyTitle: String { Copy.text(.noteEmptyTitle) }
+        public static var emptyMessage: String { Copy.text(.noteEmptyMessage) }
+        public static var emptyRecording: String { Copy.text(.noteEmptyRecording) }
+        public static var emptyProcessing: String { Copy.text(.noteEmptyProcessing) }
+        public static var emptyLocked: String { Copy.text(.noteEmptyLocked) }
+        public static var missingMDM: String { Copy.text(.noteMissingMDM) }
+        public static var setDisposition: String { Copy.text(.noteSetDisposition) }
+        public static var missingSection: String { Copy.text(.noteMissingSection) }
+        public static var generating: String { Copy.text(.noteGenerating) }
+        public static var stale: String { Copy.text(.noteStale) }
+        public static var preserved: String { Copy.text(.notePreserved) }
+    }
+
     /// A generated note section: its name, its version and the encounters it came from.
     public enum Section {
         public static func title(_ code: String) -> String {
@@ -1031,6 +1060,7 @@ public enum Copy {
             case "hpi": Copy.text(.sectionHPI)
             case "ros": Copy.text(.sectionROS)
             case "exam": Copy.text(.sectionExam)
+            case "results": Copy.text(.sectionResults)
             case "mdm": Copy.text(.sectionMDM)
             case "disposition": Copy.text(.sectionDisposition)
             default: code.capitalized

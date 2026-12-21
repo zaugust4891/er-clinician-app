@@ -2765,6 +2765,138 @@
         }
       }
     },
+    "note.draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft not reviewed"
+          }
+        }
+      }
+    },
+    "note.empty.locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sections are available for this note."
+          }
+        }
+      }
+    },
+    "note.empty.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No note sections yet. Record an encounter or add chart data."
+          }
+        }
+      }
+    },
+    "note.empty.processing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The encounter hasn’t been merged into the note. Check its status on Overview."
+          }
+        }
+      }
+    },
+    "note.empty.recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause the recording so the encounter can be processed."
+          }
+        }
+      }
+    },
+    "note.empty.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to review yet"
+          }
+        }
+      }
+    },
+    "note.generating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating MDM"
+          }
+        }
+      }
+    },
+    "note.missing_mdm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MDM hasn’t been generated. You can include a disposition before generating it."
+          }
+        }
+      }
+    },
+    "note.missing_section" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not documented"
+          }
+        }
+      }
+    },
+    "note.preserved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Existing note text is preserved."
+          }
+        }
+      }
+    },
+    "note.set_disposition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set disposition first"
+          }
+        }
+      }
+    },
+    "note.stale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New context needs review"
+          }
+        }
+      }
+    },
     "overview.after_draft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3435,6 +3567,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medical decision making"
+          }
+        }
+      }
+    },
+    "section.results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results reviewed"
           }
         }
       }

@@ -14,6 +14,7 @@ struct PatientWorkspace: View {
     /// This visit's consent and mode, in a sheet over the chart.
     let openConsent: () -> Void
     let addData: () -> Void
+    let setDisposition: () -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
     /// A recording that started here: on to its record screen.
@@ -48,7 +49,7 @@ struct PatientWorkspace: View {
                     }
                     ChartDataTab(patient: patient, editContext: editContext)
                 case .note:
-                    NoteTab(model: model, patient: patient)
+                    NoteTab(model: model, patient: patient, setDisposition: setDisposition)
                 }
             }
             .onChange(of: tab) {

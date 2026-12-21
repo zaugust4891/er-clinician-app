@@ -1407,6 +1407,98 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(tab("Chart data", app).isSelected)
     }
 
+    /// A card behind the pinned dock can still report itself as hittable.
+    @MainActor
+    private func revealNoteText(_ text: XCUIElement, _ app: XCUIApplication) {
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        let limit = app.frame.maxY * 0.8
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.47))
+        for _ in 0..<5 where text.frame.maxY > limit {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(text.isHittable)
+        XCTAssertLessThanOrEqual(text.frame.maxY, limit)
+    }
+
+    @MainActor
+    func testNoteDraftSourcesAndDispositionReturnToTheViewedVisit() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "chartData", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Pause RM 7"].tap()
+        tab("Note", app).tap()
+        let offer = app.buttons["Set disposition first"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Draft not reviewed").exists)
+        XCTAssertTrue(app.staticTexts["version 4 · from encounters 1–3"].exists)
+        captureBoard("Note draft light")
+        offer.tap()
+        let save = app.buttons["Save disposition"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "RM 4 · Left ankle injury").exists)
+        app.buttons["Admit"].tap()
+        let field = app.textFields["Admitting service"]
+        field.tap()
+        field.typeText("Medicine")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(tab("Note", app).isSelected)
+        XCTAssertFalse(offer.exists)
+        let reviewed = app.staticTexts["Synthetic outside record reviewed"]
+        revealNoteText(reviewed, app)
+        captureBoard("Note results light")
+        let disposition = app.staticTexts["Admitted to Medicine"]
+        revealNoteText(disposition, app)
+        XCTAssertTrue(app.staticTexts["Scratch note"].exists)
+        captureBoard("Note disposition light")
+    }
+
+    @MainActor
+    func testNoteWaitingForMergeAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "processing", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"
+        ]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").firstMatch
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        let note = tab("Note", app)
+        for _ in 0..<3 where !note.isHittable { app.swipeUp() }
+        note.tap()
+        let empty = element(app, containing: "Nothing to review yet")
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertTrue(empty.label.contains("Check its status on Overview"))
+        XCTAssertFalse(element(app, containing: "Draft not reviewed").exists)
+        revealNoteText(empty, app)
+        captureBoard("Note empty large dark")
+    }
+
+    @MainActor
+    func testSignedNoteHasSourcesWithoutDraftWarning() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "signed", "-appearancePreference", "dark"]
+        app.launch()
+        let signed = app.buttons["Signed, 2"]
+        XCTAssertTrue(signed.waitForExistence(timeout: 10))
+        signed.tap()
+        app.buttons.matching(identifier: "patientRow").firstMatch.tap()
+        app.buttons["Pause RM 7"].tap()
+        tab("Note", app).tap()
+        XCTAssertTrue(app.staticTexts["version 1 · from encounter 1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Draft not reviewed").exists)
+        XCTAssertFalse(app.buttons["Set disposition first"].exists)
+        captureBoard("Note signed dark")
+        let mdm = app.staticTexts["version 2 · from encounter 1"]
+        revealNoteText(mdm, app)
+        captureBoard("Note signed MDM dark")
+    }
+
     @MainActor
     func testSignedChartKeepsContextReadableWithoutEntryActions() {
         let app = XCUIApplication()

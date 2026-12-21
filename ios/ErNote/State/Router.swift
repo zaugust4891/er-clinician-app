@@ -18,6 +18,7 @@ final class Router: ObservableObject {
         case addPatient, switchPatient
         /// That visit's consent and mode, over their chart.
         case consent(UUID), clinicalEntry(UUID, editing: ContextItem? = nil)
+        case disposition(UUID)
         case preference(SavedPreference)
         var id: String {
             switch self {
@@ -25,6 +26,7 @@ final class Router: ObservableObject {
             case .switchPatient: "switch"
             case .consent(let id): "consent-" + id.uuidString
             case let .clinicalEntry(id, item): "clinical-" + id.uuidString + (item?.id.uuidString ?? "")
+            case .disposition(let id): "disposition-" + id.uuidString
             case .preference(let item): item.id.uuidString
             }
         }
