@@ -332,21 +332,41 @@ public enum DataFlagToken: String, CaseIterable, Sendable {
     public var title: String { Copy.dataFlagTitle(self) }
 }
 
+/// The same signal on the board and the Chart data tab.
+public enum ResultUpdateToken: Sendable {
+    case newResults, corrected
+
+    public var title: String {
+        switch self {
+        case .newResults: Copy.Chart.newResults
+        case .corrected: Copy.Chart.correctedResult
+        }
+    }
+
+    public var symbol: Symbol {
+        switch self {
+        case .newResults: .newResults
+        case .corrected: .corrected
+        }
+    }
+}
+
 /// What is known about where an entry came from and whether it can be trusted as it stands.
 /// Declared in drawing order: what needs the clinician comes before where it came from.
 public enum DataBadgeToken: String, CaseIterable, Sendable {
-    case needsReview, stale, enteredByHand
+    case corrected, needsReview, stale, enteredByHand
 
     /// Review and staleness ask for attention. The source is a plain fact, so it stays quiet.
     public var tone: Tone {
         switch self {
-        case .needsReview, .stale: .caution
+        case .corrected, .needsReview, .stale: .caution
         case .enteredByHand: .neutral
         }
     }
 
     public var symbol: Symbol {
         switch self {
+        case .corrected: .corrected
         case .needsReview: .needsReview
         case .stale: .stale
         case .enteredByHand: .enteredByHand

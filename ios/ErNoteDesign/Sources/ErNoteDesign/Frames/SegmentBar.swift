@@ -6,11 +6,13 @@ public struct SegmentItem<ID: Hashable>: Identifiable {
     public let title: String
     /// An optional count after the title, such as the number of chart items.
     public let count: Int?
+    public let resultUpdate: ResultUpdateToken?
 
-    public init(_ id: ID, title: String, count: Int? = nil) {
+    public init(_ id: ID, title: String, count: Int? = nil, resultUpdate: ResultUpdateToken? = nil) {
         self.id = id
         self.title = title
         self.count = count
+        self.resultUpdate = resultUpdate
     }
 }
 
@@ -147,6 +149,11 @@ public struct SegmentBar<ID: Hashable>: View {
             if let count = item.count {
                 Text(count, format: .number)
                     .typeRole(.meta)
+            }
+            if let update = item.resultUpdate {
+                update.symbol.image
+                    .badgeSurface(.caution, style: .soft)
+                    .accessibilityLabel(Text(verbatim: update.title))
             }
         }
         .foregroundStyle(isSelected ? Palette.Ink.primary : Palette.Ink.secondary)

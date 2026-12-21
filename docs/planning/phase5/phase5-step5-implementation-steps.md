@@ -1268,8 +1268,11 @@ at all) work, which is the product's main value claim.
   no longer be added. Saved entries stay readable. Signing also locks an open entry sheet.
   - **Tests.** 23 targeted unit tests and 4 UI tests passed across iPhone 17 and 18 Pro
     Simulators, including a context-edit rerun. Full regression deferred to the 5.6 gate.
-- [ ] **5.6.7 — New and corrected results** (Claude). A badge on the Chart data tab and on the
-  board row, and a "corrected" marker on the row, driven by the fixture until Step 7B.
+- [x] **5.6.7 — New and corrected results.** The board and Chart data tab flag results in
+  the draft change list and explicit corrections. Corrections take priority and retain the
+  “Corrected” marker after review. Fixture-driven until Step 7B.
+  - **Tests.** 49 targeted unit tests and 4 UI tests passed across iPhone 17 and 18 Pro
+    Simulators. Full regression deferred to the 5.6 gate.
 - [ ] **5.6.8 — Tests** (Claude). Hosted tests for form validation and grouping. UI test: add
   one item of each category and a disposition, relaunch, see them all.
 

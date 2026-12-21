@@ -231,6 +231,8 @@ public enum Copy {
         case encounterGapDetail = "encounter.gap_detail"
 
         case chartSource = "chart.source"
+        case chartNewResults = "chart.new_results"
+        case chartCorrectedResult = "chart.corrected_result"
         case chartEmptyTitle = "chart.empty.title"
         case chartEmptyMessage = "chart.empty.message"
         case chartLocked = "chart.locked"
@@ -306,6 +308,7 @@ public enum Copy {
         case dataReviewed = "data.category.data_reviewed"
         case dataFlagAbnormal = "data.flag.abnormal"
         case dataFlagCritical = "data.flag.critical"
+        case dataBadgeCorrected = "data.badge.corrected"
         case dataBadgeEnteredByHand = "data.badge.entered_by_hand"
         case dataBadgeNeedsReview = "data.badge.needs_review"
         case dataBadgeStale = "data.badge.stale"
@@ -881,6 +884,8 @@ public enum Copy {
     }
 
     public enum Chart {
+        public static var newResults: String { Copy.text(.chartNewResults) }
+        public static var correctedResult: String { Copy.text(.chartCorrectedResult) }
         public static var source: String { Copy.text(.chartSource) }
         public static var emptyTitle: String { Copy.text(.chartEmptyTitle) }
         public static var emptyMessage: String { Copy.text(.chartEmptyMessage) }
@@ -985,6 +990,7 @@ public enum Copy {
 
     public static func dataBadgeTitle(_ badge: DataBadgeToken) -> String {
         switch badge {
+        case .corrected: text(.dataBadgeCorrected)
         case .needsReview: text(.dataBadgeNeedsReview)
         case .stale: text(.dataBadgeStale)
         case .enteredByHand: text(.dataBadgeEnteredByHand)

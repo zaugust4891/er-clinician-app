@@ -24,6 +24,8 @@ public enum Symbol: String, CaseIterable, Sendable {
     case enteredByHand = "hand.point.up.left"
     case needsReview = "eye"
     case stale = "clock.badge.exclamationmark"
+    case newResults = "tray.and.arrow.down"
+    case corrected = "pencil.circle"
 
     // Ambient consent
     case consentGranted = "checkmark.shield"

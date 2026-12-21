@@ -54,11 +54,13 @@ public struct ContextItem: Identifiable, Equatable, Sendable {
     public let version: UInt64
     public let needsReview: Bool
     public let isStale: Bool
+    /// Explicit source correction. Only the fixture supplies this until Step 7B.
+    public let isCorrected: Bool
 
     public init(
         id: UUID = UUID(), category: ContextCategory, text: String,
         source: String, observedAt: Date?, enteredAt: Date = Date(), version: UInt64 = 0,
-        needsReview: Bool = false, isStale: Bool = false
+        needsReview: Bool = false, isStale: Bool = false, isCorrected: Bool = false
     ) {
         self.id = id
         self.category = category
@@ -69,6 +71,7 @@ public struct ContextItem: Identifiable, Equatable, Sendable {
         self.version = version
         self.needsReview = needsReview
         self.isStale = isStale
+        self.isCorrected = isCorrected
     }
 }
 

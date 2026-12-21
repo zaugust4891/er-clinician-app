@@ -14,6 +14,7 @@ struct RosterRow: Identifiable {
     let recordingStartedAt: Date?
     let processing: Bool
     let pipeline: RowPipeline?
+    let resultUpdate: ResultUpdateToken?
     let status: String
     let symbol: Symbol
     let tone: Tone
@@ -29,7 +30,7 @@ struct RosterRow: Identifiable {
                 createdAt: patient.createdAt,
                 recordingStartedAt: patient.recorder == .recording ? patient.recordingStartedAt : nil,
                 processing: pipeline?.processing == true,
-                pipeline: pipeline, status: state.0, symbol: state.1, tone: state.2
+                pipeline: pipeline, resultUpdate: patient.resultUpdate, status: state.0, symbol: state.1, tone: state.2
             )
         }
     }
@@ -80,7 +81,12 @@ struct RosterRow: Identifiable {
         default: break
         }
         if let pipeline, pipeline.needsAttention || patient.mdmRunning { return pipeline.status }
-        if patient.mdmIsStale { return ("New results", .caution, .caution) }
+        if patient.mdmIsStale {
+            if variant == .board, let update = patient.resultUpdate {
+                return (update.title, update.symbol, .caution)
+            }
+            return (Copy.Chart.newResults, .caution, .caution)
+        }
         if let pipeline { return pipeline.status }
         switch patient.phase {
         case .registered: return ("No encounters yet", .phaseRegistered, .neutral)

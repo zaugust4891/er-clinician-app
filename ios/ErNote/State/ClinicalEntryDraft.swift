@@ -266,7 +266,8 @@ struct ClinicalEntryDraft {
             return .context(ContextItem(
                 id: original?.id ?? UUID(), category: contextCategory, text: self[.entry],
                 source: trimmed(.source), observedAt: observedAt, enteredAt: original?.enteredAt ?? .now,
-                version: original?.version ?? 0, needsReview: !reviewed, isStale: original?.isStale ?? false
+                version: original?.version ?? 0, needsReview: !reviewed, isStale: original?.isStale ?? false,
+                isCorrected: original?.isCorrected ?? false
             ))
         }
     }

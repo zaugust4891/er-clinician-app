@@ -62,7 +62,7 @@ final class EncounterRowTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.symbol)).count, all.count)
         XCTAssertTrue(Set(all.map(\.symbol)).isDisjoint(with: DataCategoryToken.allCases.map(\.symbol)))
         XCTAssertFalse(all.contains { $0.tone == .live })
-        XCTAssertEqual(all.filter { $0.tone == .caution }, [.needsReview, .stale])
+        XCTAssertEqual(all.filter { $0.tone == .caution }, [.corrected, .needsReview, .stale])
         XCTAssertEqual(DataBadgeToken.enteredByHand.tone, .neutral)
     }
 

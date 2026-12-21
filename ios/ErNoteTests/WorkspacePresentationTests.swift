@@ -52,6 +52,51 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(WorkspaceTab.items(registered()).map(\.count), [nil, nil, nil])
     }
 
+    func testOnlyResultArrivalsBadgeTheBoardAndChartWithoutChangingCounts() {
+        var snapshot = FixtureDeviceService(scenario: .staleDraft).snapshot
+        let draft = snapshot.patients[2]
+        XCTAssertEqual(RosterRow.rows(snapshot).map(\.resultUpdate), [nil, nil, .newResults, nil, nil])
+        XCTAssertEqual(WorkspaceTab.items(draft).map(\.resultUpdate), [nil, .newResults, nil])
+        XCTAssertEqual(WorkspaceTab.items(draft)[1].count, 3)
+        snapshot.patients[2].changesSinceDraft.removeAll {
+            if case .objective(let item) = $0.item { return item.category == .lab }
+            return false
+        }
+        XCTAssertNil(snapshot.patients[2].resultUpdate, "A medication, encounter and consult are not results")
+        snapshot.patients[2] = draft
+        snapshot.patients[2].mdmIsStale = false
+        XCTAssertNil(snapshot.patients[2].resultUpdate)
+        XCTAssertNil(patient(.chartData, 1).resultUpdate, "An abnormal result alone is not new")
+    }
+
+    func testCorrectionIsExplicitVisitScopedAndSurvivesReview() async throws {
+        let service = FixtureDeviceService(scenario: .fivePatients)
+        let visit = service.snapshot.patients[0]
+        try service.preview(.correctedResult, for: visit.id)
+        let rows = RosterRow.rows(service.snapshot)
+        XCTAssertEqual(rows.map(\.resultUpdate), [.corrected, nil, nil, nil, nil])
+        XCTAssertEqual(rows[0].status, "Recording")
+        let patient = service.snapshot.patients[0]
+        XCTAssertEqual(WorkspaceTab.items(patient).map(\.resultUpdate), [nil, .corrected, nil])
+        let row = try XCTUnwrap(ChartDataPresentation(patient).groups.first?.rows.first)
+        XCTAssertEqual(row.badges, [.corrected, .needsReview, .stale])
+        var edit = ClinicalEntryDraft.editing(try XCTUnwrap(row.context))
+        edit.reviewed = true
+        guard case .context(let item) = edit.command else { return XCTFail("Expected context") }
+        try await service.saveContext(item, for: visit.id)
+        let reviewed = ChartDataPresentation(service.snapshot.patients[0])
+        XCTAssertEqual(reviewed.groups.first?.rows.first?.badges, [.corrected, .stale])
+        XCTAssertThrowsError(try service.preview(.correctedResult, for: service.snapshot.patients[4].id))
+    }
+
+    func testStaleUnreviewedContextIsNotACorrection() {
+        var visit = registered()
+        visit.context = [ContextItem(category: .lab, text: "Corrected", source: "Synthetic",
+                                     observedAt: nil, needsReview: true, isStale: true)]
+        XCTAssertNil(visit.resultUpdate)
+        XCTAssertEqual(ChartDataPresentation(visit).groups.first?.rows.first?.badges, [.needsReview, .stale])
+    }
+
     /// All fixtures use the same five rooms. Pin their exceptions independently of the presenters.
     func testWorkspaceHeaderCountsOverviewAndMismatchAcrossFixtures() throws {
         for scenario in Scenario.allCases {

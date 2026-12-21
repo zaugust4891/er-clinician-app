@@ -23,7 +23,8 @@ enum WorkspaceTab: Hashable, CaseIterable {
             case .chart: count = patient.objectiveItems.count + patient.dataReviewed.count + patient.context.count
             case .note: count = patient.sections.count
             }
-            return SegmentItem(tab, title: tab.title, count: count > 0 ? count : nil)
+            return SegmentItem(tab, title: tab.title, count: count > 0 ? count : nil,
+                               resultUpdate: tab == .chart ? patient.resultUpdate : nil)
         }
     }
 }
@@ -381,6 +382,18 @@ struct OverviewPresentation {
 extension PatientView {
     /// Pending sign-off locks recording, but chart data stays editable until signing.
     var chartLockReason: String? { phase == .signed ? Copy.Chart.locked : nil }
+
+    /// Corrections take precedence. Only the service's change list establishes arrival,
+    /// and only the three categories counted as results on Overview qualify.
+    var resultUpdate: ResultUpdateToken? {
+        if context.contains(where: \.isCorrected) { return .corrected }
+        guard mdmIsStale else { return nil }
+        let newResult = changesSinceDraft.contains { change in
+            guard case .objective(let item) = change.item else { return false }
+            return [.lab, .imaging, .vital].contains(item.category)
+        }
+        return newResult ? .newResults : nil
+    }
 }
 
 /// The Chart data tab combines results and context under the same category headings.
@@ -435,6 +448,7 @@ struct ChartDataPresentation {
 
     static func row(_ item: ContextItem, now: Date) -> Row {
         var badges: [DataBadgeToken] = []
+        if item.isCorrected { badges.append(.corrected) }
         if item.needsReview { badges.append(.needsReview) }
         if item.isStale { badges.append(.stale) }
         return Row(

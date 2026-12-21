@@ -459,7 +459,7 @@ public final class FixtureDeviceService: DeviceService {
         let saved = ContextItem(
             id: item.id, category: item.category, text: item.text, source: item.source,
             observedAt: item.observedAt, enteredAt: item.enteredAt, version: item.version + 1,
-            needsReview: item.needsReview, isStale: item.isStale
+            needsReview: item.needsReview, isStale: item.isStale, isCorrected: item.isCorrected
         )
         if let position { entries[position] = saved } else { entries.append(saved) }
         snapshot.patients[index].context = entries
@@ -498,12 +498,13 @@ public final class FixtureDeviceService: DeviceService {
         case .interrupted:
             snapshot.patients[index].recorder = .interrupted
         case .correctedResult:
+            _ = try editableChart(id)
             snapshot.patients[index].context = [ContextItem(
                 category: .lab,
-                text: "Synthetic corrected potassium: 4.2 mmol/L",
+                text: "Synthetic potassium: 4.2 mmol/L",
                 source: "Synthetic fixture — EMR disconnected",
                 observedAt: Date(timeIntervalSince1970: 0),
-                needsReview: true, isStale: true
+                needsReview: true, isStale: true, isCorrected: true
             )]
         case .staleMdm:
             snapshot.patients[index].mdmIsStale = true

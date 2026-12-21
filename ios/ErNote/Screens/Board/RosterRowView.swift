@@ -17,7 +17,7 @@ struct RosterRowView: View {
                 status: row.status(at: tick.date), symbol: row.symbol, tone: row.tone, variant: variant,
                 pipeline: variant == .switcher ? [] : row.pipeline?.stages ?? [],
                 pipelineDetail: variant == .switcher ? nil : row.pipeline?.detail,
-                chosen: chosen, actionLabel: actionLabel
+                chosen: chosen, actionLabel: actionLabel, resultUpdate: variant == .board ? row.resultUpdate : nil
             )
         }
     }

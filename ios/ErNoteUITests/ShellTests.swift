@@ -2014,6 +2014,62 @@ final class ShellTests: XCTestCase {
         return banner
     }
 
+    @MainActor
+    func testNewResultsBadgeKeepsTheChartTotalAndNamesOnlyTheAffectedVisit() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "staleDraft", "-appearancePreference", "light"]
+        app.launch()
+        let rows = app.buttons.matching(identifier: "patientRow")
+        let draft = rows.element(boundBy: 2)
+        XCTAssertTrue(draft.waitForExistence(timeout: 10))
+        XCTAssertEqual(draft.label.components(separatedBy: "New results").count, 2)
+        XCTAssertFalse(rows.element(boundBy: 1).label.contains("New results"))
+        captureBoard("New results on the board")
+        draft.tap()
+        let chart = tab("Chart data", app)
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        XCTAssertEqual(chart.label, "Chart data, 3, New results")
+        chart.tap()
+        let lab = element(app, containing: "Lab, Abnormal, Synthetic troponin I")
+        XCTAssertTrue(lab.waitForExistence(timeout: 5))
+        if lab.frame.maxY > app.buttons["Review draft"].frame.minY { app.swipeUp() }
+        XCTAssertTrue(lab.isHittable)
+        captureBoard("New results on Chart data")
+    }
+
+    @MainActor
+    func testCorrectedResultBadgesFollowThePreviewPatient() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "dark"]
+        app.launch()
+        let rows = app.buttons.matching(identifier: "patientRow")
+        let visit = rows.element(boundBy: 1)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        openConsent(app)
+        let menu = app.buttons["Preview patient state"]
+        revealInSheet(menu, app)
+        menu.tap()
+        app.buttons["Corrected result"].tap()
+        closeConsent(app)
+        let chart = tab("Chart data", app)
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        XCTAssertEqual(chart.label, "Chart data, 1, Corrected result")
+        chart.tap()
+        let result = app.buttons["editContext"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertTrue(result.label.contains("Synthetic potassium: 4.2 mmol/L"))
+        XCTAssertTrue(result.label.contains("Corrected, Needs review, Stale"))
+        if result.frame.maxY > app.buttons["Generate MDM"].frame.minY { app.swipeUp() }
+        XCTAssertTrue(result.isHittable)
+        captureBoard("Corrected potassium on Chart data")
+        goBack(app)
+        XCTAssertTrue(visit.waitForExistence(timeout: 5))
+        XCTAssertTrue(visit.label.contains("Corrected result"))
+        XCTAssertFalse(rows.element(boundBy: 0).label.contains("Corrected result"))
+        captureBoard("Corrected result on the board")
+    }
+
     /// 2a: the draft's changes lead, newest first; the encounters below came before it.
     @MainActor
     func testStaleDraftLeadsWithWhatArrivedAfterIt() {

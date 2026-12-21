@@ -498,6 +498,17 @@
         }
       }
     },
+    "chart.corrected_result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrected result"
+          }
+        }
+      }
+    },
     "chart.empty.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -538,6 +549,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This note is signed. Results can no longer be added."
+          }
+        }
+      }
+    },
+    "chart.new_results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New results"
           }
         }
       }
@@ -1683,6 +1705,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chart context"
+          }
+        }
+      }
+    },
+    "data.badge.corrected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrected"
           }
         }
       }

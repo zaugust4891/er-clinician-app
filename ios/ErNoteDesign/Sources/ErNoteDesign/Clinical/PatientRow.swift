@@ -20,6 +20,7 @@ public struct PatientRow: View {
     private let pipelineDetail: String?
     private let chosen: Bool?
     private let actionLabel: String?
+    private let resultUpdate: ResultUpdateToken?
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .title) private var roomColumn: CGFloat = 84
 
@@ -30,7 +31,7 @@ public struct PatientRow: View {
         encounters: UInt32, elapsed: TimeInterval?, status: String, symbol: Symbol,
         tone: Tone = .neutral, variant: Variant = .board,
         pipeline: [PipelineStage] = [], pipelineDetail: String? = nil, chosen: Bool? = nil,
-        actionLabel: String? = nil
+        actionLabel: String? = nil, resultUpdate: ResultUpdateToken? = nil
     ) {
         self.room = room
         self.complaint = complaint
@@ -46,6 +47,7 @@ public struct PatientRow: View {
         self.pipelineDetail = pipelineDetail
         self.chosen = chosen
         self.actionLabel = actionLabel
+        self.resultUpdate = resultUpdate
     }
 
     public var body: some View {
@@ -80,7 +82,11 @@ public struct PatientRow: View {
                         complaintLine
                         metadata
                     } else {
-                        complaintLine
+                        if let extraUpdate {
+                            pair { complaintLine } trailing: { updateBadge(extraUpdate) }
+                        } else {
+                            complaintLine
+                        }
                         pair { metadata } trailing: { statusLine }
                     }
                 }
@@ -151,13 +157,27 @@ public struct PatientRow: View {
             .foregroundStyle(Palette.Ink.secondary)
     }
 
+    /// A recording or pipeline warning keeps the status slot. Announce each update only once.
+    private var extraUpdate: ResultUpdateToken? {
+        resultUpdate?.symbol == symbol ? nil : resultUpdate
+    }
+
+    private func updateBadge(_ update: ResultUpdateToken) -> some View {
+        RowBadge(update.title, symbol: update.symbol, tone: .caution)
+    }
+
+    @ViewBuilder
     private var statusLine: some View {
-        HStack(spacing: Metrics.Space.xs) {
-            symbol.image
-            Text(verbatim: status)
+        if let resultUpdate, resultUpdate.symbol == symbol {
+            updateBadge(resultUpdate)
+        } else {
+            HStack(spacing: Metrics.Space.xs) {
+                symbol.image
+                Text(verbatim: status)
+            }
+            .typeRole(variant == .closeout ? .headline : .data)
+            .foregroundStyle(tone.text)
         }
-        .typeRole(variant == .closeout ? .headline : .data)
-        .foregroundStyle(tone.text)
     }
 
     static func duration(_ seconds: TimeInterval, spoken: Bool = false) -> String {
@@ -172,7 +192,7 @@ public struct PatientRow: View {
 
     private var spokenLabel: String {
         let count = encounters == 1 ? "1 encounter" : "\(encounters) encounters"
-        return [room, active ? "Active" : nil, complaint, phase.title, status, count,
+        return [room, active ? "Active" : nil, complaint, phase.title, status, extraUpdate?.title, count,
                 elapsed.map { Self.duration($0, spoken: true) + " elapsed" }, pipelineDetail,
                 pipeline.isEmpty ? nil : pipeline.map(\.spokenLabel).joined(separator: ", "), actionLabel]
             .compactMap { $0 }.joined(separator: ", ")
