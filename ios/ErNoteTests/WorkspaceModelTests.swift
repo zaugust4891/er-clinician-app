@@ -153,6 +153,58 @@ final class WorkspaceModelTests: XCTestCase {
         try await service.close()
         #endif
     }
+
+    /// 5.7.2: the request goes to the viewed visit only. It selects no one and stops nothing.
+    @MainActor
+    func testRequestingTheMDMLeavesTheRecordingAndSelectionAlone() async throws {
+        let fixture = FixtureDeviceService(scenario: .fivePatients)
+        let model = WorkspaceModel(service: fixture)
+        let live = fixture.snapshot.patients[0].id
+        let viewed = fixture.snapshot.patients[1].id
+        await model.requestMDM(for: viewed)
+        XCTAssertNil(model.errors[.mdm(viewed)])
+        XCTAssertEqual(model.snapshot.selectedPatientID, live)
+        XCTAssertEqual(model.snapshot.patients[0].recorder, .recording)
+        XCTAssertEqual(model.snapshot.patients[1].mdmJob?.status, .queued)
+        XCTAssertTrue(model.snapshot.patients[1].mdmRunning)
+        XCTAssertEqual(model.snapshot.patients[1].phase, .idle, "nothing is generated on the phone")
+        XCTAssertFalse(model.snapshot.patients[1].sections.contains { $0.section == "mdm" })
+
+        // A second request while one is open is refused, and says so.
+        await model.requestMDM(for: viewed)
+        XCTAssertNotNil(model.errors[.mdm(viewed)])
+        XCTAssertEqual(model.snapshot.patients[1].mdmJob?.status, .queued)
+    }
+
+    @MainActor
+    func testRequestWaitsForTheConnectionOfflineAndRefusesWithoutTheCapability() async throws {
+        let offline = FixtureDeviceService(scenario: .offlineQueue)
+        let model = WorkspaceModel(service: offline)
+        let viewed = offline.snapshot.patients[1].id
+        await model.requestMDM(for: viewed)
+        XCTAssertEqual(model.snapshot.patients[1].mdmJob?.status, .waitingForConnection)
+
+        // A failed request is final, so the clinician can ask again.
+        let failed = FixtureDeviceService(scenario: .mdmFailed)
+        let retry = WorkspaceModel(service: failed)
+        XCTAssertFalse(failed.snapshot.patients[1].mdmRunning)
+        await retry.requestMDM(for: failed.snapshot.patients[1].id)
+        XCTAssertEqual(retry.snapshot.patients[1].mdmJob?.status, .queued)
+
+        var bare = DeviceCapabilities()
+        bare.recording = true
+        let release = FixtureDeviceService(scenario: .fivePatients, capabilities: bare)
+        let refused = WorkspaceModel(service: release)
+        let patient = release.snapshot.patients[1].id
+        await refused.requestMDM(for: patient)
+        XCTAssertNotNil(refused.errors[.mdm(patient)])
+        XCTAssertNil(refused.snapshot.patients[1].mdmJob)
+
+        // Services without the Step 7A command refuse instead of pretending.
+        let unavailable = WorkspaceModel(service: UnavailableDeviceService())
+        await unavailable.requestMDM(for: patient)
+        XCTAssertNotNil(unavailable.errors[.mdm(patient)])
+    }
 }
 
 @MainActor

@@ -122,17 +122,21 @@ struct RowPipeline {
             return a.number < b.number
         }
         needsAttention = first?.step == .audioIssue
+        // A request still on the phone is not running anywhere.
+        let mdm = patient.mdmJob?.status == .waitingForConnection ? "MDM waiting for connection" : "MDM running"
         if patient.mdmRunning && first == nil {
-            stages = [.init("Request", .done), .init("MDM", .active), .init("Draft", .waiting)]
+            let sent = patient.mdmJob?.status != .waitingForConnection
+            stages = [.init("Request", sent ? .done : .blocked), .init("MDM", sent ? .active : .waiting),
+                      .init("Draft", .waiting)]
             detail = nil
-            status = ("MDM running", .phaseIdle, .info)
+            status = (mdm, .phaseIdle, .info)
             return
         }
         guard let first else { return nil }
         var context = [String]()
         if patient.encounters.count > 1 { context.append("Encounter \(first.number)") }
         if pending.count > 1 { context.append("\(pending.count - 1) more pending") }
-        if patient.mdmRunning { context.append("MDM running") }
+        if patient.mdmRunning { context.append(mdm) }
         detail = context.isEmpty ? nil : context.joined(separator: " · ")
 
         switch first.step {

@@ -36,7 +36,7 @@ struct PatientWorkspace: View {
             ) {
                 PatientHeader(row: row).id(Anchor.top)
             } content: {
-                notices(mismatch, actions: recordingActions + [.preview(patient.id)])
+                notices(mismatch, actions: recordingActions + [.mdm(patient.id), .preview(patient.id)])
                 switch tab {
                 case .overview:
                     OverviewTab(model: model, patient: patient, openConsent: openConsent)
@@ -65,7 +65,7 @@ struct PatientWorkspace: View {
                     AccessibilityNotification.Announcement(status).post()
                 }
             }
-            .onChange(of: recordingActions.compactMap { model.errors[$0] }) { _, errors in
+            .onChange(of: (recordingActions + [.mdm(patient.id)]).compactMap { model.errors[$0] }) { _, errors in
                 // The dock is at the bottom and its failure is at the top. Back to the top of the
                 // chart, so a tall notice (the microphone's) starts below the tabs, not under them.
                 if !errors.isEmpty { scroll.scrollTo(Anchor.top, anchor: .top) }
@@ -148,6 +148,7 @@ struct PatientWorkspace: View {
         case .record, .pause: model.working.contains(.recording(patient.id))
         case .recover: model.working.contains(.recover(patient.id))
         case .useSoloDictation: model.working.contains(.mode(patient.id))
+        case .generateMDM: model.working.contains(.mdm(patient.id))
         default: false
         }
     }
@@ -163,8 +164,15 @@ struct PatientWorkspace: View {
         case .switchPatient: switchPatient()
         case .addData: addData()
         case .reviewDraft: open(.note, at: .draft, scroll)
+        case .generateMDM:
+            // On to the MDM card, which shows the request from here on. Leaving does not cancel
+            // it. A refusal stays here, at the top, with its reason.
+            Task {
+                await model.requestMDM(for: patient.id)
+                if model.errors[.mdm(patient.id)] == nil { open(.note, at: .draft, scroll) }
+            }
         // `WorkspaceDock` keeps these disabled until their screens exist.
-        case .generateMDM, .sign, .copyNote, .share, .runPrompt: break
+        case .sign, .copyNote, .share, .runPrompt: break
         }
     }
 

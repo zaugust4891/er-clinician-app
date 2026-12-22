@@ -791,7 +791,8 @@ frame and the action rules come first so those substeps only fill it in.
     them. An enabled **Switch and record** names the recording it stops.
   - **Generate MDM**, **Sign**, **Copy note**, **Share** and **Run a saved prompt** lead where the
     rules say, but stay disabled with "not available in this build" until 5.7.2, 5.7.6, 5.7.7 and
-    5.8 add their screens. Remove each one from `WorkspaceDock.withScreen` as it lands.
+    5.8 add their screens. Remove each one from `WorkspaceDock.withScreen` as it lands (Generate
+    MDM: removed in 5.7.2).
   - **Add data** opens the existing entry forms on the Chart data tab until 5.6.3.
   - The old Record tab is now **Consent and mode**, a screen above the chart. It opens from the
     Overview, **Create and record** and a switch that needs consent. 5.5 replaces it.
@@ -1305,11 +1306,32 @@ and the document reader — with derived documents, which follow immediately.
   opens the visit’s form and returns to Note.
   - **Tests.** 32 targeted unit tests and 6 UI tests passed on the iPhone 17 Simulator.
     Full regression deferred to the 5.7 gate.
-- [ ] **5.7.2 — Generate MDM** (Claude). The button, its guard (the same conditions as the core:
+- [x] **5.7.2 — Generate MDM** (Claude). The button, its guard (the same conditions as the core:
   no recording in progress, something to generate from), and the job states drawn with
   PipelineMeter steps: queued, running, done, failed, waiting for a connection. While it runs,
   the MDM card shows the generating state and the clinician can leave. Fixture-driven until the
   Step 7A device command exists; then the capability turns on.
+  - `DeviceService.requestMDM` and `PatientView.mdmJob` are new. The job statuses are the server's
+    `queued`, `running`, `done` and `failed`, plus the phone's own `waiting_for_connection`.
+    Only the fixture implements the request. It records the request and generates nothing.
+    Without the command, the default refuses and `mdmRequest` stays off, so Release and the
+    local core still say "not available in this build". Step 7A fills both.
+  - Generate selects no one and leaves any recording alone. It lands on the MDM card, which
+    draws Sent, Generating and Ready (the PipelineMeter bar), what the state means, and when
+    the MDM was requested. Earlier text stays above the steps. A request still on the phone says
+    "On this phone", never "Sent", here and on the board. A done request is the draft itself;
+    done before the draft syncs says it is coming. A failure is final and shows fixed words,
+    never the server's error, so Generate is offered again.
+  - The guard is unchanged from 5.4.1 (Idle, evidence, no open request). A request waiting for
+    a connection names that. A pending stop on another visit does not block it; 7A confirms.
+  - Fixture scenario `mdmFailed` (RM 4). `mdmRunning` now also carries a running job.
+  - **Tests.** 75 targeted unit tests (1 pre-existing skip), 54 design tests (2 skips) and 4
+    fixture tests passed. Seven UI tests passed on the iPhone 17 Simulator, including the new
+    request and failure paths. The `audit` helper's new `beside:` lets
+    `testWorkspaceAccessibility` treat text under either dock button as covered. Without the
+    old caption, the last tile row now sits half under both buttons. It and `testMicrophoneRefusalNamesTheSettingAndStopsNothing` still fail on
+    the recording strip's Dynamic Type and clipping findings, exactly as on the base commit
+    (5.10.2). Full regression deferred to the 5.7 gate.
 - [ ] **5.7.3 — Stale draft and candidate** (Claude). The "new information since this draft"
   banner with the new item as a DataRow; a compare view of the current MDM and the candidate;
   **Use the new draft** and **Keep the current one**. Existing text is never replaced without

@@ -27,6 +27,8 @@ public final class FixtureDeviceService: DeviceService {
         /// iOS refuses this app the microphone (mockup 4c). Every other fact is `fivePatients`.
         case microphoneOff
         case closeoutComplete, closeoutFailure
+        /// RM 4's MDM request failed. Its chart is unchanged and it can be asked for again.
+        case mdmFailed
         /// RM 4 has three encounters, results, medications and diagnoses, with no disposition yet.
         case chartData
         // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
@@ -142,7 +144,11 @@ public final class FixtureDeviceService: DeviceService {
             // Pause was asked for, but the last segment is not saved yet.
             snapshot.patients[0].recorder = .pendingStop
             snapshot.patients[0].recordingStartedAt = nil
-        case .mdmRunning: snapshot.patients[1].mdmRunning = true
+        case .mdmRunning:
+            snapshot.patients[1].mdmRunning = true
+            snapshot.patients[1].mdmJob = MdmJob(.running, requestedAt: referenceDate.addingTimeInterval(-24))
+        case .mdmFailed:
+            snapshot.patients[1].mdmJob = MdmJob(.failed, requestedAt: referenceDate.addingTimeInterval(-95))
         // RM 12 gets its changes once its MDM exists, below.
         case .staleDraft: break
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
@@ -280,6 +286,21 @@ public final class FixtureDeviceService: DeviceService {
         ]
         patient.dataReviewed = ["Synthetic outside record reviewed"]
         snapshot.patients[index] = patient
+    }
+
+    /// Records the request and stops there: queued, or waiting while sync is offline. Nothing is
+    /// generated, so no fixture text can pass for a result. Scenarios draw the later states.
+    public func requestMDM(for id: UUID) async throws {
+        let i = try index(of: id)
+        let p = snapshot.patients[i]
+        func hasText(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let evidence = p.sections.contains { $0.section == "hpi" && hasText($0.content) }
+            || !p.objectiveItems.isEmpty || !p.dataReviewed.isEmpty || p.dispositionKind != nil
+        guard capabilities.mdmRequest, p.phase == .idle, !p.mdmRunning else { throw FfiError.InvalidState }
+        guard evidence else { throw FfiError.InvalidInput }
+        let offline = ["offline", "network_blocked", "authentication"].contains(snapshot.sync.status)
+        snapshot.patients[i].mdmJob = MdmJob(offline ? .waitingForConnection : .queued, requestedAt: .now)
+        snapshot.patients[i].mdmRunning = true
     }
 
     public func pauseRecording(for id: UUID) async throws {

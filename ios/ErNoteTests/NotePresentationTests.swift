@@ -91,5 +91,62 @@ final class NotePresentationTests: XCTestCase {
         patient.dispositionKind = "admit"
         XCTAssertFalse(NotePresentation(patient).offerDisposition)
     }
+
+    /// 5.7.2: the MDM card carries the request. Sent, Generating and Ready are the three steps.
+    func testMDMCardShowsEachJobStateAndNeverHidesExistingText() {
+        var patient = FixtureDeviceService(scenario: .chartData).snapshot.patients[1]
+        let requested = Date(timeIntervalSince1970: 1_790_000_000)
+        let expected: [(MdmJob.Status, [PipelineStage.State], String)] = [
+            (.waitingForConnection, [.blocked, .waiting, .waiting], Copy.Note.Job.waiting),
+            (.queued, [.done, .waiting, .waiting], Copy.Note.Job.queued),
+            (.running, [.done, .active, .waiting], Copy.Note.Job.running),
+            (.failed, [.done, .failed, .waiting], Copy.Note.Job.failed)
+        ]
+        for (status, states, message) in expected {
+            patient.mdmJob = MdmJob(status, requestedAt: requested)
+            let note = NotePresentation(patient)
+            let mdm = note.sections[4]
+            XCTAssertEqual(mdm.id, "mdm")
+            XCTAssertNil(mdm.text)
+            let first = status == .waitingForConnection ? "On this phone" : "Sent"
+            XCTAssertEqual(mdm.progress?.stages.map(\.label), [first, "Generating", "Ready"], "nothing is called sent before it is")
+            XCTAssertEqual(mdm.progress?.stages.map(\.state), states, "\(status)")
+            XCTAssertEqual(mdm.progress?.message, message)
+            XCTAssertEqual(mdm.progress?.detail,
+                           Copy.Note.Job.requested(requested.formatted(date: .omitted, time: .shortened)))
+            XCTAssertTrue(note.sections.filter { $0.id != "mdm" }.allSatisfy { $0.progress == nil })
+        }
+        // Done on the server, with the draft still to sync: say so, not "Not documented".
+        patient.mdmJob = MdmJob(.done, requestedAt: requested)
+        let arriving = NotePresentation(patient).sections[4].progress
+        XCTAssertEqual(arriving?.stages.map(\.state), [.done, .done, .active])
+        XCTAssertEqual(arriving?.message, Copy.Note.Job.arriving)
+
+        patient.sections.append(section("mdm", "Earlier draft"))
+        XCTAssertNil(NotePresentation(patient).sections[4].progress, "a done request with its draft is the draft itself")
+        patient.mdmJob = MdmJob(.failed, requestedAt: requested)
+        let kept = NotePresentation(patient).sections[4]
+        XCTAssertEqual(kept.text, "Earlier draft")
+        XCTAssertEqual(kept.progress?.message, Copy.Note.Job.failed)
+    }
+
+    func testARequestOnAnEmptyNoteDrawsTheMDMCardInsteadOfEmptyGuidance() {
+        var patient = FixtureDeviceService(scenario: .chartData).snapshot.patients[1]
+        patient.sections = []
+        patient.dataReviewed = []
+        XCTAssertEqual(NotePresentation(patient).emptyMessage, Copy.Note.missingMDM)
+        patient.mdmJob = MdmJob(.failed, requestedAt: .now)
+        let failed = NotePresentation(patient)
+        XCTAssertNil(failed.emptyMessage, "a failure is never hidden behind the empty state")
+        XCTAssertEqual(failed.sections.first { $0.id == "mdm" }?.progress?.stages[1].state, .failed)
+        XCTAssertTrue(failed.offerDisposition, "a failed request can still take a disposition first")
+
+        // A core that only reports the running flag still draws the steps, with no time.
+        patient.mdmJob = nil
+        patient.mdmRunning = true
+        let running = NotePresentation(patient).sections.first { $0.id == "mdm" }?.progress
+        XCTAssertEqual(running?.stages[1].state, .active)
+        XCTAssertNil(running?.detail)
+    }
 }
 #endif

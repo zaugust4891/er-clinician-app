@@ -107,6 +107,12 @@ final class BoardPresentationTests: XCTestCase {
         XCTAssertNil(rows[4].pipeline)
         let mdm = FixtureDeviceService(scenario: .mdmRunning).snapshot
         XCTAssertEqual(RosterRow.rows(mdm)[1].pipeline?.stages[1], PipelineStage("MDM", .active))
+        // 5.7.2: a request still on the phone is not running.
+        var waiting = mdm
+        waiting.patients[1].mdmJob = MdmJob(.waitingForConnection, requestedAt: .now)
+        let row = RosterRow.rows(waiting)[1].pipeline
+        XCTAssertEqual(row?.stages.map(\.state), [.blocked, .waiting, .waiting])
+        XCTAssertEqual(row?.status.0, "MDM waiting for connection")
     }
 
     func testProcessingRowGrowsAtAccessibilitySizes() throws {

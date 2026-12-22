@@ -114,6 +114,31 @@ public struct DraftChange: Identifiable, Equatable, Sendable {
     }
 }
 
+/// One request for this visit's MDM and where it is (5.7.2).
+///
+/// The statuses are the server's job states, plus one the phone adds while the request has not
+/// been sent. The Step 7A device command reports it; until then only the Debug fixture does, and
+/// the Rust adapter leaves it nil. The server's error text is never carried here: a failure is
+/// shown in fixed words.
+public struct MdmJob: Equatable, Sendable {
+    public enum Status: String, Sendable {
+        /// Saved on this phone. It is sent when the connection returns.
+        case waitingForConnection = "waiting_for_connection"
+        case queued, running, done, failed
+
+        /// Done and failed are final. Anything else blocks a second request.
+        public var isTerminal: Bool { self == .done || self == .failed }
+    }
+
+    public var status: Status
+    public var requestedAt: Date
+
+    public init(_ status: Status, requestedAt: Date) {
+        self.status = status
+        self.requestedAt = requestedAt
+    }
+}
+
 public struct PatientView: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let displayLabel: String
@@ -145,6 +170,9 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var disposition: String?
     public var dispositionText: String?
     public var mdmRunning = false
+    /// The latest MDM request for this visit. Nil when none was made on this phone. `mdmRunning`
+    /// is true while it is not terminal.
+    public var mdmJob: MdmJob?
     /// The core would accept a start now, in the patient's current mode: selected,
     /// nothing else recording, and for ambient, consent granted.
     public var canRecord: Bool
@@ -267,6 +295,9 @@ public protocol DeviceService: AnyObject {
     func recordDiagnosis(_ text: String, icd10Code: String?, primary: Bool, for id: UUID) async throws
     func recordDataReviewed(_ text: String, for id: UUID) async throws
     func setDisposition(_ input: DispositionInput, for id: UUID) async throws
+    /// Ask for this visit's MDM. It never selects the visit or touches a recording. The guard is
+    /// `WorkspaceActions.generateBlock`; the Step 7A command enforces it again in the core.
+    func requestMDM(for id: UUID) async throws
     func reviewReady(for id: UUID) async throws
     func sign(for id: UUID) async throws
     func exportNote(for id: UUID) async throws -> String
@@ -316,6 +347,8 @@ public extension DeviceService {
     func recordDiagnosis(_ text: String, icd10Code: String?, primary: Bool, for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func recordDataReviewed(_ text: String, for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func setDisposition(_ input: DispositionInput, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    /// No fixture text is ever returned as success: without the Step 7A command this refuses.
+    func requestMDM(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func sign(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func exportNote(for id: UUID) async throws -> String { throw DeviceServiceError.unavailable }

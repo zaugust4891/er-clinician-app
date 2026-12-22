@@ -104,6 +104,7 @@ struct WorkspaceActions: Equatable {
 
     private static func generateBlock(_ patient: PatientView, _ capabilities: DeviceCapabilities) -> String? {
         if !capabilities.mdmRequest { return Copy.Action.mdmNotInBuild }
+        if patient.mdmJob?.status == .waitingForConnection { return Copy.Action.mdmWaiting }
         if patient.mdmRunning { return Copy.Action.mdmRunning }
         return canGenerateFrom(patient) ? nil : Copy.Action.nothingToGenerate
     }

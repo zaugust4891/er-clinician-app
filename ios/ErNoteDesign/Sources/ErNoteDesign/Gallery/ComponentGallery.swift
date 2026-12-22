@@ -150,7 +150,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .badges: "3 card emphases, the 6 note phases"
         case .patients: "Board, switcher and closeout"
         case .patientBanner: "Workspace header, 4 consent states"
-        case .noteSection: "Read-only text with its sources"
+        case .noteSection: "Read-only text, its sources, work in flight"
         case .encounterRow: "\(EncounterStatusToken.allCases.count) audio states in a timeline"
         case .dataRow: "Categories, values, flags and badges"
         case .consent: "4 consent states, answers, the mode lock"

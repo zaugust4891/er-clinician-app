@@ -11,7 +11,8 @@ final class ShellTests: XCTestCase {
 
     @MainActor
     private func audit(
-        _ app: XCUIApplication, dock pinned: String = "Switch patient", wrapping title: XCUIElement? = nil,
+        _ app: XCUIApplication, dock pinned: String = "Switch patient", beside row: [String] = [],
+        wrapping title: XCUIElement? = nil,
         excluding skipped: XCUIAccessibilityAuditType = [], workspace: Bool = false,
         clippingAccepted: Set<String> = []
     ) throws {
@@ -29,7 +30,9 @@ final class ShellTests: XCTestCase {
         // font-size sweep leaves button titles in capitals.
         let dock = app.buttons[pinned]
         // Under a sheet the board's dock still exists but covers nothing.
-        let dockFrame = dock.exists && dock.isHittable ? dock.frame : .null
+        // `row`: the other buttons on the pinned button's line, when text sits under any of them.
+        let dockFrame = ([dock] + row.map { app.buttons[$0] })
+            .filter { $0.exists && $0.isHittable }.map(\.frame).reduce(CGRect.null) { $0.union($1) }
         let barFrames = ["Cancel", "Done"].map { app.navigationBars.buttons[$0] }.filter(\.exists).map(\.frame)
         let titleFrame = title?.frame ?? .null
         let isMistaken: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
@@ -1373,7 +1376,8 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(tab("Overview", app).isSelected)
         XCTAssertTrue(element(app, containing: "version 4 · from encounters 1–3").exists)
         XCTAssertTrue(element(app, containing: "Results, 4, 1 critical · 1 abnormal").exists)
-        XCTAssertFalse(app.buttons["Generate MDM"].isEnabled)
+        // 5.7.2: the fixture can request an MDM while another visit records.
+        XCTAssertTrue(app.buttons["Generate MDM"].isEnabled)
         captureBoard("Workspace overview")
         app.swipeUp()
         XCTAssertTrue(element(app, containing: "Disposition, Not set").exists)
@@ -1497,6 +1501,65 @@ final class ShellTests: XCTestCase {
         let mdm = app.staticTexts["version 2 · from encounter 1"]
         revealNoteText(mdm, app)
         captureBoard("Note signed MDM dark")
+    }
+
+    /// 5.7.2: Generate MDM from a chart that is not recording. The request lands on the MDM card,
+    /// the other visit keeps recording, and leaving the chart does not cancel it.
+    @MainActor
+    func testGenerateMDMShowsTheRequestOnTheNoteAndSurvivesLeaving() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "chartData", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        let generate = app.buttons["Generate MDM"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 5))
+        generate.tap()
+        let queued = element(app, containing: "Generation starts shortly")
+        XCTAssertTrue(queued.waitForExistence(timeout: 5))
+        XCTAssertTrue(tab("Note", app).isSelected)
+        XCTAssertTrue(element(app, containing: "Sent done, Generating waiting, Ready waiting").exists)
+        XCTAssertTrue(element(app, containing: "The MDM is already being generated.").exists)
+        XCTAssertFalse(generate.isEnabled)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists, "the other visit keeps recording")
+        revealNoteText(queued, app)
+        captureBoard("MDM requested light")
+
+        goBack(app)
+        XCTAssertTrue(visit.waitForExistence(timeout: 5))
+        visit.tap()
+        XCTAssertTrue(tab("Note", app).waitForExistence(timeout: 5))
+        XCTAssertTrue(tab("Note", app).isSelected, "the chart reopens where it was left")
+        XCTAssertTrue(element(app, containing: "Generation starts shortly").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testFailedMDMRequestKeepsTheChartAndCanBeAskedForAgainAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "mdmFailed", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"
+        ]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 1)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        let note = tab("Note", app)
+        for _ in 0..<3 where !note.isHittable { app.swipeUp() }
+        note.tap()
+        let failed = element(app, containing: "The MDM wasn’t generated")
+        XCTAssertTrue(failed.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Generating failed").exists)
+        // At this size the MDM card is several screens down.
+        for _ in 0..<12 where failed.frame.maxY > app.frame.maxY * 0.8 { app.swipeUp() }
+        revealNoteText(failed, app)
+        captureBoard("MDM failed large dark")
+        let generate = app.buttons["Generate MDM"]
+        XCTAssertTrue(generate.isEnabled, "a failed request is final")
+        generate.tap()
+        XCTAssertTrue(element(app, containing: "Generation starts shortly").waitForExistence(timeout: 5))
+        XCTAssertFalse(failed.exists)
     }
 
     @MainActor
@@ -2002,7 +2065,9 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(hpi.isHittable)
         XCTAssertLessThan(hpi.frame.maxY, app.buttons["Generate MDM"].frame.minY)
         captureBoard("Workspace after pause")
-        try audit(app, dock: "Resume", workspace: true)
+        // 5.7.2: Generate MDM is enabled, so the dock has no caption and the last row of tiles
+        // now sits half under both dock buttons. Measure covered text against the whole row.
+        try audit(app, dock: "Resume", beside: ["Generate MDM"], workspace: true)
     }
 
     @MainActor

@@ -243,7 +243,7 @@ final class WorkspacePresentationTests: XCTestCase {
                                 XCTAssertTrue(dock.caption?.contains(reason) == true, "\(scenario) \(index) \(item)")
                             } else {
                                 XCTAssertFalse(
-                                    [.generateMDM, .sign, .copyNote, .share, .runPrompt].contains(item.action),
+                                    [.sign, .copyNote, .share, .runPrompt].contains(item.action),
                                     "\(item.title) has no screen yet"
                                 )
                             }
@@ -258,11 +258,22 @@ final class WorkspacePresentationTests: XCTestCase {
     func testDockNamesWhoseRecordingStops() {
         let idle = dock(.fivePatients, 1)
         XCTAssertEqual(idle.secondary?.title, "Switch and record")
-        XCTAssertEqual(
-            idle.caption,
-            "MDM generation isn't available in this build. Switch and record stops the RM 7 recording."
-        )
-        XCTAssertEqual(idle.pinnedCaption, "Not in this build.")
+        // 5.7.2: Generate MDM is enabled, so only the switch needs words.
+        XCTAssertEqual(idle.primary.title, "Generate MDM")
+        XCTAssertTrue(idle.primary.isEnabled)
+        XCTAssertEqual(idle.caption, "Switch and record stops the RM 7 recording.")
+        XCTAssertNil(idle.pinnedCaption)
+        var bare = DeviceCapabilities()
+        bare.recording = true
+        let release = dock(.fivePatients, 1, capabilities: bare)
+        XCTAssertEqual(release.primary.disabledReason, "MDM generation isn't available in this build.")
+        XCTAssertEqual(release.pinnedCaption, "Not in this build.")
+        let waiting = dock(.fivePatients, 1) {
+            $0.patients[1].mdmRunning = true
+            $0.patients[1].mdmJob = MdmJob(.waitingForConnection, requestedAt: .now)
+        }
+        XCTAssertEqual(waiting.primary.disabledReason, "The MDM request is waiting for a connection.")
+        XCTAssertEqual(waiting.pinnedCaption, "Waiting for a connection.")
 
         let notYet = dock(.fivePatients, 1) { $0.patients[1].sections = [] }
         XCTAssertEqual(notYet.primary.title, "Switch and record")

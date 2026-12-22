@@ -29,10 +29,10 @@ struct NoteTab: View {
                         ? .init(Copy.Note.setDisposition, isEnabled: canEdit, action: setDisposition) : nil
                 )
             }
-            if patient.mdmRunning { ProgressView(Copy.Note.generating) }
             ForEach(note.sections) { section in
                 let card = NoteSectionCard(
-                    section.title, text: section.text, source: section.source, placeholder: section.placeholder
+                    section.title, text: section.text, source: section.source, placeholder: section.placeholder,
+                    progress: section.progress
                 )
                 if section.id == "mdm" {
                     card.id(PatientWorkspace.Anchor.draft)
@@ -49,6 +49,15 @@ struct NoteTab: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+        .onChange(of: [
+            patient.id.uuidString, patient.mdmJob?.status.rawValue ?? "", "\(NotePresentation.hasDraft(patient))"
+        ]) { old, new in
+            // The clinician may have left the card. Say where the request went, on this chart only.
+            guard old.first == new.first, let job = patient.mdmJob else { return }
+            let words = job.status == .done && NotePresentation.hasDraft(patient)
+                ? Copy.Note.Job.done : NotePresentation.progress(patient)?.message
+            if let words { AccessibilityNotification.Announcement(words).post() }
         }
 
         NoteEditor(model: model, patientID: patient.id)

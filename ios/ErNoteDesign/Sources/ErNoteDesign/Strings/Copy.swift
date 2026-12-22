@@ -145,6 +145,7 @@ public enum Copy {
         case actionNothingToGenerate = "action.blocked.nothing_to_generate"
         case actionMDMRunning = "action.blocked.mdm_running"
         case actionMDMNotInBuild = "action.blocked.mdm_not_in_build"
+        case actionMDMWaiting = "action.blocked.mdm_waiting"
         case actionPromptsNotInBuild = "action.blocked.prompts_not_in_build"
         case actionSigningNotInBuild = "action.blocked.signing_not_in_build"
         case actionExportNotInBuild = "action.blocked.export_not_in_build"
@@ -152,6 +153,7 @@ public enum Copy {
         case actionPinnedNotInBuild = "action.pinned.not_in_build"
         case actionPinnedConsent = "action.pinned.consent"
         case actionPinnedMDMRunning = "action.pinned.mdm_running"
+        case actionPinnedMDMWaiting = "action.pinned.mdm_waiting"
         case actionPinnedStops = "action.pinned.stops"
 
         case mismatchDuplicate = "workspace.mismatch.duplicate"
@@ -342,7 +344,17 @@ public enum Copy {
         case noteMissingMDM = "note.missing_mdm"
         case noteSetDisposition = "note.set_disposition"
         case noteMissingSection = "note.missing_section"
-        case noteGenerating = "note.generating"
+        case noteJobSent = "note.job.sent"
+        case noteJobOnPhone = "note.job.on_phone"
+        case noteJobArriving = "note.job.arriving"
+        case noteJobGenerating = "note.job.generating"
+        case noteJobReady = "note.job.ready"
+        case noteJobWaiting = "note.job.waiting"
+        case noteJobQueued = "note.job.queued"
+        case noteJobRunning = "note.job.running"
+        case noteJobFailed = "note.job.failed"
+        case noteJobDone = "note.job.done"
+        case noteJobRequested = "note.job.requested"
         case noteStale = "note.stale"
         case notePreserved = "note.preserved"
 
@@ -751,6 +763,7 @@ public enum Copy {
         public static var nothingToGenerate: String { Copy.text(.actionNothingToGenerate) }
         public static var mdmRunning: String { Copy.text(.actionMDMRunning) }
         public static var mdmNotInBuild: String { Copy.text(.actionMDMNotInBuild) }
+        public static var mdmWaiting: String { Copy.text(.actionMDMWaiting) }
         public static var promptsNotInBuild: String { Copy.text(.actionPromptsNotInBuild) }
         public static var signingNotInBuild: String { Copy.text(.actionSigningNotInBuild) }
         public static var exportNotInBuild: String { Copy.text(.actionExportNotInBuild) }
@@ -764,6 +777,7 @@ public enum Copy {
         public static var pinnedNotInBuild: String { Copy.text(.actionPinnedNotInBuild) }
         public static var pinnedConsent: String { Copy.text(.actionPinnedConsent) }
         public static var pinnedMDMRunning: String { Copy.text(.actionPinnedMDMRunning) }
+        public static var pinnedMDMWaiting: String { Copy.text(.actionPinnedMDMWaiting) }
         public static func pinnedStops(_ patient: String) -> String {
             String(format: Copy.text(.actionPinnedStops), locale: .current, patient)
         }
@@ -1048,7 +1062,25 @@ public enum Copy {
         public static var missingMDM: String { Copy.text(.noteMissingMDM) }
         public static var setDisposition: String { Copy.text(.noteSetDisposition) }
         public static var missingSection: String { Copy.text(.noteMissingSection) }
-        public static var generating: String { Copy.text(.noteGenerating) }
+        /// The MDM request's three steps and what each state means for the clinician (5.7.2).
+        public enum Job {
+            public static var sent: String { Copy.text(.noteJobSent) }
+            /// The first step while the request has not left the phone.
+            public static var onPhone: String { Copy.text(.noteJobOnPhone) }
+            /// Done on the server, with the draft still to sync.
+            public static var arriving: String { Copy.text(.noteJobArriving) }
+            public static var generating: String { Copy.text(.noteJobGenerating) }
+            public static var ready: String { Copy.text(.noteJobReady) }
+            public static var waiting: String { Copy.text(.noteJobWaiting) }
+            public static var queued: String { Copy.text(.noteJobQueued) }
+            public static var running: String { Copy.text(.noteJobRunning) }
+            public static var failed: String { Copy.text(.noteJobFailed) }
+            /// Spoken when the draft arrives.
+            public static var done: String { Copy.text(.noteJobDone) }
+            public static func requested(_ time: String) -> String {
+                String(format: Copy.text(.noteJobRequested), locale: .current, time)
+            }
+        }
         public static var stale: String { Copy.text(.noteStale) }
         public static var preserved: String { Copy.text(.notePreserved) }
     }

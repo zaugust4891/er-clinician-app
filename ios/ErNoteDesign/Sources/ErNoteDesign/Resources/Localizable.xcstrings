@@ -45,6 +45,17 @@
         }
       }
     },
+    "action.blocked.mdm_waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MDM request is waiting for a connection."
+          }
+        }
+      }
+    },
     "action.blocked.nothing_to_generate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The MDM is running."
+          }
+        }
+      }
+    },
+    "action.pinned.mdm_waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for a connection."
           }
         }
       }
@@ -2831,13 +2853,123 @@
         }
       }
     },
-    "note.generating" : {
+    "note.job.arriving" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Generating MDM"
+            "value" : "Generated. The draft appears here when this phone next syncs."
+          }
+        }
+      }
+    },
+    "note.job.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MDM draft is in the note."
+          }
+        }
+      }
+    },
+    "note.job.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The MDM wasn’t generated. The chart and note are unchanged. Generate MDM to send a new request."
+          }
+        }
+      }
+    },
+    "note.job.generating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating"
+          }
+        }
+      }
+    },
+    "note.job.on_phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this phone"
+          }
+        }
+      }
+    },
+    "note.job.queued" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent. Generation starts shortly, and you can leave this chart."
+          }
+        }
+      }
+    },
+    "note.job.ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready"
+          }
+        }
+      }
+    },
+    "note.job.requested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requested %@"
+          }
+        }
+      }
+    },
+    "note.job.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can leave this chart. Generation continues without it."
+          }
+        }
+      }
+    },
+    "note.job.sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        }
+      }
+    },
+    "note.job.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this phone. It’s sent when the connection returns, and you can leave this chart."
           }
         }
       }

@@ -8,6 +8,8 @@ struct NotePresentation {
         let id: String
         let text: String?
         let source: String?
+        /// The MDM request while it is in flight or after it failed. Only the MDM card has one.
+        var progress: NoteSectionCard.Progress?
         var title: String { Copy.Section.title(id) }
         var placeholder: String { id == "disposition" ? Copy.Overview.dispositionNotSet : Copy.Note.missingSection }
     }
@@ -25,7 +27,7 @@ struct NotePresentation {
 
         // Only generated sections carry versions and source encounters. The device sends
         // reviewed entries and the formatted disposition separately.
-        let cards = ["hpi", "ros", "exam", "results", "mdm", "disposition"].map { key in
+        var cards = ["hpi", "ros", "exam", "results", "mdm", "disposition"].map { key in
             if let section = patient.sections.first(where: { $0.section == key }),
                let text = nonblank(section.content) {
                 return Section(id: key, text: text, source: OverviewPresentation.source(of: section, in: patient))
@@ -38,7 +40,10 @@ struct NotePresentation {
             }
             return Section(id: key, text: text, source: nil)
         }
-        sections = cards.contains { $0.text != nil } ? cards : []
+        // While the MDM is requested, its card shows where the request is.
+        let job = Self.progress(patient)
+        if let job, let mdm = cards.firstIndex(where: { $0.id == "mdm" }) { cards[mdm].progress = job }
+        sections = cards.contains { $0.text != nil } || job != nil ? cards : []
         let reviewed = patient.phase == .pendingSignOff || patient.phase == .signed
         isDraft = !reviewed && cards.contains { $0.source != nil }
         offerDisposition = patient.phase == .idle && !patient.mdmRunning
@@ -46,7 +51,7 @@ struct NotePresentation {
             && !cards.contains { $0.id == "mdm" && $0.text != nil }
             && WorkspaceActions.canGenerateFrom(patient)
 
-        if !sections.isEmpty || patient.mdmRunning {
+        if !sections.isEmpty {
             emptyMessage = nil
         } else if reviewed {
             emptyMessage = Copy.Note.emptyLocked
@@ -59,5 +64,38 @@ struct NotePresentation {
         } else {
             emptyMessage = Copy.Note.emptyMessage
         }
+    }
+
+    /// The request's steps and what they mean now. Nil when there is no request, or once it is
+    /// done and the draft is here: the card then shows it, with its version and sources.
+    /// A core that reports only `mdmRunning` is drawn as running, with no request time.
+    static func progress(_ patient: PatientView) -> NoteSectionCard.Progress? {
+        let status: MdmJob.Status? = patient.mdmJob?.status ?? (patient.mdmRunning ? .running : nil)
+        guard let status else { return nil }
+        let steps: (sent: PipelineStage.State, generating: PipelineStage.State, ready: PipelineStage.State, message: String)
+        switch status {
+        case .waitingForConnection: steps = (.blocked, .waiting, .waiting, Copy.Note.Job.waiting)
+        case .queued: steps = (.done, .waiting, .waiting, Copy.Note.Job.queued)
+        case .running: steps = (.done, .active, .waiting, Copy.Note.Job.running)
+        case .failed: steps = (.done, .failed, .waiting, Copy.Note.Job.failed)
+        case .done:
+            // The server's result arrives as events, so "done" can come before the draft does.
+            if hasDraft(patient) { return nil }
+            steps = (.done, .done, .active, Copy.Note.Job.arriving)
+        }
+        return NoteSectionCard.Progress(
+            [
+                // Nothing has left the phone yet: the first step says where the request is.
+                PipelineStage(status == .waitingForConnection ? Copy.Note.Job.onPhone : Copy.Note.Job.sent, steps.sent),
+                PipelineStage(Copy.Note.Job.generating, steps.generating),
+                PipelineStage(Copy.Note.Job.ready, steps.ready)
+            ],
+            message: steps.message,
+            detail: patient.mdmJob.map { Copy.Note.Job.requested($0.requestedAt.formatted(date: .omitted, time: .shortened)) }
+        )
+    }
+
+    static func hasDraft(_ patient: PatientView) -> Bool {
+        patient.sections.contains { $0.section == "mdm" && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
