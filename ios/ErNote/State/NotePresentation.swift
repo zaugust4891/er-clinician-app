@@ -118,6 +118,22 @@ struct NotePresentation {
         )
     }
 
+    /// Mirror review_ready and the device-wide edit lock. Only the current MDM counts.
+    static func reviewBlock(_ patient: PatientView, in snapshot: DeviceSnapshot) -> String? {
+        guard patient.phase == .finalizing else { return Copy.Note.reviewUnavailable }
+        if let stopping = zip(RosterRow.rows(snapshot), snapshot.patients).first(where: { $0.1.recorder == .pendingStop }) {
+            return Copy.SwitchPatient.stopping(stopping.0.label)
+        }
+        guard hasDraft(patient) else { return Copy.Note.reviewNeedsMDM }
+        if let open = patient.encounters.first(where: { $0.stoppedAtMs == nil }) {
+            return Copy.Note.reviewOpen(Copy.Overview.encounter(open.number))
+        }
+        if let pending = patient.encounters.first(where: { !$0.transcriptReady }) {
+            return Copy.Note.reviewTranscript(Copy.Overview.encounter(pending.number))
+        }
+        return nil
+    }
+
     static func hasDraft(_ patient: PatientView) -> Bool {
         patient.sections.contains { $0.section == "mdm" && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }

@@ -365,6 +365,12 @@ public enum Copy {
         case noteUseNew = "note.use_new"
         case noteStale = "note.stale"
         case notePreserved = "note.preserved"
+        case noteReviewMark = "note.review.mark"
+        case noteReviewNeedsMDM = "note.review.needs_mdm"
+        case noteReviewOpen = "note.review.open"
+        case noteReviewTitle = "note.review.title"
+        case noteReviewTranscript = "note.review.transcript"
+        case noteReviewUnavailable = "note.review.unavailable"
 
         case sectionResults = "section.results"
         case sectionHPI = "section.hpi"
@@ -1101,6 +1107,19 @@ public enum Copy {
         public static var useNew: String { Copy.text(.noteUseNew) }
         public static var stale: String { Copy.text(.noteStale) }
         public static var preserved: String { Copy.text(.notePreserved) }
+        public static var review: String { Copy.text(.closeoutReviewNote) }
+        public static var markReady: String { Copy.text(.noteReviewMark) }
+        public static var reviewNeedsMDM: String { Copy.text(.noteReviewNeedsMDM) }
+        public static var reviewUnavailable: String { Copy.text(.noteReviewUnavailable) }
+        public static func reviewTitle(_ patient: String) -> String {
+            String(format: Copy.text(.noteReviewTitle), locale: .current, patient)
+        }
+        public static func reviewOpen(_ encounter: String) -> String {
+            String(format: Copy.text(.noteReviewOpen), locale: .current, encounter)
+        }
+        public static func reviewTranscript(_ encounter: String) -> String {
+            String(format: Copy.text(.noteReviewTranscript), locale: .current, encounter)
+        }
     }
 
     /// A generated note section: its name, its version and the encounters it came from.

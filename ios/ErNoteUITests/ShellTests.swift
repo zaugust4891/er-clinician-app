@@ -1472,6 +1472,7 @@ final class ShellTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Synthetic decision making draft."].exists)
         XCTAssertFalse(tab("Chart data", app).label.contains("New results"))
         XCTAssertTrue(app.buttons["liveRecording"].label.contains("RM 7"))
+        tab("Overview", app).tap()
         app.buttons["Review draft"].tap()
         XCTAssertTrue(element(app, containing: "Synthetic re-evaluation:").isHittable)
         XCTAssertTrue(app.staticTexts["version 3 · from encounters 1–2"].exists)
@@ -1492,8 +1493,13 @@ final class ShellTests: XCTestCase {
         XCTAssertFalse(element(app, containing: "Synthetic re-evaluation:").exists)
         XCTAssertTrue(app.buttons["liveRecording"].label.contains("RM 7"))
         captureBoard("Kept MDM")
+        tab("Overview", app).tap()
         app.buttons["Review draft"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic decision making draft."].isHittable)
+        app.buttons["Review note"].tap()
+        XCTAssertTrue(app.buttons["Mark ready to sign"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "New information since this draft").exists)
+        captureBoard("Review kept draft")
     }
 
     @MainActor
@@ -1509,6 +1515,73 @@ final class ShellTests: XCTestCase {
         captureBoard("Compare MDM large actions")
         keep.tap()
         XCTAssertTrue(keep.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testReviewOneSectionAtATimeAndMarkOnlyTheViewedNoteReady() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Review draft"].tap()
+        let review = app.buttons["Review note"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        review.tap()
+        let mark = app.buttons["Mark ready to sign"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["RM 12 · Review note"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        // The Note tab behind the sheet contains both sources throughout.
+        let sections = app.scrollViews.containing(.button, identifier: "Medical decision making").firstMatch
+        let hpi = sections.staticTexts["version 1 · from encounter 1"]
+        let mdm = sections.staticTexts["version 2 · from encounter 1"]
+        XCTAssertTrue(hpi.waitForExistence(timeout: 5))
+        XCTAssertFalse(mdm.exists)
+        captureBoard("Review HPI")
+        sections.buttons["Medical decision making"].tap()
+        XCTAssertTrue(mdm.waitForExistence(timeout: 5))
+        XCTAssertTrue(hpi.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sections.staticTexts["Synthetic decision making draft."].isHittable)
+        captureBoard("Review MDM")
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Draft not reviewed").exists)
+        review.tap()
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        mark.tap()
+        XCTAssertTrue(mark.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sign"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Draft not reviewed").exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        captureBoard("Review pending sign-off")
+    }
+
+    @MainActor
+    func testReviewExplainsPendingTranscriptAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "reviewPendingTranscript", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"
+        ]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Review draft"].tap()
+        app.buttons["Review note"].tap()
+        let mark = app.buttons["Mark ready to sign"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        XCTAssertFalse(mark.isEnabled)
+        captureBoard("Review large dark")
+        let reason = element(app, containing: "Encounter 1 is waiting for a transcript.")
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertTrue(reason.isHittable)
+        XCTAssertLessThanOrEqual(reason.frame.maxY, mark.frame.minY)
+        app.swipeUp()
+        XCTAssertTrue(reason.isHittable)
+        captureBoard("Review transcript block")
     }
 
     @MainActor

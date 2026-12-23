@@ -10,7 +10,7 @@ final class WorkspaceModel: ObservableObject {
         case load, startShift, endShift, clearSelection, createPatient, sync, source
         case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
         case context(UUID), objective(UUID), preference(UUID), preview(UUID)
-        case mdm(UUID), resolveMDM(UUID)
+        case mdm(UUID), resolveMDM(UUID), review(UUID)
     }
     @Published private(set) var errors: [Action: String] = [:]
     /// Which failure an error is, where the screen draws more than its words. Only the
@@ -243,6 +243,10 @@ final class WorkspaceModel: ObservableObject {
 
     func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async {
         await perform(.resolveMDM(id)) { try await service.resolveMDM(decision, candidateID: candidateID, for: id) }
+    }
+
+    func reviewReady(for id: UUID) async {
+        await perform(.review(id)) { try await service.reviewReady(for: id) }
     }
 
     func replaceContext(_ context: [ContextItem], for id: UUID) async {

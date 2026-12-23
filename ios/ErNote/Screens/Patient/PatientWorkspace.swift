@@ -15,6 +15,7 @@ struct PatientWorkspace: View {
     let openConsent: () -> Void
     let addData: () -> Void
     let setDisposition: () -> Void
+    let reviewNote: () -> Void
     let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
@@ -125,7 +126,11 @@ struct PatientWorkspace: View {
     private func action(
         _ item: WorkspaceActions.Item, kind: ActionButton.Kind, _ scroll: ScrollViewProxy
     ) -> DockAction {
-        DockAction(
+        // From the other tabs, land on the draft first so changes can be compared.
+        if item.action == .reviewDraft && tab == .note {
+            return DockAction(Copy.Note.review, action: reviewNote)
+        }
+        return DockAction(
             item.action == .recover ? Copy.Encounter.viewInterrupted : item.title,
             symbol: symbol(item.action), kind: kind,
             isEnabled: item.isEnabled, isWorking: isWorking(item.action)

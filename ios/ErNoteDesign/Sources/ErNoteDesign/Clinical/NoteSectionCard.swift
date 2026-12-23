@@ -24,6 +24,7 @@ public struct NoteSectionCard: View {
     private let source: String?
     private let placeholder: String
     private let progress: Progress?
+    private let isExpanded: Binding<Bool>?
 
     /// - Parameters:
     ///   - text: The section as generated, or nil when there is none yet.
@@ -32,54 +33,80 @@ public struct NoteSectionCard: View {
     ///     are nil.
     ///   - progress: Work in flight. It takes the placeholder's place, or follows existing text,
     ///     which it never hides.
+    ///   - isExpanded: During review the sheet chooses which single section is open.
     public init(
-        _ title: String, text: String?, source: String? = nil, placeholder: String = "", progress: Progress? = nil
+        _ title: String, text: String?, source: String? = nil, placeholder: String = "", progress: Progress? = nil,
+        isExpanded: Binding<Bool>? = nil
     ) {
         self.title = title
         self.text = text
         self.source = source
         self.placeholder = placeholder
         self.progress = progress
+        self.isExpanded = isExpanded
     }
 
     public var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Metrics.Space.sm) {
-                Text(verbatim: title)
-                    .typeRole(.headline)
-                    .foregroundStyle(Palette.Ink.primary)
-                    .accessibilityAddTraits(.isHeader)
-                if let text {
-                    Text(verbatim: text)
-                        .typeRole(.prose)
-                        .foregroundStyle(Palette.Ink.primary)
-                    if let source {
-                        hairline
-                        Text(verbatim: source)
-                            .typeRole(.meta)
-                            .foregroundStyle(Palette.Ink.secondary)
-                    }
+        Card(padding: isExpanded == nil ? Metrics.Space.lg : Metrics.Space.sm) {
+            if let isExpanded {
+                DisclosureGroup(isExpanded: isExpanded) {
+                    details.padding(.bottom, Metrics.Space.sm)
+                } label: {
+                    heading
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.Control.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                if let progress {
-                    if text != nil { hairline }
-                    PipelineMeter(progress.stages)
-                        .padding(.vertical, Metrics.Space.xs)
-                    Text(verbatim: progress.message)
-                        .typeRole(.body)
-                        .foregroundStyle(Palette.Ink.primary)
-                    if let detail = progress.detail {
-                        Text(verbatim: detail)
-                            .typeRole(.meta)
-                            .foregroundStyle(Palette.Ink.secondary)
-                    }
-                } else if text == nil {
-                    Text(verbatim: placeholder)
-                        .typeRole(.body)
+                .padding(.horizontal, Metrics.Space.sm)
+            } else {
+                VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+                    heading
+                    details
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var heading: some View {
+        Text(verbatim: title)
+            .typeRole(.headline)
+            .foregroundStyle(Palette.Ink.primary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+            if let text {
+                Text(verbatim: text)
+                    .typeRole(.prose)
+                    .foregroundStyle(Palette.Ink.primary)
+                if let source {
+                    hairline
+                    Text(verbatim: source)
+                        .typeRole(.meta)
                         .foregroundStyle(Palette.Ink.secondary)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            if let progress {
+                if text != nil { hairline }
+                PipelineMeter(progress.stages)
+                    .padding(.vertical, Metrics.Space.xs)
+                Text(verbatim: progress.message)
+                    .typeRole(.body)
+                    .foregroundStyle(Palette.Ink.primary)
+                if let detail = progress.detail {
+                    Text(verbatim: detail)
+                        .typeRole(.meta)
+                        .foregroundStyle(Palette.Ink.secondary)
+                }
+            } else if text == nil {
+                Text(verbatim: placeholder)
+                    .typeRole(.body)
+                    .foregroundStyle(Palette.Ink.secondary)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var hairline: some View {

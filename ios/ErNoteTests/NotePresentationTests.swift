@@ -60,6 +60,43 @@ final class NotePresentationTests: XCTestCase {
         }
     }
 
+    func testReviewRequiresFinalizingAndTheCurrentNonblankMDM() {
+        let snapshot = FixtureDeviceService(scenario: .staleDraft).snapshot
+        var patient = snapshot.patients[2]
+        func reason() -> String? { NotePresentation.reviewBlock(patient, in: snapshot) }
+        XCTAssertNil(reason(), "Changes do not replace the current MDM or require accepting a candidate")
+        patient.sections = []
+        XCTAssertEqual(reason(), Copy.Note.reviewNeedsMDM)
+        patient.sections = [section("mdm", " \n ")]
+        XCTAssertEqual(reason(), Copy.Note.reviewNeedsMDM)
+        patient.sections = [section("mdm", "Draft")]
+        patient.encounters = []
+        patient.encounterCount = 0
+        XCTAssertNil(reason(), "Review also works without a recording")
+        for phase in [ClinicalPhaseDto.registered, .encountering, .idle, .pendingSignOff, .signed] {
+            patient.phase = phase
+            XCTAssertEqual(reason(), Copy.Note.reviewUnavailable)
+        }
+    }
+
+    func testReviewChecksEveryStopAndTranscriptButDoesNotRequireSummarization() {
+        let snapshot = FixtureDeviceService(scenario: .staleDraft).snapshot
+        var patient = snapshot.patients[2]
+        func reason(stop: Int64?, ready: Bool) -> String? {
+            patient.encounters[1] = EncounterDto(
+                id: "second", number: 2, solo: false, startedAtMs: 0, stoppedAtMs: stop,
+                audioStatus: "transcribed", transcriptReady: ready, summarized: false
+            )
+            return NotePresentation.reviewBlock(patient, in: snapshot)
+        }
+        XCTAssertEqual(reason(stop: nil, ready: true), "Encounter 2 is still open.")
+        XCTAssertEqual(reason(stop: 1, ready: false), "Encounter 2 is waiting for a transcript.")
+        XCTAssertNil(reason(stop: 1, ready: true))
+        let stopping = FixtureDeviceService(scenario: .stopping).snapshot
+        XCTAssertEqual(NotePresentation.reviewBlock(stopping.patients[2], in: stopping),
+                       Copy.SwitchPatient.stopping("RM 7"))
+    }
+
     func testComparisonRequiresThisDraftAndAnUnsignedVisitWithRefresh() throws {
         let fixture = FixtureDeviceService(scenario: .staleDraft)
         var patient = fixture.snapshot.patients[2]

@@ -97,6 +97,8 @@ struct WorkspaceView: View {
                 ClinicalEntrySheet(model: model, patientID: id, editing: item, close: { router.sheet = nil })
             case .disposition(let id):
                 ClinicalEntrySheet(model: model, patientID: id, dispositionOnly: true, close: { router.sheet = nil })
+            case .reviewNote(let id):
+                ReviewNoteSheet(model: model, patientID: id)
             case let .compareMDM(id, candidateID):
                 MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
@@ -130,6 +132,10 @@ struct WorkspaceView: View {
                         router.sheet = .clinicalEntry(id)
                     },
                     setDisposition: { router.sheet = .disposition(id) },
+                    reviewNote: {
+                        model.clearError(.review(id))
+                        router.sheet = .reviewNote(id)
+                    },
                     compareMDM: { candidateID in
                         model.clearError(.resolveMDM(id))
                         router.sheet = .compareMDM(id, candidateID: candidateID)

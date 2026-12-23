@@ -206,6 +206,37 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertEqual(model.snapshot.patients[2].sections, initial.patients[2].sections)
     }
 
+    @MainActor
+    func testReviewAdvancesOnlyTheViewedNoteAndNeverSigns() async {
+        let model = WorkspaceModel(service: FixtureDeviceService(scenario: .fivePatients))
+        let before = model.snapshot
+        let id = before.patients[2].id
+        await model.reviewReady(for: id)
+        XCTAssertNil(model.errors[.review(id)])
+        XCTAssertEqual(model.snapshot.patients[2].phase, .pendingSignOff)
+        XCTAssertFalse(NotePresentation(model.snapshot.patients[2]).isDraft)
+        XCTAssertEqual(model.snapshot.patients[2].sections, before.patients[2].sections)
+        XCTAssertEqual(model.snapshot.selectedPatientID, before.selectedPatientID)
+        XCTAssertEqual(model.snapshot.patients[0], before.patients[0])
+        await model.reviewReady(for: id)
+        XCTAssertNotNil(model.errors[.review(id)])
+        XCTAssertEqual(model.snapshot.patients[2].phase, .pendingSignOff)
+    }
+
+    @MainActor
+    func testRefusedReviewKeepsTheDraftAndScopesTheError() async {
+        for scenario in [FixtureDeviceService.Scenario.reviewPendingTranscript, .stopping] {
+            let model = WorkspaceModel(service: FixtureDeviceService(scenario: scenario))
+            let before = model.snapshot
+            let id = before.patients[2].id
+            await model.reviewReady(for: id)
+            XCTAssertNotNil(model.errors[.review(id)])
+            XCTAssertNil(model.errors[.review(before.patients[0].id)])
+            XCTAssertEqual(model.snapshot, before)
+            XCTAssertFalse(model.isWorking)
+        }
+    }
+
     /// 5.7.2: the request goes to the viewed visit only. It selects no one and stops nothing.
     @MainActor
     func testRequestingTheMDMLeavesTheRecordingAndSelectionAlone() async throws {

@@ -3073,6 +3073,72 @@
         }
       }
     },
+    "note.review.mark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark ready to sign"
+          }
+        }
+      }
+    },
+    "note.review.needs_mdm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note needs an MDM before review can finish."
+          }
+        }
+      }
+    },
+    "note.review.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is still open."
+          }
+        }
+      }
+    },
+    "note.review.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Review note"
+          }
+        }
+      }
+    },
+    "note.review.transcript" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is waiting for a transcript."
+          }
+        }
+      }
+    },
+    "note.review.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is no longer in review."
+          }
+        }
+      }
+    },
     "note.set_disposition" : {
       "extractionState" : "manual",
       "localizations" : {

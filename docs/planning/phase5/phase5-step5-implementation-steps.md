@@ -1338,9 +1338,12 @@ and the document reader — with derived documents, which follow immediately.
   and retains the changes. Later edits block acceptance. Fixture-only until Step 7B.
   - **Tests.** 18 app unit tests, 12 design copy tests and 6 UI tests passed on iPhone 17
     Simulator, including a focused rerun. Full regression deferred to the 5.7 gate.
-- [ ] **5.7.4 — Review note** (Claude). Sections open one at a time with their sources.
-  **Mark ready to sign** calls `reviewReady`. If the core would refuse — an encounter is still
-  being transcribed, or there is no MDM — the action is disabled and names the reason.
+- [x] **5.7.4 — Review note.** On Note, **Review note** opens one section at a time with
+  its sources. **Mark ready to sign** calls `reviewReady` for the viewed visit. A missing
+  MDM, open encounter, pending transcript or unsaved stop disables it and explains why.
+  - **Tests.** 16 app unit tests, 12 design copy tests and 8 UI tests passed on iPhone 17
+    Simulator after focused reruns. The disposition test passed unchanged in isolation.
+    Full regression deferred to the 5.7 gate.
 - [ ] **5.7.5 — Section editor** (Claude). Built to the UI-5 decision, behind the section-editing
   capability. Until that capability is real, keep the scratch editor, renamed and labelled as
   not part of the exported note.

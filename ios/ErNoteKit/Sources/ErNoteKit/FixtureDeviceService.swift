@@ -39,6 +39,8 @@ public final class FixtureDeviceService: DeviceService {
         case closeoutComplete, closeoutFailure
         /// RM 4's MDM request failed. Its chart is unchanged and it can be asked for again.
         case mdmFailed
+        /// RM 12 has an MDM, but the encounter transcript has not arrived yet.
+        case reviewPendingTranscript
         /// RM 4 has three encounters, results, medications and diagnoses, with no disposition yet.
         case chartData
         // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
@@ -161,6 +163,12 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.patients[1].mdmJob = MdmJob(.failed, requestedAt: referenceDate.addingTimeInterval(-95))
         // RM 12 gets its changes once its MDM exists, below.
         case .staleDraft: break
+        case .reviewPendingTranscript:
+            let visit = snapshot.patients[2].encounters[0]
+            snapshot.patients[2].encounters[0] = EncounterDto(
+                id: visit.id, number: visit.number, solo: visit.solo, startedAtMs: visit.startedAtMs,
+                stoppedAtMs: visit.stoppedAtMs, audioStatus: "uploaded", transcriptReady: false, summarized: false
+            )
         case .pendingSignOff: snapshot.patients[2].phase = .pendingSignOff
         case .signed:
             snapshot.patients[2].phase = .signed
@@ -342,6 +350,18 @@ public final class FixtureDeviceService: DeviceService {
         }
         patient.mdmCandidate = nil
         snapshot.patients[index] = patient
+    }
+
+    public func reviewReady(for id: UUID) async throws {
+        let index = try editableChart(id)
+        let patient = snapshot.patients[index]
+        guard patient.phase == .finalizing,
+              patient.sections.contains(where: {
+                  $0.section == "mdm" && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              }),
+              patient.encounters.allSatisfy({ $0.stoppedAtMs != nil && $0.transcriptReady })
+        else { throw FfiError.InvalidState }
+        snapshot.patients[index].phase = .pendingSignOff
     }
 
     public func pauseRecording(for id: UUID) async throws {
