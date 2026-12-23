@@ -1426,6 +1426,92 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    private func openMDMComparison(_ app: XCUIApplication, appearance: String, size: String = "L") {
+        app.launchArguments = [
+            "-ErNoteFixture", "staleDraft", "-appearancePreference", appearance,
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size
+        ]
+        app.launch()
+        _ = openStaleDraft(app)
+        app.buttons["Review draft"].tap()
+        let compare = app.buttons["Compare MDM drafts"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "New information since this draft").exists)
+        XCTAssertTrue(element(app, containing: "Lab, Abnormal, Synthetic troponin I: 0.08 ng/mL").exists)
+        XCTAssertTrue(app.staticTexts["Synthetic decision making draft."].exists)
+        XCTAssertFalse(element(app, containing: "Synthetic re-evaluation:").exists)
+        captureBoard("New information \(appearance) \(size)")
+        compare.tap()
+        XCTAssertTrue(app.buttons["Use the new draft"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["RM 12 · Shortness of breath"].exists)
+        XCTAssertTrue(app.navigationBars["RM 12 · MDM drafts"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        XCTAssertTrue(app.staticTexts["Current MDM"].exists)
+        XCTAssertTrue(app.staticTexts["version 2 · from encounter 1"].exists)
+        XCTAssertTrue(app.staticTexts["New draft"].exists)
+        XCTAssertTrue(app.staticTexts["version 3 · from encounters 1–2"].exists)
+        XCTAssertTrue(element(app, containing: "Synthetic re-evaluation:").exists)
+        captureBoard("Compare MDM \(appearance) \(size)")
+    }
+
+    @MainActor
+    func testCancelThenUseNewMDMDraft() {
+        let app = XCUIApplication()
+        openMDMComparison(app, appearance: "light")
+        app.navigationBars.buttons["Cancel"].tap()
+        let compare = app.buttons["Compare MDM drafts"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Synthetic decision making draft."].exists)
+        compare.tap()
+        let use = app.buttons["Use the new draft"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5))
+        use.tap()
+        XCTAssertTrue(use.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(compare.exists)
+        XCTAssertFalse(element(app, containing: "New information since this draft").exists)
+        XCTAssertFalse(app.staticTexts["Synthetic decision making draft."].exists)
+        XCTAssertFalse(tab("Chart data", app).label.contains("New results"))
+        XCTAssertTrue(app.buttons["liveRecording"].label.contains("RM 7"))
+        app.buttons["Review draft"].tap()
+        XCTAssertTrue(element(app, containing: "Synthetic re-evaluation:").isHittable)
+        XCTAssertTrue(app.staticTexts["version 3 · from encounters 1–2"].exists)
+        captureBoard("Accepted MDM")
+    }
+
+    @MainActor
+    func testKeepCurrentMDMLeavesTheEarlierTextAndChangesVisible() {
+        let app = XCUIApplication()
+        openMDMComparison(app, appearance: "dark")
+        let keep = app.buttons["Keep the current one"]
+        keep.tap()
+        XCTAssertTrue(keep.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Compare MDM drafts"].exists)
+        XCTAssertTrue(element(app, containing: "New information since this draft").exists)
+        XCTAssertTrue(tab("Chart data", app).label.contains("New results"))
+        XCTAssertTrue(app.staticTexts["Synthetic decision making draft."].exists)
+        XCTAssertFalse(element(app, containing: "Synthetic re-evaluation:").exists)
+        XCTAssertTrue(app.buttons["liveRecording"].label.contains("RM 7"))
+        captureBoard("Kept MDM")
+        app.buttons["Review draft"].tap()
+        XCTAssertTrue(app.staticTexts["Synthetic decision making draft."].isHittable)
+    }
+
+    @MainActor
+    func testMDMComparisonAtLargeText() {
+        let app = XCUIApplication()
+        openMDMComparison(app, appearance: "dark", size: "AccessibilityXL")
+        let keep = app.buttons["Keep the current one"]
+        let use = app.buttons["Use the new draft"]
+        for _ in 0..<8 where keep.frame.maxY > use.frame.minY { app.swipeUp() }
+        XCTAssertTrue(keep.isHittable)
+        XCTAssertLessThanOrEqual(keep.frame.maxY, use.frame.minY)
+        XCTAssertTrue(app.navigationBars["RM 12 · MDM drafts"].isHittable)
+        captureBoard("Compare MDM large actions")
+        keep.tap()
+        XCTAssertTrue(keep.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testNoteDraftSourcesAndDispositionReturnToTheViewedVisit() {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteFixture", "chartData", "-appearancePreference", "light"]

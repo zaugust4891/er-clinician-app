@@ -53,7 +53,7 @@ struct OverviewTab: View {
             VStack(alignment: .leading, spacing: 0) {
                 heading(overview.encountersTitle)
                 TimelineList(overview.encounters, stamp: stamp) { encounter in
-                    row(encounter)
+                    EncounterLink(patientID: patient.id, encounter: encounter)
                 }
             }
             .padding(.top, Metrics.Space.sm)
@@ -71,19 +71,7 @@ struct OverviewTab: View {
             // The feed keeps a name once the banner scrolls away, and pairs with "Before the draft".
             VStack(alignment: .leading, spacing: 0) {
                 heading(Copy.Overview.afterDraft)
-                TimelineList(changes.items, stamp: { item in
-                    let time = item.arrivedAt.formatted(date: .omitted, time: .shortened)
-                    guard case .encounter(let encounter) = item.row else { return TimelineStamp(time) }
-                    return TimelineStamp(time, detail: encounter.duration)
-                }) { item in
-                    switch item.row {
-                    case .data(let category, let text, let flag):
-                        DataRow(category: category, text: text, flag: flag)
-                    case .encounter(let encounter):
-                        row(encounter)
-                    }
-                }
-                .accessibilityIdentifier("changeFeed")
+                DraftChangeRows(patientID: patient.id, changes: changes)
             }
             .padding(.top, Metrics.Space.sm)
         }
@@ -100,8 +88,47 @@ struct OverviewTab: View {
         TimelineStamp(encounter.startedAt.formatted(date: .omitted, time: .shortened), detail: encounter.duration)
     }
 
-    private func row(_ encounter: OverviewPresentation.Encounter) -> some View {
-        NavigationLink(value: Router.Route.encounter(patient.id, encounterID: encounter.id)) {
+    /// Opens this visit's consent sheet. Opening it selects nobody.
+    private var consentRow: some View {
+        let solo = patient.captureMode == .soloDictation
+        return ChoiceRow(
+            title: Copy.Workspace.recordingSetup,
+            detail: Copy.consentTitle(RosterRow.token(patient.consent)) + " · " + Copy.Workspace.mode(solo: solo),
+            symbol: solo ? .soloDictation : .ambient,
+            action: openConsent
+        )
+        .accessibilityIdentifier("recordingSetup")
+    }
+}
+
+/// Overview and Note show the same arrivals in the order supplied by the service.
+struct DraftChangeRows: View {
+    let patientID: UUID
+    let changes: OverviewPresentation.Changes
+
+    var body: some View {
+        TimelineList(changes.items, stamp: { item in
+            let time = item.arrivedAt.formatted(date: .omitted, time: .shortened)
+            guard case .encounter(let encounter) = item.row else { return TimelineStamp(time) }
+            return TimelineStamp(time, detail: encounter.duration)
+        }) { item in
+            switch item.row {
+            case .data(let category, let text, let flag):
+                DataRow(category: category, text: text, flag: flag)
+            case .encounter(let encounter):
+                EncounterLink(patientID: patientID, encounter: encounter)
+            }
+        }
+        .accessibilityIdentifier("changeFeed")
+    }
+}
+
+private struct EncounterLink: View {
+    let patientID: UUID
+    let encounter: OverviewPresentation.Encounter
+
+    var body: some View {
+        NavigationLink(value: Router.Route.encounter(patientID, encounterID: encounter.id)) {
             HStack(spacing: Metrics.Space.sm) {
                 EncounterRow(
                     number: encounter.number, solo: encounter.solo, status: encounter.status, summary: encounter.summary
@@ -117,18 +144,6 @@ struct OverviewTab: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("encounterRow")
-    }
-
-    /// Opens this visit's consent sheet. Opening it selects nobody.
-    private var consentRow: some View {
-        let solo = patient.captureMode == .soloDictation
-        return ChoiceRow(
-            title: Copy.Workspace.recordingSetup,
-            detail: Copy.consentTitle(RosterRow.token(patient.consent)) + " · " + Copy.Workspace.mode(solo: solo),
-            symbol: solo ? .soloDictation : .ambient,
-            action: openConsent
-        )
-        .accessibilityIdentifier("recordingSetup")
     }
 }
 
@@ -146,7 +161,7 @@ private func workspacePreview(
     return NavigationStack {
         PatientWorkspace(
             model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
-            tab: .constant(tab), openConsent: {}, addData: {}, setDisposition: {}, editContext: { _ in }, switchPatient: {}, showRecorder: {}
+            tab: .constant(tab), openConsent: {}, addData: {}, setDisposition: {}, compareMDM: { _ in }, editContext: { _ in }, switchPatient: {}, showRecorder: {}
         )
         .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
     }

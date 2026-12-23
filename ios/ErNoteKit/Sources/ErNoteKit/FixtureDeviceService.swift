@@ -13,6 +13,16 @@ public final class FixtureDeviceService: DeviceService {
             let idle = !snapshot.patients.contains { $0.recorder == .recording }
             for index in snapshot.patients.indices {
                 let p = snapshot.patients[index]
+                // Stand in for Step 7B's input revision. A later chart edit invalidates the
+                // offer, but scratch text, selection and another visit's recording do not.
+                if let candidate = p.mdmCandidate, !candidate.isStale,
+                   let old = oldValue.patients.first(where: { $0.id == p.id }),
+                   old.mdmCandidate?.id == candidate.id,
+                   old.sections != p.sections || old.objectiveItems != p.objectiveItems ||
+                   old.context != p.context || old.dataReviewed != p.dataReviewed ||
+                   old.disposition != p.disposition || old.encounters != p.encounters {
+                    snapshot.patients[index].mdmCandidate?.isStale = true
+                }
                 snapshot.patients[index].canRecord = capabilities.recording && idle
                     && snapshot.selectedPatientID == p.id && (p.captureMode == .soloDictation || p.consent == .granted)
                     && [.registered, .idle, .finalizing].contains(p.phase)
@@ -212,6 +222,17 @@ public final class FixtureDeviceService: DeviceService {
             DraftChange(id: reevaluation.id, item: .encounter(id: reevaluation.id), arrivedAt: date(805_000)),
             DraftChange(id: aspirin.id, item: .objective(aspirin), arrivedAt: date(1_000_000))
         ]
+        if capabilities.mdmRefresh {
+            patient.mdmCandidate = MdmCandidate(
+                id: Self.seedID(83), replacesVersion: 2,
+                draft: NoteSectionDto(
+                    section: "mdm",
+                    content: "Synthetic re-evaluation: breathing improved. Troponin I was 0.08 ng/mL. Aspirin given. Cardiology agreed with observation for serial troponins.",
+                    version: 3, generatedAtMs: reference - 300_000,
+                    sourceEncounterIds: [first.id, reevaluation.id]
+                )
+            )
+        }
         snapshot.patients[index] = patient
     }
 
@@ -301,6 +322,26 @@ public final class FixtureDeviceService: DeviceService {
         let offline = ["offline", "network_blocked", "authentication"].contains(snapshot.sync.status)
         snapshot.patients[i].mdmJob = MdmJob(offline ? .waitingForConnection : .queued, requestedAt: .now)
         snapshot.patients[i].mdmRunning = true
+    }
+
+    public func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws {
+        let index = try editableChart(id)
+        var patient = snapshot.patients[index]
+        guard capabilities.mdmRefresh, patient.mdmIsStale, !patient.mdmRunning,
+              [.finalizing, .pendingSignOff].contains(patient.phase),
+              let candidate = patient.mdmCandidate, candidate.id == candidateID,
+              let mdm = patient.sections.firstIndex(where: { $0.section == "mdm" }),
+              patient.sections[mdm].version == candidate.replacesVersion else { throw FfiError.Conflict }
+
+        if decision == .useNew {
+            guard !candidate.isStale else { throw FfiError.Conflict }
+            patient.sections[mdm] = candidate.draft
+            patient.phase = .finalizing
+            patient.mdmIsStale = false
+            patient.changesSinceDraft = []
+        }
+        patient.mdmCandidate = nil
+        snapshot.patients[index] = patient
     }
 
     public func pauseRecording(for id: UUID) async throws {

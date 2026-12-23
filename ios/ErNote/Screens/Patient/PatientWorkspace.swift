@@ -5,7 +5,7 @@ import ErNoteKit
 /// One patient's chart: who they are, three tabs, and the one right action in the dock.
 @MainActor
 struct PatientWorkspace: View {
-    enum Anchor { case top, notices, draft }
+    enum Anchor { case top, notices, draft, changes }
 
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
@@ -15,6 +15,7 @@ struct PatientWorkspace: View {
     let openConsent: () -> Void
     let addData: () -> Void
     let setDisposition: () -> Void
+    let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
     /// A recording that started here: on to its record screen.
@@ -49,7 +50,7 @@ struct PatientWorkspace: View {
                     }
                     ChartDataTab(patient: patient, editContext: editContext)
                 case .note:
-                    NoteTab(model: model, patient: patient, setDisposition: setDisposition)
+                    NoteTab(model: model, patient: patient, setDisposition: setDisposition, compareMDM: compareMDM)
                 }
             }
             .onChange(of: tab) {
@@ -163,7 +164,9 @@ struct PatientWorkspace: View {
         case .useSoloDictation: Task { await model.setCaptureMode(.soloDictation, for: patient.id) }
         case .switchPatient: switchPatient()
         case .addData: addData()
-        case .reviewDraft: open(.note, at: .draft, scroll)
+        case .reviewDraft:
+            let offer = NotePresentation.Comparison(patient, capabilities: model.capabilities)
+            open(.note, at: offer == nil ? .draft : .changes, scroll)
         case .generateMDM:
             // On to the MDM card, which shows the request from here on. Leaving does not cancel
             // it. A refusal stays here, at the top, with its reason.

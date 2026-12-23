@@ -97,6 +97,8 @@ struct WorkspaceView: View {
                 ClinicalEntrySheet(model: model, patientID: id, editing: item, close: { router.sheet = nil })
             case .disposition(let id):
                 ClinicalEntrySheet(model: model, patientID: id, dispositionOnly: true, close: { router.sheet = nil })
+            case let .compareMDM(id, candidateID):
+                MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
                 PreferenceEditor(model: model, preference: item)
                     .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
@@ -128,6 +130,10 @@ struct WorkspaceView: View {
                         router.sheet = .clinicalEntry(id)
                     },
                     setDisposition: { router.sheet = .disposition(id) },
+                    compareMDM: { candidateID in
+                        model.clearError(.resolveMDM(id))
+                        router.sheet = .compareMDM(id, candidateID: candidateID)
+                    },
                     editContext: { router.sheet = .clinicalEntry(id, editing: $0) },
                     switchPatient: { router.sheet = .switchPatient },
                     showRecorder: { router.showRecorder(id) }

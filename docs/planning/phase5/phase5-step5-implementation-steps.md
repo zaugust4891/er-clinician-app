@@ -1332,10 +1332,12 @@ and the document reader — with derived documents, which follow immediately.
     old caption, the last tile row now sits half under both buttons. It and `testMicrophoneRefusalNamesTheSettingAndStopsNothing` still fail on
     the recording strip's Dynamic Type and clipping findings, exactly as on the base commit
     (5.10.2). Full regression deferred to the 5.7 gate.
-- [ ] **5.7.3 — Stale draft and candidate** (Claude). The "new information since this draft"
-  banner with the new item as a DataRow; a compare view of the current MDM and the candidate;
-  **Use the new draft** and **Keep the current one**. Existing text is never replaced without
-  that tap. Fixture-driven until Step 7B.
+- [x] **5.7.3 — Stale draft and candidate.** Note shares Overview’s change feed. In
+  `staleDraft` (RM 12), **Compare MDM drafts** shows both versions and sources. Only
+  **Use the new draft** replaces the MDM. **Keep the current one** dismisses the offer
+  and retains the changes. Later edits block acceptance. Fixture-only until Step 7B.
+  - **Tests.** 18 app unit tests, 12 design copy tests and 6 UI tests passed on iPhone 17
+    Simulator, including a focused rerun. Full regression deferred to the 5.7 gate.
 - [ ] **5.7.4 — Review note** (Claude). Sections open one at a time with their sources.
   **Mark ready to sign** calls `reviewReady`. If the core would refuse — an encounter is still
   being transcribed, or there is no MDM — the action is disabled and names the reason.

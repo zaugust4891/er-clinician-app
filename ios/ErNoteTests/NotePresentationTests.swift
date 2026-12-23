@@ -60,6 +60,31 @@ final class NotePresentationTests: XCTestCase {
         }
     }
 
+    func testComparisonRequiresThisDraftAndAnUnsignedVisitWithRefresh() throws {
+        let fixture = FixtureDeviceService(scenario: .staleDraft)
+        var patient = fixture.snapshot.patients[2]
+        func comparison() -> NotePresentation.Comparison? {
+            NotePresentation.Comparison(patient, capabilities: fixture.capabilities)
+        }
+        let offer = try XCTUnwrap(comparison())
+        XCTAssertEqual(offer.currentSource, "version 2 · from encounter 1")
+        XCTAssertEqual(offer.newSource, "version 3 · from encounters 1–2")
+        XCTAssertEqual(NotePresentation(patient).sections[4].text, offer.current.content)
+        XCTAssertFalse(patient.sections.contains(offer.candidate.draft))
+        XCTAssertNil(NotePresentation.Comparison(patient, capabilities: DeviceCapabilities()))
+        patient.phase = .signed
+        XCTAssertNil(comparison())
+        patient.phase = .pendingSignOff
+        XCTAssertNotNil(comparison())
+        patient.mdmIsStale = false
+        XCTAssertNil(comparison())
+        patient.mdmIsStale = true
+        patient.sections = [section("mdm", "Later revision")]
+        XCTAssertNil(comparison())
+        patient.sections = []
+        XCTAssertNil(comparison())
+    }
+
     func testNoContentExplainsTheNextStepWithoutIncludingScratchOrSeparateText() {
         var patient = PatientView(id: UUID(), displayLabel: "", chiefComplaint: "Synthetic",
                                   note: "Scratch", separateDraft: "Separate")

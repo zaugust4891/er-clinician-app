@@ -355,6 +355,14 @@ public enum Copy {
         case noteJobFailed = "note.job.failed"
         case noteJobDone = "note.job.done"
         case noteJobRequested = "note.job.requested"
+        case noteCompare = "note.compare"
+        case noteCompareTitle = "note.compare_title"
+        case noteCurrent = "note.current"
+        case noteKeep = "note.keep"
+        case noteNewDraft = "note.new_draft"
+        case noteOutdated = "note.outdated"
+        case noteUnavailable = "note.unavailable"
+        case noteUseNew = "note.use_new"
         case noteStale = "note.stale"
         case notePreserved = "note.preserved"
 
@@ -1081,6 +1089,16 @@ public enum Copy {
                 String(format: Copy.text(.noteJobRequested), locale: .current, time)
             }
         }
+        public static var compare: String { Copy.text(.noteCompare) }
+        public static func compareTitle(_ patient: String) -> String {
+            String(format: Copy.text(.noteCompareTitle), locale: .current, patient)
+        }
+        public static var current: String { Copy.text(.noteCurrent) }
+        public static var keep: String { Copy.text(.noteKeep) }
+        public static var newDraft: String { Copy.text(.noteNewDraft) }
+        public static var outdated: String { Copy.text(.noteOutdated) }
+        public static var unavailable: String { Copy.text(.noteUnavailable) }
+        public static var useNew: String { Copy.text(.noteUseNew) }
         public static var stale: String { Copy.text(.noteStale) }
         public static var preserved: String { Copy.text(.notePreserved) }
     }

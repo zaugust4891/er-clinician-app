@@ -2787,6 +2787,39 @@
         }
       }
     },
+    "note.compare" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare MDM drafts"
+          }
+        }
+      }
+    },
+    "note.compare_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · MDM drafts"
+          }
+        }
+      }
+    },
+    "note.current" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current MDM"
+          }
+        }
+      }
+    },
     "note.draft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2974,6 +3007,17 @@
         }
       }
     },
+    "note.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the current one"
+          }
+        }
+      }
+    },
     "note.missing_mdm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2996,13 +3040,35 @@
         }
       }
     },
+    "note.new_draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New draft"
+          }
+        }
+      }
+    },
+    "note.outdated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More information arrived after the new draft. It can no longer replace the current MDM."
+          }
+        }
+      }
+    },
     "note.preserved" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Existing note text is preserved."
+            "value" : "The current MDM is unchanged."
           }
         }
       }
@@ -3024,7 +3090,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New context needs review"
+            "value" : "New information since this draft"
+          }
+        }
+      }
+    },
+    "note.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This comparison is no longer available. Return to the note to check the current MDM."
+          }
+        }
+      }
+    },
+    "note.use_new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the new draft"
           }
         }
       }

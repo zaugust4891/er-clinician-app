@@ -139,6 +139,17 @@ public struct MdmJob: Equatable, Sendable {
     }
 }
 
+/// A proposed revision, separate from the note until the clinician accepts it.
+/// Only the Debug fixture supplies candidates until Step 7B.
+public struct MdmCandidate: Identifiable, Equatable, Sendable {
+    public enum Decision: Sendable { case useNew, keepCurrent }
+
+    public let id: UUID
+    public let replacesVersion: UInt64
+    public let draft: NoteSectionDto
+    public internal(set) var isStale = false
+}
+
 public struct PatientView: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let displayLabel: String
@@ -155,6 +166,7 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     /// What arrived after the current MDM draft, newest first, as the core decided it. Empty
     /// when `mdmIsStale` is false, and when the core has not said (see `DraftChange`).
     public var changesSinceDraft: [DraftChange] = []
+    public var mdmCandidate: MdmCandidate?
     public var separateDraft: String?
     public var phase: ClinicalPhaseDto = .registered
     public var createdAt: Date?
@@ -298,6 +310,7 @@ public protocol DeviceService: AnyObject {
     /// Ask for this visit's MDM. It never selects the visit or touches a recording. The guard is
     /// `WorkspaceActions.generateBlock`; the Step 7A command enforces it again in the core.
     func requestMDM(for id: UUID) async throws
+    func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws
     func reviewReady(for id: UUID) async throws
     func sign(for id: UUID) async throws
     func exportNote(for id: UUID) async throws -> String
@@ -349,6 +362,9 @@ public extension DeviceService {
     func setDisposition(_ input: DispositionInput, for id: UUID) async throws { throw DeviceServiceError.unavailable }
     /// No fixture text is ever returned as success: without the Step 7A command this refuses.
     func requestMDM(for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws {
+        throw DeviceServiceError.unavailable
+    }
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func sign(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func exportNote(for id: UUID) async throws -> String { throw DeviceServiceError.unavailable }

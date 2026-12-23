@@ -4,6 +4,29 @@ import Foundation
 
 /// Read the current note only. Chart context, unreviewed results and scratch text are separate.
 struct NotePresentation {
+    /// Only compare a proposal for the MDM currently on this visit. A stale proposal is
+    /// still readable, but cannot be accepted.
+    struct Comparison {
+        let candidate: MdmCandidate
+        let current: NoteSectionDto
+        let currentSource: String
+        let newSource: String
+
+        init?(_ patient: PatientView, capabilities: DeviceCapabilities) {
+            guard capabilities.mdmRefresh, patient.mdmIsStale, !patient.mdmRunning,
+                  [.finalizing, .pendingSignOff].contains(patient.phase),
+                  let candidate = patient.mdmCandidate,
+                  let current = patient.sections.first(where: { $0.section == "mdm" }),
+                  current.version == candidate.replacesVersion, candidate.draft.section == "mdm",
+                  !current.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !candidate.draft.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            self.current = current
+            self.candidate = candidate
+            currentSource = OverviewPresentation.source(of: current, in: patient)
+            newSource = OverviewPresentation.source(of: candidate.draft, in: patient)
+        }
+    }
+
     struct Section: Identifiable {
         let id: String
         let text: String?

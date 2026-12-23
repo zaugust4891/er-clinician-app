@@ -154,6 +154,58 @@ final class WorkspaceModelTests: XCTestCase {
         #endif
     }
 
+    @MainActor
+    func testOnlyAcceptingTheCandidateReplacesTheMDM() async throws {
+        for decision in [MdmCandidate.Decision.keepCurrent, .useNew] {
+            let fixture = FixtureDeviceService(scenario: .staleDraft)
+            let id = fixture.snapshot.patients[2].id
+            try fixture.updateNote("Scratch", for: id)
+            try fixture.preview(.dischargeDraft, for: id)
+            let model = WorkspaceModel(service: fixture)
+            var expected = model.snapshot
+            let candidate = try XCTUnwrap(expected.patients[2].mdmCandidate)
+            XCTAssertFalse(candidate.isStale)
+            expected.patients[2].mdmCandidate = nil
+            if decision == .useNew {
+                let mdm = try XCTUnwrap(expected.patients[2].sections.firstIndex { $0.section == "mdm" })
+                expected.patients[2].sections[mdm] = candidate.draft
+                expected.patients[2].changesSinceDraft = []
+                expected.patients[2].mdmIsStale = false
+            }
+            await model.resolveMDM(decision, candidateID: candidate.id, for: id)
+            XCTAssertNil(model.errors[.resolveMDM(id)])
+            XCTAssertEqual(model.snapshot, expected, "including the recording, scratch text and separate draft")
+            XCTAssertEqual(model.snapshot.patients[2].resultUpdate == nil, decision == .useNew)
+            await model.resolveMDM(.useNew, candidateID: candidate.id, for: id)
+            XCTAssertNotNil(model.errors[.resolveMDM(id)])
+            XCTAssertEqual(model.snapshot, expected)
+        }
+    }
+
+    @MainActor
+    func testCandidateRejectsAnotherVisitWrongOfferAndLaterInputs() async throws {
+        let fixture = FixtureDeviceService(scenario: .staleDraft)
+        let model = WorkspaceModel(service: fixture)
+        let initial = model.snapshot
+        let id = initial.patients[2].id
+        let candidateID = try XCTUnwrap(initial.patients[2].mdmCandidate?.id)
+        for (patient, offer) in [(initial.patients[4].id, candidateID), (initial.patients[3].id, candidateID), (id, UUID())] {
+            await model.resolveMDM(.useNew, candidateID: offer, for: patient)
+            XCTAssertNotNil(model.errors[.resolveMDM(patient)])
+            XCTAssertEqual(model.snapshot, initial)
+        }
+        try await (fixture as any DeviceService).recordObjective(.lab(name: "Later lab", value: 2, unit: "mg", abnormal: false), for: id)
+        let changed = fixture.snapshot
+        XCTAssertEqual(changed.patients[2].mdmCandidate?.isStale, true)
+        await model.resolveMDM(.useNew, candidateID: candidateID, for: id)
+        XCTAssertNotNil(model.errors[.resolveMDM(id)])
+        XCTAssertEqual(model.snapshot, changed)
+        await model.resolveMDM(.keepCurrent, candidateID: candidateID, for: id)
+        XCTAssertNil(model.errors[.resolveMDM(id)])
+        XCTAssertNil(model.snapshot.patients[2].mdmCandidate)
+        XCTAssertEqual(model.snapshot.patients[2].sections, initial.patients[2].sections)
+    }
+
     /// 5.7.2: the request goes to the viewed visit only. It selects no one and stops nothing.
     @MainActor
     func testRequestingTheMDMLeavesTheRecordingAndSelectionAlone() async throws {

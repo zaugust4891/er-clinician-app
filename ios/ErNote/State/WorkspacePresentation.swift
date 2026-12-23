@@ -216,7 +216,7 @@ struct OverviewPresentation {
 
         let hasChartData = !patient.objectiveItems.isEmpty || patient.dispositionKind != nil
         tiles = isEmpty && !hasChartData ? [] : Self.tiles(patient)
-        changes = patient.mdmIsStale ? Self.changes(patient) : nil
+        changes = Self.changes(patient)
 
         // The core decides what came after the draft. Everything else in the list came before.
         let listed = Set(patient.changesSinceDraft.compactMap { change -> String? in
@@ -277,7 +277,8 @@ struct OverviewPresentation {
         }
     }
 
-    private static func changes(_ patient: PatientView) -> Changes {
+    static func changes(_ patient: PatientView) -> Changes? {
+        guard patient.mdmIsStale else { return nil }
         let items = patient.changesSinceDraft.compactMap { change -> Changes.Item? in
             let row: Changes.Row
             switch change.item {

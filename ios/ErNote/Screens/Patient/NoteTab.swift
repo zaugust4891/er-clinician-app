@@ -7,13 +7,24 @@ struct NoteTab: View {
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
     let setDisposition: () -> Void
+    let compareMDM: (UUID) -> Void
 
     var body: some View {
         let note = NotePresentation(patient)
+        let comparison = NotePresentation.Comparison(patient, capabilities: model.capabilities)
         let canEdit = !model.snapshot.patients.contains { $0.recorder == .pendingStop }
         VStack(alignment: .leading, spacing: Metrics.Space.md) {
-            if patient.mdmIsStale {
-                StatusBanner(.caution, title: Copy.Note.stale, message: Copy.Note.preserved)
+            if let changes = OverviewPresentation.changes(patient) {
+                StatusBanner(
+                    .info, title: Copy.Note.stale, message: Copy.Note.preserved,
+                    primaryAction: comparison.map { offer in
+                        .init(Copy.Note.compare) { compareMDM(offer.candidate.id) }
+                    }
+                )
+                .id(PatientWorkspace.Anchor.changes)
+                if !changes.items.isEmpty {
+                    DraftChangeRows(patientID: patient.id, changes: changes)
+                }
             }
             if let message = note.emptyMessage {
                 EmptyState(
