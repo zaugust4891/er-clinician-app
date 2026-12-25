@@ -344,11 +344,41 @@ public final class FixtureDeviceService: DeviceService {
         if decision == .useNew {
             guard !candidate.isStale else { throw FfiError.Conflict }
             patient.sections[mdm] = candidate.draft
+            patient.manuallyEditedSections.remove("mdm")
+            patient.mdmBeforeEdits = nil
             patient.phase = .finalizing
             patient.mdmIsStale = false
             patient.changesSinceDraft = []
         }
         patient.mdmCandidate = nil
+        snapshot.patients[index] = patient
+    }
+
+    /// Preview one manual revision per save, without changing the underlying chart data.
+    public func saveSection(_ text: String, replacing original: NoteSectionRevision) async throws {
+        guard capabilities.sectionEditing else { throw DeviceServiceError.unavailable }
+        let index = try editableChart(original.patientID)
+        var patient = snapshot.patients[index]
+        guard [.finalizing, .pendingSignOff].contains(patient.phase) else { throw FfiError.InvalidState }
+        guard NoteSectionRevision.order.contains(original.id), original.accepts(text) else {
+            throw FfiError.InvalidInput
+        }
+        guard NoteSectionRevision(original.id, in: patient) == original else { throw FfiError.Conflict }
+
+        let edited = NoteSectionDto(
+            section: original.id, content: text, version: (original.section?.version ?? 0) + 1,
+            generatedAtMs: Self.now, sourceEncounterIds: original.section?.sourceEncounterIds ?? []
+        )
+        if let position = patient.sections.firstIndex(where: { $0.section == original.id }) {
+            patient.sections[position] = edited
+        } else {
+            patient.sections.append(edited)
+        }
+        let firstEdit = patient.manuallyEditedSections.insert(original.id).inserted
+        if original.id == "mdm", firstEdit {
+            patient.mdmBeforeEdits = original.section
+        }
+        patient.phase = .finalizing
         snapshot.patients[index] = patient
     }
 

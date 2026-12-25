@@ -51,7 +51,10 @@ struct PatientWorkspace: View {
                     }
                     ChartDataTab(patient: patient, editContext: editContext)
                 case .note:
-                    NoteTab(model: model, patient: patient, setDisposition: setDisposition, compareMDM: compareMDM)
+                    NoteTab(
+                        model: model, patient: patient, setDisposition: setDisposition,
+                        compareMDM: compareMDM, reviewNote: reviewNote
+                    )
                 }
             }
             .onChange(of: tab) {

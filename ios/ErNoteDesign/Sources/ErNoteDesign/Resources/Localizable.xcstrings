@@ -2787,6 +2787,17 @@
         }
       }
     },
+    "note.check_edits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your MDM edits against the changes since the generated draft."
+          }
+        }
+      }
+    },
     "note.compare" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2827,6 +2838,105 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Draft not reviewed"
+          }
+        }
+      }
+    },
+    "note.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit %@"
+          }
+        }
+      }
+    },
+    "note.edit.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This section changed. Reopen it to edit the latest version."
+          }
+        }
+      }
+    },
+    "note.edit.discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard changes to this section?"
+          }
+        }
+      }
+    },
+    "note.edit.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter section text to save."
+          }
+        }
+      }
+    },
+    "note.edit.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save section"
+          }
+        }
+      }
+    },
+    "note.edit.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section saved."
+          }
+        }
+      }
+    },
+    "note.edit.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Edit section"
+          }
+        }
+      }
+    },
+    "note.edit.unchanged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No changes to save."
+          }
+        }
+      }
+    },
+    "note.edited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "edited by hand"
           }
         }
       }
@@ -3135,6 +3245,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This note is no longer in review."
+          }
+        }
+      }
+    },
+    "note.scratch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scratch note — not part of the exported note"
+          }
+        }
+      }
+    },
+    "note.scratch.field" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scratch note"
+          }
+        }
+      }
+    },
+    "note.scratch.retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry saving scratch note"
           }
         }
       }

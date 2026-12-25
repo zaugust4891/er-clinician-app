@@ -294,7 +294,9 @@ struct OverviewPresentation {
             return Changes.Item(id: change.id, arrivedAt: change.arrivedAt, row: row)
         }
         var message: String?
-        if let mdm = patient.sections.first(where: { $0.section == "mdm" }) {
+        let draft = patient.manuallyEditedSections.contains("mdm")
+            ? patient.mdmBeforeEdits : patient.sections.first { $0.section == "mdm" }
+        if let mdm = draft {
             let generated = Date(timeIntervalSince1970: Double(mdm.generatedAtMs) / 1000)
             message = Copy.Overview.changesDraft(
                 version: mdm.version, time: generated.formatted(date: .omitted, time: .shortened),
@@ -327,7 +329,9 @@ struct OverviewPresentation {
 
     /// "version 4 · from encounters 1–2".
     static func source(of section: NoteSectionDto, in patient: PatientView) -> String {
-        [Copy.Section.version(section.version), sources(of: section, in: patient)]
+        let edited = patient.manuallyEditedSections.contains(section.section) && patient.sections.contains(section)
+            ? Copy.Note.edited : nil
+        return [Copy.Section.version(section.version), edited, sources(of: section, in: patient)]
             .compactMap { $0 }.joined(separator: " · ")
     }
 

@@ -1344,9 +1344,14 @@ and the document reader — with derived documents, which follow immediately.
   - **Tests.** 16 app unit tests, 12 design copy tests and 8 UI tests passed on iPhone 17
     Simulator after focused reruns. The disposition test passed unchanged in isolation.
     Full regression deferred to the 5.7 gate.
-- [ ] **5.7.5 — Section editor** (Claude). Built to the UI-5 decision, behind the section-editing
-  capability. Until that capability is real, keep the scratch editor, renamed and labelled as
-  not part of the exported note.
+- [x] **5.7.5 — Section editor.** **Review note** edits all six sections on fixtures with
+  `sectionEditing`. Saves preserve sources, reject stale edits and require review again.
+  Leaving with unsaved changes requires confirmation. Signed notes stay read-only.
+  The real core keeps **Scratch note — not part of the exported note** until Step 7B
+  adds durable section edits, sync and export.
+  - **Tests.** 28 app unit tests, 12 design copy tests and 7 targeted UI tests passed
+    across iPhone 17 and 18 Pro Simulators after focused reruns. Full regression
+    deferred to the 5.7 gate.
 - [ ] **5.7.6 — Sign sheet** (Claude). Patient, note version, sources; "Signing locks the note.
   Results can no longer be added."; one attestation checkbox; **Sign**. After signing, the
   screen states whether the signature is confirmed by the server or still queued.

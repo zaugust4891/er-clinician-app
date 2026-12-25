@@ -8,6 +8,7 @@ struct NoteTab: View {
     let patient: PatientView
     let setDisposition: () -> Void
     let compareMDM: (UUID) -> Void
+    let reviewNote: () -> Void
 
     var body: some View {
         let note = NotePresentation(patient)
@@ -16,7 +17,7 @@ struct NoteTab: View {
         VStack(alignment: .leading, spacing: Metrics.Space.md) {
             if let changes = OverviewPresentation.changes(patient) {
                 StatusBanner(
-                    .info, title: Copy.Note.stale, message: Copy.Note.preserved,
+                    .info, title: Copy.Note.stale, message: note.changeMessage,
                     primaryAction: comparison.map { offer in
                         .init(Copy.Note.compare) { compareMDM(offer.candidate.id) }
                     }
@@ -39,6 +40,10 @@ struct NoteTab: View {
                     primaryAction: note.offerDisposition
                         ? .init(Copy.Note.setDisposition, isEnabled: canEdit, action: setDisposition) : nil
                 )
+            }
+            // Once reviewed, the dock offers Sign. Corrections still start in Review.
+            if patient.phase == .pendingSignOff, model.capabilities.sectionEditing {
+                ActionButton(Copy.Note.review, kind: .secondary, action: reviewNote)
             }
             ForEach(note.sections) { section in
                 let card = NoteSectionCard(
@@ -71,6 +76,11 @@ struct NoteTab: View {
             if let words { AccessibilityNotification.Announcement(words).post() }
         }
 
-        NoteEditor(model: model, patientID: patient.id)
+        if patient.phase != .signed {
+            ScratchNoteEditor(model: model, patientID: patient.id)
+        } else if !patient.note.isEmpty {
+            Text(Copy.Note.scratch).typeRole(.headline)
+            Text(verbatim: patient.note).typeRole(.body)
+        }
     }
 }

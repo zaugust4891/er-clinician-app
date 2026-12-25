@@ -380,12 +380,12 @@ final class ShellTests: XCTestCase {
     // The Simulator can deliver typed characters before presenting its software
     // keyboard. Let the dock move above it before tapping or measuring buttons.
     @MainActor
-    private func waitForKeyboardIfPresent(_ app: XCUIApplication) {
+    private func waitForKeyboardIfPresent(_ app: XCUIApplication, dockTitle: String = "Create and record") {
         let keyboard = app.keyboards.firstMatch
         guard keyboard.waitForExistence(timeout: 5) else { return }
         // The Simulator's keyboard can drop and come back when focus moves, and the dock moves
         // with it. A tap at the old position is lost, so wait for a position that holds.
-        let dock = app.buttons["Create and record"]
+        let dock = app.buttons[dockTitle]
         var last = CGRect.null
         for _ in 0..<15 {
             if keyboard.exists, dock.frame == last, last.maxY <= keyboard.frame.minY, dock.isHittable { return }
@@ -1518,6 +1518,115 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    func testSectionEditorSavesOnlyTheViewedNoteAndKeepsTheRecording() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Review draft"].tap()
+        app.buttons["Review note"].tap()
+        let edit = app.buttons["Edit HPI"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        captureBoard("Section review light")
+        edit.tap()
+        let field = app.textFields["HPI"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Synthetic visit for shortness of breath.")
+        let save = app.buttons["Save section"]
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertTrue(element(app, containing: "No changes to save.").exists)
+        XCTAssertTrue(app.navigationBars["RM 12 · Edit section"].exists)
+        field.tap()
+        field.typeText("Improved. ")
+        waitForKeyboardIfPresent(app, dockTitle: "Save section")
+        let revised = field.value as? String ?? ""
+        XCTAssertTrue(save.isEnabled)
+        captureBoard("Section editor light")
+        save.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[revised].exists)
+        XCTAssertTrue(app.staticTexts["version 2 · edited by hand · from encounter 1"].exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        app.buttons["Mark ready to sign"].tap()
+        XCTAssertTrue(app.buttons["Sign"].waitForExistence(timeout: 5))
+        app.buttons["Review note"].tap()
+        edit.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, revised)
+        field.tap()
+        field.typeText("Updated. ")
+        waitForKeyboardIfPresent(app, dockTitle: "Save section")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(app.buttons["Mark ready to sign"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["version 3 · edited by hand · from encounter 1"].exists)
+        captureBoard("Section saved light")
+    }
+
+    @MainActor
+    func testLeavingAnUnsavedSectionForTheRecorderRequiresDiscard() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Review draft"].tap()
+        app.buttons["Review note"].tap()
+        app.buttons["Physical exam"].tap()
+        app.buttons["Edit Physical exam"].tap()
+        let field = app.textFields["Physical exam"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save section"].isEnabled)
+        field.tap()
+        field.typeText("Synthetic exam.")
+        // The chart and review sheet behind the editor also expose their strips to XCTest.
+        let strips = app.buttons.matching(identifier: "liveRecording").allElementsBoundByIndex
+        let strip = try XCTUnwrap(strips.last(where: { $0.isHittable }))
+        XCTAssertTrue(strip.label.hasPrefix("Recording RM 7,"))
+        strip.tap()
+        let discard = app.buttons["Discard"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        captureBoard("Leave unsaved section")
+        discard.tap()
+        XCTAssertTrue(recorderHero(app, recording: "RM 7").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSectionEditorDiscardsChangesAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "fivePatients", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"
+        ]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Review draft"].tap()
+        app.buttons["Review note"].tap()
+        let edit = app.buttons["Edit HPI"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        if !edit.isHittable { app.swipeUp() }
+        edit.tap()
+        let field = app.textFields["HPI"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let reason = element(app, containing: "No changes to save.")
+        XCTAssertTrue(reason.isHittable)
+        XCTAssertLessThanOrEqual(reason.frame.maxY, app.buttons["Save section"].frame.minY)
+        captureBoard("Section editor dark large")
+        field.tap()
+        field.typeText(" Discard this.")
+        app.navigationBars["RM 12 · Edit section"].buttons["Cancel"].tap()
+        app.buttons["Discard"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Synthetic visit for shortness of breath."].exists)
+        XCTAssertFalse(element(app, containing: "edited by hand").exists)
+    }
+
+    @MainActor
     func testReviewOneSectionAtATimeAndMarkOnlyTheViewedNoteReady() {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
@@ -1616,7 +1725,7 @@ final class ShellTests: XCTestCase {
         captureBoard("Note results light")
         let disposition = app.staticTexts["Admitted to Medicine"]
         revealNoteText(disposition, app)
-        XCTAssertTrue(app.staticTexts["Scratch note"].exists)
+        XCTAssertTrue(app.staticTexts["Scratch note — not part of the exported note"].exists)
         captureBoard("Note disposition light")
     }
 
@@ -1656,6 +1765,8 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["version 1 · from encounter 1"].waitForExistence(timeout: 5))
         XCTAssertFalse(element(app, containing: "Draft not reviewed").exists)
         XCTAssertFalse(app.buttons["Set disposition first"].exists)
+        XCTAssertFalse(app.buttons["Review note"].exists)
+        XCTAssertFalse(app.textViews["patientNoteEditor"].exists)
         captureBoard("Note signed dark")
         let mdm = app.staticTexts["version 2 · from encounter 1"]
         revealNoteText(mdm, app)

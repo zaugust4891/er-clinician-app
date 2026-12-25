@@ -166,6 +166,8 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     /// What arrived after the current MDM draft, newest first, as the core decided it. Empty
     /// when `mdmIsStale` is false, and when the core has not said (see `DraftChange`).
     public var changesSinceDraft: [DraftChange] = []
+    /// When a clinician corrects the MDM, the change list still refers to the generated draft.
+    public internal(set) var mdmBeforeEdits: NoteSectionDto?
     public var mdmCandidate: MdmCandidate?
     public var separateDraft: String?
     public var phase: ClinicalPhaseDto = .registered
@@ -176,6 +178,7 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var encounters: [EncounterDto] = []
     public var encounterCount: UInt32 = 0
     public var sections: [NoteSectionDto] = []
+    public var manuallyEditedSections: Set<String> = []
     public var objectiveItems: [ObjectiveDto] = []
     public var dataReviewed: [String] = []
     public var dispositionKind: String?
@@ -311,6 +314,7 @@ public protocol DeviceService: AnyObject {
     /// `WorkspaceActions.generateBlock`; the Step 7A command enforces it again in the core.
     func requestMDM(for id: UUID) async throws
     func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws
+    func saveSection(_ text: String, replacing original: NoteSectionRevision) async throws
     func reviewReady(for id: UUID) async throws
     func sign(for id: UUID) async throws
     func exportNote(for id: UUID) async throws -> String
@@ -330,8 +334,7 @@ public protocol DeviceService: AnyObject {
     /// Write only this entry, checking the version the editor opened.
     func saveContext(_ item: ContextItem, for id: UUID) async throws
     func replaceContext(_ context: [ContextItem], for id: UUID) async throws
-    /// Manual editing remains available independently of recording, consent,
-    /// and generation. The future Rust adapter must preserve manual revisions.
+    /// Device-only scratch text, separate from the note sections and export.
     func updateNote(_ text: String, for id: UUID) async throws
     func savePreference(_ preference: SavedPreference) async throws
     /// Asks for microphone access, prompting once if iOS has not asked yet. The pre-record
@@ -363,6 +366,10 @@ public extension DeviceService {
     /// No fixture text is ever returned as success: without the Step 7A command this refuses.
     func requestMDM(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws {
+        throw DeviceServiceError.unavailable
+    }
+    /// Step 7B supplies the durable event, replay and export contract.
+    func saveSection(_ text: String, replacing original: NoteSectionRevision) async throws {
         throw DeviceServiceError.unavailable
     }
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }

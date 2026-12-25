@@ -9,6 +9,7 @@ struct ReviewNoteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var expanded: String?
+    @State private var editing: NoteSectionRevision?
     @State private var submitting = false
 
     var body: some View {
@@ -16,7 +17,7 @@ struct ReviewNoteSheet: View {
         let row = RosterRow.rows(model.snapshot).first { $0.id == patientID }
         SheetScaffold(
             title: row.map { Copy.Note.reviewTitle($0.label) } ?? Copy.Note.review,
-            dock: patient.map(dock),
+            dock: patient.flatMap { $0.phase == .pendingSignOff ? nil : dock($0) },
             onCancel: { dismiss() }, banner: { LiveStrip(model: model) }
         ) {
             if let row, let patient {
@@ -25,29 +26,44 @@ struct ReviewNoteSheet: View {
                     .foregroundStyle(Palette.Ink.primary)
                     .accessibilityAddTraits(.isHeader)
                 ActionErrors(model: model, actions: [.review(patientID)])
+                let note = NotePresentation(patient)
                 if patient.mdmIsStale {
-                    StatusBanner(.info, title: Copy.Note.stale, message: Copy.Note.preserved)
+                    StatusBanner(.info, title: Copy.Note.stale, message: note.changeMessage)
                 }
-                let sections = NotePresentation(patient).sections
                 VStack(spacing: Metrics.Space.sm) {
-                    ForEach(sections) { section in
+                    ForEach(note.sections) { section in
                         NoteSectionCard(
                             section.title, text: section.text, source: section.source,
                             placeholder: section.placeholder, progress: section.progress,
                             isExpanded: Binding(
                                 get: { expanded == section.id },
                                 set: { expanded = $0 ? section.id : nil }
-                            )
+                            ),
+                            onEdit: editAction(section.id, in: patient)
                         )
                     }
                 }
-                .onAppear { expanded = sections.first(where: { $0.text != nil })?.id }
+                .onAppear {
+                    if expanded == nil { expanded = note.sections.first(where: { $0.text != nil })?.id }
+                }
             } else {
                 StatusBanner(.caution, title: Copy.Note.reviewUnavailable)
             }
         }
+        .sheet(item: $editing) { original in
+            SectionEditor(model: model, original: original)
+        }
         .disabled(submitting)
         .interactiveDismissDisabled(submitting)
+    }
+
+    private func editAction(_ key: String, in patient: PatientView) -> (() -> Void)? {
+        guard NotePresentation.canEdit(patient, capabilities: model.capabilities),
+              !model.snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { return nil }
+        return {
+            model.clearError(.editSection(patientID))
+            editing = NoteSectionRevision(key, in: patient)
+        }
     }
 
     private func dock(_ patient: PatientView) -> ActionDock {

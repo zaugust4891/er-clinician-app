@@ -208,13 +208,17 @@ struct LiveStrip: View {
     @ObservedObject var model: WorkspaceModel
     /// A patient whose own screen already shows their recording.
     var hiding: UUID?
+    /// Returning to the recorder closes every sheet, even one with swipe dismissal disabled.
+    var discardPrompt: String?
+    @State private var confirmDiscard = false
 
     var body: some View {
         VStack(spacing: 0) {
             if let patient = RecordPresentation.stripPatient(in: model.snapshot), patient.id != hiding {
                 let screen = RecordPresentation(patient, in: model.snapshot, capabilities: model.capabilities)
                 Button {
-                    router?.showRecorder(patient.id)
+                    if discardPrompt != nil { confirmDiscard = true }
+                    else { router?.showRecorder(patient.id) }
                 } label: {
                     RecorderView(
                         label: screen.label, complaint: screen.complaint, mode: screen.mode,
@@ -223,6 +227,9 @@ struct LiveStrip: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(patient.recorder == .recording ? "liveRecording" : "pausedRecording")
+                .confirmationDialog(discardPrompt ?? "", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                    Button(Copy.Clinical.discardAction, role: .destructive) { router?.showRecorder(patient.id) }
+                }
             }
         }
     }

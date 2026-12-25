@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One section of the generated note, read-only: its name, its text, and where the text came
+/// One section of the note: its name, its text, and where the text came
 /// from. The Overview's "Note so far" and the Note tab use it.
 ///
 /// The text is shown in full. A shortened HPI could hide the one line that changed.
@@ -24,6 +24,7 @@ public struct NoteSectionCard: View {
     private let source: String?
     private let placeholder: String
     private let progress: Progress?
+    private let onEdit: (() -> Void)?
     private let isExpanded: Binding<Bool>?
 
     /// - Parameters:
@@ -36,7 +37,7 @@ public struct NoteSectionCard: View {
     ///   - isExpanded: During review the sheet chooses which single section is open.
     public init(
         _ title: String, text: String?, source: String? = nil, placeholder: String = "", progress: Progress? = nil,
-        isExpanded: Binding<Bool>? = nil
+        isExpanded: Binding<Bool>? = nil, onEdit: (() -> Void)? = nil
     ) {
         self.title = title
         self.text = text
@@ -44,6 +45,7 @@ public struct NoteSectionCard: View {
         self.placeholder = placeholder
         self.progress = progress
         self.isExpanded = isExpanded
+        self.onEdit = onEdit
     }
 
     public var body: some View {
@@ -104,6 +106,9 @@ public struct NoteSectionCard: View {
                 Text(verbatim: placeholder)
                     .typeRole(.body)
                     .foregroundStyle(Palette.Ink.secondary)
+            }
+            if let onEdit {
+                ActionButton(Copy.Note.edit(title), kind: .text, size: .compact, action: onEdit)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

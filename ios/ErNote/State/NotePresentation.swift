@@ -38,30 +38,16 @@ struct NotePresentation {
     }
 
     let sections: [Section]
+    let changeMessage: String
     let isDraft: Bool
     let emptyMessage: String?
     let offerDisposition: Bool
 
     init(_ patient: PatientView) {
-        func nonblank(_ text: String?) -> String? {
-            guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return text
-        }
-
-        // Only generated sections carry versions and source encounters. The device sends
-        // reviewed entries and the formatted disposition separately.
-        var cards = ["hpi", "ros", "exam", "results", "mdm", "disposition"].map { key in
-            if let section = patient.sections.first(where: { $0.section == key }),
-               let text = nonblank(section.content) {
-                return Section(id: key, text: text, source: OverviewPresentation.source(of: section, in: patient))
-            }
-            let text: String?
-            switch key {
-            case "results": text = nonblank(patient.dataReviewed.compactMap(nonblank).joined(separator: "\n"))
-            case "disposition": text = nonblank(patient.dispositionText) ?? nonblank(patient.disposition)
-            default: text = nil
-            }
-            return Section(id: key, text: text, source: nil)
+        changeMessage = patient.manuallyEditedSections.contains("mdm") ? Copy.Note.checkEdits : Copy.Note.preserved
+        var cards = NoteSectionRevision.order.map { key in
+            let revision = NoteSectionRevision(key, in: patient)
+            return Section(id: key, text: revision.text.isEmpty ? nil : revision.text, source: Self.source(for: revision, in: patient))
         }
         // While the MDM is requested, its card shows where the request is.
         let job = Self.progress(patient)
@@ -118,12 +104,36 @@ struct NotePresentation {
         )
     }
 
+    static func source(for revision: NoteSectionRevision, in patient: PatientView) -> String? {
+        guard let section = revision.section,
+              !section.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return OverviewPresentation.source(of: section, in: patient)
+    }
+
+    static func canEdit(_ patient: PatientView, capabilities: DeviceCapabilities) -> Bool {
+        capabilities.sectionEditing && [.finalizing, .pendingSignOff].contains(patient.phase)
+    }
+
+    static func editBlock(
+        _ original: NoteSectionRevision, text: String, in snapshot: DeviceSnapshot, capabilities: DeviceCapabilities
+    ) -> String? {
+        guard let patient = snapshot.patients.first(where: { $0.id == original.patientID }),
+              canEdit(patient, capabilities: capabilities) else { return Copy.Note.reviewUnavailable }
+        if let block = pendingStopBlock(in: snapshot) { return block }
+        guard original == NoteSectionRevision(original.id, in: patient) else { return Copy.Note.editChanged }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return Copy.Note.editEmpty }
+        return text == original.text ? Copy.Note.editUnchanged : nil
+    }
+
+    private static func pendingStopBlock(in snapshot: DeviceSnapshot) -> String? {
+        zip(RosterRow.rows(snapshot), snapshot.patients)
+            .first { $0.1.recorder == .pendingStop }.map { Copy.SwitchPatient.stopping($0.0.label) }
+    }
+
     /// Mirror review_ready and the device-wide edit lock. Only the current MDM counts.
     static func reviewBlock(_ patient: PatientView, in snapshot: DeviceSnapshot) -> String? {
         guard patient.phase == .finalizing else { return Copy.Note.reviewUnavailable }
-        if let stopping = zip(RosterRow.rows(snapshot), snapshot.patients).first(where: { $0.1.recorder == .pendingStop }) {
-            return Copy.SwitchPatient.stopping(stopping.0.label)
-        }
+        if let block = pendingStopBlock(in: snapshot) { return block }
         guard hasDraft(patient) else { return Copy.Note.reviewNeedsMDM }
         if let open = patient.encounters.first(where: { $0.stoppedAtMs == nil }) {
             return Copy.Note.reviewOpen(Copy.Overview.encounter(open.number))
