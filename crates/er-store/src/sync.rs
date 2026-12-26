@@ -229,11 +229,17 @@ impl SqliteRepository {
         }
         Ok(())
     }
-    pub fn sync_conflicts(&self, patient: Uuid) -> StoreResult<Vec<(String, String)>> {
-        let conn = self.conn.lock().unwrap();
-        let mut query=conn.prepare("SELECT d.event_id,d.conflict FROM device_event_delivery d JOIN events e ON e.event_id=d.event_id WHERE e.patient_id=?1 AND d.conflict IS NOT NULL AND d.conflict!='discarded' ORDER BY e.sequence_id")?;
-        let rows = query.query_map([patient.to_string()], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    /// Held changes in the order they were saved, each with its reason code.
+    pub fn sync_conflicts(&self, patient: Uuid) -> StoreResult<Vec<(StoredEvent, String)>> {
+        self.query_stored_events_with(
+            "SELECT e.sequence_id, e.event_id, e.payload, e.occurred_at, d.conflict
+             FROM events e
+             JOIN device_event_delivery d ON d.event_id = e.event_id
+             WHERE e.patient_id = ?1 AND d.conflict IS NOT NULL AND d.conflict != 'discarded'
+             ORDER BY e.sequence_id",
+            [patient.to_string()],
+            |row| row.get(4),
+        )
     }
     /// A patient's events in replay order: server positions first, then the
     /// pending tail in local order. Conflicts are left out. `true` = pending.

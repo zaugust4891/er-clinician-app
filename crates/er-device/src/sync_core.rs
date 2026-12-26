@@ -720,9 +720,10 @@ impl DeviceCore {
         cp.cursor = cursor;
         let mut note = copy_note(&cp.note)?;
         for row in tail {
-            if row.pending && !valid_pending(&note, &row.stored.event) {
-                self.repo
-                    .mark_sync_conflict(row.stored.event_id, "remote_state_changed")?;
+            if row.pending
+                && let Some(reason) = pending_refusal(&note, &row.stored.event)
+            {
+                self.repo.mark_sync_conflict(row.stored.event_id, reason)?;
                 continue;
             }
             er_domain::replay::apply_event(&mut note, &row.stored.event);
@@ -741,7 +742,7 @@ impl DeviceCore {
         full.updated_at = note.updated_at;
         for (row, pending) in self.repo.ordered_delivery(patient)? {
             assert!(
-                !pending || valid_pending(&full, &row.event),
+                !pending || pending_refusal(&full, &row.event).is_none(),
                 "incremental rebuild left an invalid pending event unmarked"
             );
             er_domain::replay::apply_event(&mut full, &row.event);
@@ -789,12 +790,38 @@ impl DeviceCore {
             _ => return Err(Error::Recovery),
         }))
     }
-    pub fn sync_conflicts(&self, patient: Uuid) -> Result<Vec<(String, String)>> {
-        self.locate(patient)?;
-        Ok(self.repo.sync_conflicts(patient)?)
+    /// Every held change on this phone, including visits of ended shifts: the same set that
+    /// `sync_view` counts.
+    pub fn sync_conflicts(&self) -> Result<Vec<ConflictView>> {
+        let mut held = Vec::new();
+        for visit in self.state.shifts.iter().flat_map(|s| &s.visits) {
+            for (row, reason) in self.repo.sync_conflicts(visit.patient.id)? {
+                let (kind, summary) = describe(&row.event);
+                held.push(ConflictView {
+                    event_id: row.event_id.to_string(),
+                    patient_id: visit.patient.id.to_string(),
+                    room: visit.patient.room.clone(),
+                    complaint: visit.patient.chief_complaint.clone(),
+                    kind: kind.into(),
+                    summary,
+                    occurred_at_ms: row.event.clinical_occurred_at().timestamp_millis(),
+                    reason,
+                    can_discard: discardable(&row.event),
+                });
+            }
+        }
+        Ok(held)
     }
     pub fn discard_sync_conflict(&mut self, patient: Uuid, event: Uuid) -> Result<()> {
         self.locate(patient)?;
+        if self
+            .repo
+            .sync_conflicts(patient)?
+            .iter()
+            .any(|(row, _)| row.event_id == event && !discardable(&row.event))
+        {
+            return Err(Error::InvalidState);
+        }
         self.repo.discard_sync_conflict(patient, event)?;
         let mut l = self.repo.sync_ledger()?;
         l.status = "pending".into();
@@ -906,31 +933,92 @@ fn adopt_boundary(visit: &mut Visit, note: &PatientNote) -> bool {
     true
 }
 
-fn valid_pending(note: &PatientNote, event: &NoteEvent) -> bool {
+/// Why a pending change no longer fits the note it would join, as a fixed code, or `None`
+/// when it still does.
+fn pending_refusal(note: &PatientNote, event: &NoteEvent) -> Option<&'static str> {
     if note.phase == NotePhase::Signed {
-        return false;
+        return Some("note_signed");
     }
-    match event {
+    let (fits, reason) = match event {
         NoteEvent::AudioStarted { .. } => {
-            matches!(
-                note.phase,
-                NotePhase::Registered | NotePhase::Idle | NotePhase::Finalizing
-            ) && note.encounters.iter().all(|e| e.ended_at.is_some())
+            if note.encounters.iter().any(|e| e.ended_at.is_none()) {
+                return Some("encounter_open");
+            }
+            (
+                matches!(
+                    note.phase,
+                    NotePhase::Registered | NotePhase::Idle | NotePhase::Finalizing
+                ),
+                "awaiting_sign_off",
+            )
         }
-        NoteEvent::AudioStopped { encounter_id, .. } => {
+        NoteEvent::AudioStopped { encounter_id, .. } => (
             note.phase == NotePhase::Encountering
                 && note
                     .encounters
                     .iter()
-                    .any(|e| e.id == *encounter_id && e.ended_at.is_none())
+                    .any(|e| e.id == *encounter_id && e.ended_at.is_none()),
+            "encounter_not_open",
+        ),
+        NoteEvent::ReviewReady { .. } => {
+            (note.phase == NotePhase::Finalizing, "not_awaiting_review")
         }
-        NoteEvent::ReviewReady { .. } => note.phase == NotePhase::Finalizing,
-        NoteEvent::Sign { .. } => note.phase == NotePhase::PendingSignOff,
+        NoteEvent::Sign { .. } => (
+            note.phase == NotePhase::PendingSignOff,
+            "not_awaiting_sign_off",
+        ),
         NoteEvent::TranscriptReady { .. }
         | NoteEvent::EncounterSummarized { .. }
         | NoteEvent::MdmGenerated { .. }
-        | NoteEvent::TriggerMDM { .. } => false,
-        _ => true,
+        | NoteEvent::TriggerMDM { .. } => (false, "remote_state_changed"),
+        _ => (true, ""),
+    };
+    (!fits).then_some(reason)
+}
+
+/// Discarding half of a recording would strand the rest. The segment stays in this visit's
+/// capture audit, the server refuses an audit that names a segment it never received
+/// (`audit_segment_mismatch`), and the visit's audio would then never upload.
+fn discardable(event: &NoteEvent) -> bool {
+    !matches!(
+        event,
+        NoteEvent::AudioStarted { .. } | NoteEvent::AudioStopped { .. }
+    )
+}
+
+/// What a held change was: a fixed kind code and, for a chart entry, its line in the note.
+fn describe(event: &NoteEvent) -> (&'static str, Option<String>) {
+    match event {
+        NoteEvent::AudioStarted { .. } => ("recording_started", None),
+        NoteEvent::AudioStopped { .. } => ("recording_stopped", None),
+        NoteEvent::ResultReceived { result, .. } => (
+            match result.result_type {
+                er_domain::ResultType::Lab(_) => "lab",
+                er_domain::ResultType::Imaging(_) => "imaging",
+                er_domain::ResultType::Vital(_) => "vital",
+            },
+            Some(er_domain::note::format_result_line(result)),
+        ),
+        NoteEvent::MedicationRecorded { medication, .. } => {
+            ("medication", Some(medication.summary_line()))
+        }
+        NoteEvent::DiagnosisAssigned { diagnosis, .. } => {
+            ("diagnosis", Some(diagnosis.summary_line()))
+        }
+        NoteEvent::DataReviewed {
+            physician_review, ..
+        } => ("data_reviewed", Some(physician_review.clone())),
+        NoteEvent::DispositionSet { disposition, .. } => (
+            "disposition",
+            Some(er_app::conversions::disposition::format_disposition_for_mdm(disposition)),
+        ),
+        NoteEvent::ReviewReady { .. } => ("review_ready", None),
+        NoteEvent::Sign { .. } => ("sign", None),
+        // The server writes these. The phone never queues them.
+        NoteEvent::TranscriptReady { .. }
+        | NoteEvent::EncounterSummarized { .. }
+        | NoteEvent::MdmGenerated { .. }
+        | NoteEvent::TriggerMDM { .. } => ("other", None),
     }
 }
 

@@ -337,9 +337,6 @@ public final class RustDeviceService: DeviceService {
     public func exportNote(for id: UUID) async throws -> String {
         try await session.perform { try $0.exportNote(patientId: id.uuidString) }
     }
-    public func syncConflicts(for id: UUID) async throws -> [SyncConflictDto] {
-        try await session.perform { try $0.syncConflicts(patientId: id.uuidString) }
-    }
     public func discardSyncConflict(eventID: UUID, for id: UUID) async throws {
         try await mutate { try $0.discardSyncConflict(patientId: id.uuidString, eventId: eventID.uuidString) }
     }
@@ -447,9 +444,17 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         status: delivery.status, queued: delivery.queuedEvents,
         awaitingConfirmation: delivery.awaitingDownload, conflicts: delivery.conflicts
     )
+    let conflicts = delivery.conflicts == 0 ? [] : try device.syncConflicts().map { held -> SyncConflict in
+        guard let id = UUID(uuidString: held.eventId), let patient = UUID(uuidString: held.patientId) else {
+            throw FfiError.Internal
+        }
+        return SyncConflict(id: id, patientID: patient, room: held.room ?? "", complaint: held.complaint,
+                            kind: held.kind, summary: held.summary, occurredAt: dateFromMilliseconds(held.occurredAtMs),
+                            reason: held.reason, canDiscard: held.canDiscard)
+    }
     return DeviceSnapshot(sync: sync, shiftID: state.shift.flatMap { UUID(uuidString: $0.id) },
                           selectedPatientID: state.shift?.selectedPatientId.flatMap(UUID.init(uuidString:)),
-                          patients: patients, preferences: preferences, revision: state.revision, audio: audio)
+                          patients: patients, preferences: preferences, revision: state.revision, audio: audio, conflicts: conflicts)
 }
 
 private func dateFromMilliseconds(_ ms: Int64) -> Date {

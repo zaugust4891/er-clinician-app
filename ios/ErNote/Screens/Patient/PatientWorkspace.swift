@@ -22,6 +22,8 @@ struct PatientWorkspace: View {
     let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
+    /// This visit's held changes, on their own screen.
+    let reviewHeld: () -> Void
     /// A recording that started here: on to its record screen.
     let showRecorder: () -> Void
     /// Where the dock is taking the clinician, until the tab that holds it is on screen.
@@ -86,10 +88,18 @@ struct PatientWorkspace: View {
 
     @ViewBuilder
     private func notices(_ mismatch: RecordingMismatch?, actions shown: [WorkspaceModel.Action]) -> some View {
-        if mismatch != nil || shown.contains(where: { model.errors[$0] != nil }) {
+        let held = model.snapshot.conflicts.filter { $0.patientID == patient.id }.count
+        if mismatch != nil || held > 0 || shown.contains(where: { model.errors[$0] != nil }) {
             VStack(spacing: Metrics.Space.sm) {
                 ActionErrors(model: model, actions: shown)
                 if let mismatch { warning(mismatch) }
+                if held > 0 {
+                    StatusBanner(
+                        .caution, title: Copy.Sync.conflicts(UInt64(held)), message: Copy.Held.chartMessage,
+                        primaryAction: .init(Copy.Sync.review, action: reviewHeld)
+                    )
+                    .accessibilityIdentifier("heldChanges")
+                }
             }
             .id(Anchor.notices)
         }

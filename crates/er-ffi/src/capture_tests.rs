@@ -258,12 +258,12 @@ fn recorder_refusals_are_typed_and_record_nothing() {
 }
 
 #[test]
-fn foreign_callback_errors_are_internal_and_the_interface_is_version_6() {
+fn foreign_callback_errors_are_internal_and_the_interface_is_version_7() {
     let error: FfiError =
         uniffi::UnexpectedUniFFICallbackError::new("ER_FFI_PRIVATE_SENTINEL").into();
     assert_eq!(error, FfiError::Internal);
     assert_eq!(error.to_string(), "ER_INTERNAL");
-    assert_eq!(device_interface_version().unwrap(), 6);
+    assert_eq!(device_interface_version().unwrap(), 7);
     let codes: Vec<_> = [
         PauseReason::Clinician,
         PauseReason::AudioInterrupted,

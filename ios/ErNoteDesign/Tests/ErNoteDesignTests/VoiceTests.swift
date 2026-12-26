@@ -125,6 +125,31 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(Copy.syncStatus("a_code_added_later"), "Changes are waiting for confirmation")
     }
 
+    /// 5.7.8: every kind and reason code in `er-device` `sync_core.rs` (`describe`,
+    /// `pending_refusal`) has its own words, and none of them says who changed the visit.
+    func testHeldChangeCodes() {
+        let kinds = [
+            "recording_started", "recording_stopped", "lab", "imaging", "vital", "medication", "diagnosis",
+            "data_reviewed", "disposition", "review_ready", "sign"
+        ]
+        XCTAssertEqual(Set(kinds.map(Copy.Held.kind)).count, kinds.count)
+        let other = Copy.Held.kind("other")
+        XCTAssertFalse(kinds.map(Copy.Held.kind).contains(other))
+        XCTAssertEqual(Copy.Held.kind("a_kind_added_later"), other)
+
+        let reasons = [
+            "note_signed", "encounter_open", "awaiting_sign_off", "encounter_not_open", "not_awaiting_review",
+            "not_awaiting_sign_off", "remote_state_changed"
+        ]
+        XCTAssertEqual(Set(reasons.map(Copy.Held.reason)).count, reasons.count)
+        XCTAssertEqual(Copy.Held.reason("a_reason_added_later"), Copy.Held.reason("remote_state_changed"))
+        for text in reasons.map(Copy.Held.reason) + [Copy.Held.explanation, Copy.Held.discardMessage("Lab")] {
+            for word in ["another device", "someone", "deleted", "lost"] {
+                XCTAssertFalse(text.lowercased().contains(word), text)
+            }
+        }
+    }
+
     /// 5.5.8: every code the core emits (`er-ffi` `PauseReason::code`, `er-device` `core.rs` and
     /// `sync_core.rs`) has its own words. Add a code here and in `Copy.Recorder` together.
     func testPauseReasons() {

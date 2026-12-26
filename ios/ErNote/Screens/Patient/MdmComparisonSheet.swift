@@ -45,15 +45,15 @@ struct MdmComparisonSheet: View {
     }
 
     private func dock(_ offer: NotePresentation.Comparison) -> ActionDock {
-        let stopping = zip(RosterRow.rows(model.snapshot), model.snapshot.patients)
-            .first { $0.1.recorder == .pendingStop }.map { Copy.SwitchPatient.stopping($0.0.label) }
-        let block = stopping ?? (offer.candidate.isStale ? Copy.Note.outdated : nil)
+        let saveBlock = model.snapshot.patients.first { $0.id == patientID }
+            .flatMap { NotePresentation.saveBlock($0, in: model.snapshot) }
+        let block = saveBlock ?? (offer.candidate.isStale ? Copy.Note.outdated : nil)
         return ActionDock(
             primary: DockAction(Copy.Note.useNew, isEnabled: block == nil, isWorking: submitting == .useNew) {
                 resolve(.useNew)
             },
             secondary: DockAction(
-                Copy.Note.keep, kind: .secondary, isEnabled: stopping == nil, isWorking: submitting == .keepCurrent
+                Copy.Note.keep, kind: .secondary, isEnabled: saveBlock == nil, isWorking: submitting == .keepCurrent
             ) {
                 resolve(.keepCurrent)
             },

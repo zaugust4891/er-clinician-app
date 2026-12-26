@@ -156,6 +156,9 @@ struct RecorderPresentation {
             hint = patient.phase == .signed ? Copy.Recorder.signedHint : Copy.Recorder.pendingSignOffHint
         } else if !ready || !capabilities.recording {
             (block, hint) = (.notReady, nil)
+        } else if let held = HeldChangesPresentation.block(patient, in: snapshot) {
+            // Found out after the switch, this too would stop another patient's recording.
+            (block, hint) = (.notNow, held)
         } else if patient.phase == .encountering {
             // Recorded elsewhere and not closed yet. The core refuses a second open encounter,
             // and finding that out after the switch would stop another patient's recording.
@@ -198,6 +201,9 @@ struct SyncSummary {
     let detail: String?
     let audio: String?
     let banner: Banner?
+    /// The state in one sentence, for the Sync and activity screen. Only the pill's words for a
+    /// code this build doesn't know.
+    let statement: String
 
     var label: String { pill.title }
 
@@ -210,6 +216,7 @@ struct SyncSummary {
         let lastSync = Copy.Sync.lastSuccess(sync.lastSuccessAt, now: now)
         let facts = (counts + [lastSync]).joined(separator: " · ")
         var note: String?
+        var known = true
         switch sync.status {
         case "up_to_date":
             (pill, symbol, tone, banner) = (.upToDate, .syncUpToDate, .ok, nil)
@@ -232,10 +239,11 @@ struct SyncSummary {
             banner = Banner(title: Copy.Sync.Banner.signInTitle, message: Copy.Sync.Banner.signInMessage,
                             detail: facts, canRetry: false)
         case "conflict":
-            // Another attempt cannot resolve a conflict. Review arrives with 5.7.8.
+            // Another attempt cannot resolve a conflict. The board offers Review instead.
             (pill, symbol, tone) = (.conflict, .syncNeedsAttention, .caution)
             let title = sync.conflicts > 0 ? Copy.Sync.conflicts(sync.conflicts) : Copy.syncStatus(sync.status)
-            banner = Banner(title: title, message: Copy.Sync.Banner.conflictMessage, detail: facts, canRetry: false)
+            let message = sync.conflicts > 0 ? Copy.Sync.Banner.conflictMessage : Copy.Sync.Banner.conflictNothingHeld
+            banner = Banner(title: title, message: message, detail: facts, canRetry: false)
         case "budget_wait", "rate_limited":
             (pill, symbol, tone, banner) = (.waiting, .syncQueued, .info, nil)
             note = Copy.syncStatus(sync.status)
@@ -244,8 +252,10 @@ struct SyncSummary {
             note = Copy.syncStatus(sync.status)
         default:
             // An unfamiliar code doesn't establish that any change is awaiting confirmation.
+            known = false
             (pill, symbol, tone, banner) = (.check, .syncNeedsAttention, .caution, nil)
         }
+        statement = known ? Copy.syncStatus(sync.status) : pill.title
         let lines = banner == nil ? [note].compactMap { $0 } + counts : []
         detail = lines.isEmpty ? nil : lines.joined(separator: " · ")
         audio = Copy.audioSummary(awaitingUpload: snapshot.audio.awaitingUpload,

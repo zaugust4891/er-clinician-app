@@ -59,7 +59,7 @@ struct ReviewNoteSheet: View {
 
     private func editAction(_ key: String, in patient: PatientView) -> (() -> Void)? {
         guard NotePresentation.canEdit(patient, capabilities: model.capabilities),
-              !model.snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { return nil }
+              NotePresentation.saveBlock(patient, in: model.snapshot) == nil else { return nil }
         return {
             model.clearError(.editSection(patientID))
             editing = NoteSectionRevision(key, in: patient)

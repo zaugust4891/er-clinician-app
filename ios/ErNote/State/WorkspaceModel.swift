@@ -11,6 +11,17 @@ final class WorkspaceModel: ObservableObject {
         case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
         case context(UUID), objective(UUID), preference(UUID), preview(UUID)
         case mdm(UUID), resolveMDM(UUID), review(UUID), editSection(UUID), sign(UUID), export(UUID)
+        case discardHeld(UUID)
+
+        /// The visit it acts on. Nil for the shift, a preference or the phone.
+        var patientID: UUID? {
+            switch self {
+            case .load, .startShift, .endShift, .clearSelection, .createPatient, .sync, .source, .preference: nil
+            case .select(let id), .consent(let id), .mode(let id), .recording(let id), .recover(let id),
+                 .context(let id), .objective(let id), .preview(let id), .mdm(let id), .resolveMDM(let id),
+                 .review(let id), .editSection(let id), .sign(let id), .export(let id), .discardHeld(let id): id
+            }
+        }
     }
     @Published private(set) var errors: [Action: String] = [:]
     /// Which failure an error is, where the screen draws more than its words. Only the
@@ -251,6 +262,20 @@ final class WorkspaceModel: ObservableObject {
         }
     }
 
+    /// Drops one held change after the clinician confirmed it. The core reports a conflict when
+    /// it is no longer held, for example because it was already discarded.
+    func discardHeldChange(_ eventID: UUID, for id: UUID) async {
+        await perform(.discardHeld(id)) {
+            do {
+                try await service.discardSyncConflict(eventID: eventID, for: id)
+            } catch FfiError.Conflict {
+                try await service.load()
+                throw service.snapshot.conflicts.contains { $0.id == eventID }
+                    ? DeviceServiceError.unavailable : DeviceServiceError.changeNotHeld
+            }
+        }
+    }
+
     func reviewReady(for id: UUID) async {
         await perform(.review(id)) { try await service.reviewReady(for: id) }
     }
@@ -393,6 +418,10 @@ final class WorkspaceModel: ObservableObject {
             switch error {
             case DeviceServiceError.microphoneUnavailable: failure = .microphoneOff
             case DeviceServiceError.storageLow: failure = .storageLow
+            case DeviceServiceError.changeNotHeld: failure = .changeNotHeld
+            // The core refuses everything on a visit with a held change, whatever was tried.
+            case FfiError.Conflict where service.snapshot.conflicts.contains { $0.patientID == action.patientID }:
+                failure = .heldChange
             case FfiError.Conflict: failure = .conflict
             case FfiError.Recovery: failure = .recovery
             case FfiError.Scope: failure = .scope

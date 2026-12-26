@@ -48,6 +48,9 @@ public final class FixtureDeviceService: DeviceService {
         case reviewPendingTranscript
         /// RM 4 has three encounters, results, medications and diagnoses, with no disposition yet.
         case chartData
+        /// Held changes on two visits, one from an earlier shift with a recording that cannot be
+        /// discarded, and audio at every step. `syncConflict` holds one change, on Hall 2.
+        case syncAttention
         // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
     }
 
@@ -141,7 +144,14 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.sync = SyncPresentation(status: "pending")
             snapshot.audio = AudioPresentation(awaitingUpload: 1, awaitingTranscript: 1)
         case .offlineQueue: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-1252), status: "offline", queued: 11)
-        case .syncConflict: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-300), status: "conflict", conflicts: 1)
+        case .syncConflict:
+            // The signed note arrived by sync before this entry was sent.
+            hold([SyncConflict(
+                id: Self.seedID(90), patientID: snapshot.patients[4].id, room: "Hall 2", complaint: "Headache",
+                kind: "data_reviewed", summary: "Synthetic outside CT report reviewed",
+                occurredAt: referenceDate.addingTimeInterval(-900), reason: "note_signed"
+            )], lastSuccessAt: referenceDate.addingTimeInterval(-300))
+        case .syncAttention: addHeldChanges(referenceDate: referenceDate)
         case .networkBlocked: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-640), status: "network_blocked", queued: 4)
         case .signInNeeded: snapshot.sync = SyncPresentation(lastSuccessAt: referenceDate.addingTimeInterval(-3_480), status: "authentication", queued: 1, awaitingConfirmation: 2)
         case .interrupted:
@@ -254,6 +264,61 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index] = patient
     }
 
+    private func hold(_ changes: [SyncConflict], lastSuccessAt: Date) {
+        snapshot.conflicts = changes
+        snapshot.sync = SyncPresentation(
+            lastSuccessAt: lastSuccessAt, status: "conflict", conflicts: UInt64(changes.count)
+        )
+    }
+
+    /// RM 3 was marked ready to sign twice, and the server's copy came first. RM 9 is a visit
+    /// from an earlier shift whose note was signed before its last recording and lab were sent.
+    private func addHeldChanges(referenceDate: Date) {
+        func change(
+            _ number: Int, _ kind: String, _ reason: String, summary: String? = nil, ago: TimeInterval, canDiscard: Bool = true
+        ) -> SyncConflict {
+            let earlier = number > 91
+            return SyncConflict(
+                id: Self.seedID(number), patientID: Self.seedID(earlier ? 95 : 3), room: earlier ? "RM 9" : "RM 3",
+                complaint: earlier ? "Synthetic dizziness" : "Abdominal pain", kind: kind, summary: summary,
+                occurredAt: referenceDate.addingTimeInterval(-ago), reason: reason, canDiscard: canDiscard
+            )
+        }
+        hold([
+            change(92, "recording_started", "note_signed", ago: 90_000, canDiscard: false),
+            change(93, "recording_stopped", "note_signed", ago: 89_880, canDiscard: false),
+            change(94, "lab", "note_signed", summary: "Synthetic sodium: 139 mmol/L", ago: 89_700),
+            change(91, "review_ready", "not_awaiting_review", ago: 600)
+        ], lastSuccessAt: referenceDate.addingTimeInterval(-300))
+        snapshot.sync.queued = 2
+        snapshot.sync.awaitingConfirmation = 1
+        snapshot.audio = AudioPresentation(awaitingUpload: 2, awaitingTranscript: 1, processed: 4, needsAttention: 1)
+        for (index, status) in [(1, "failed"), (2, "uploaded")] {
+            let visit = snapshot.patients[index].encounters[0]
+            snapshot.patients[index].encounters[0] = EncounterDto(
+                id: visit.id, number: visit.number, solo: visit.solo, startedAtMs: visit.startedAtMs,
+                stoppedAtMs: visit.stoppedAtMs, audioStatus: status, transcriptReady: false, summarized: false
+            )
+        }
+    }
+
+    /// Like the core, a visit with a held change takes no edit, answer or recording.
+    private func refuseHeld(_ id: UUID) throws {
+        if snapshot.conflicts.contains(where: { $0.patientID == id }) { throw FfiError.Conflict }
+    }
+
+    public func discardSyncConflict(eventID: UUID, for id: UUID) async throws {
+        guard let position = snapshot.conflicts.firstIndex(where: { $0.id == eventID && $0.patientID == id }) else {
+            throw FfiError.Conflict
+        }
+        guard snapshot.conflicts[position].canDiscard else { throw FfiError.InvalidState }
+        var next = snapshot
+        next.conflicts.remove(at: position)
+        next.sync.conflicts = UInt64(next.conflicts.count)
+        if next.conflicts.isEmpty { next.sync.status = "pending" }
+        snapshot = next
+    }
+
     private static func seedID(_ number: Int) -> UUID {
         UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", number + 1))!
     }
@@ -333,6 +398,7 @@ public final class FixtureDeviceService: DeviceService {
         let i = try index(of: id)
         let p = snapshot.patients[i]
         func hasText(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        try refuseHeld(id)
         let evidence = p.sections.contains { $0.section == "hpi" && hasText($0.content) }
             || !p.objectiveItems.isEmpty || !p.dataReviewed.isEmpty || p.dispositionKind != nil
         guard capabilities.mdmRequest, p.phase == .idle, !p.mdmRunning else { throw FfiError.InvalidState }
@@ -460,6 +526,7 @@ public final class FixtureDeviceService: DeviceService {
         guard capabilities.recording, snapshot.selectedPatientID == id,
               patient.captureMode == .soloDictation || patient.consent == .granted,
               patient.phase != .signed, patient.phase != .pendingSignOff else { throw FfiError.InvalidState }
+        try refuseHeld(id)
         // The selection has already stopped the previous recording by now.
         if scenario == .storageLow { throw DeviceServiceError.storageLow }
         snapshot.patients[i].recorder = .recording
@@ -514,6 +581,7 @@ public final class FixtureDeviceService: DeviceService {
         }
         // The core saves nothing else while a stop is unsaved.
         guard !snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { throw FfiError.Recovery }
+        try refuseHeld(id)
         snapshot.patients[index].consent = consent
         snapshot.patients[index].consentRecordedAt = .now
     }
@@ -527,6 +595,7 @@ public final class FixtureDeviceService: DeviceService {
             throw FfiError.InvalidState
         }
         guard !snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { throw FfiError.Recovery }
+        try refuseHeld(id)
         snapshot.patients[index].captureMode = mode
     }
 
@@ -535,6 +604,7 @@ public final class FixtureDeviceService: DeviceService {
         let index = try index(of: id)
         guard snapshot.patients[index].phase != .signed else { throw FfiError.InvalidState }
         guard !snapshot.patients.contains(where: { $0.recorder == .pendingStop }) else { throw FfiError.Recovery }
+        try refuseHeld(id)
         return index
     }
 

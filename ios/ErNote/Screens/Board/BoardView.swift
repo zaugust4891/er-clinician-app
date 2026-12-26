@@ -41,9 +41,7 @@ struct BoardView: View {
                     .caution, title: banner.title, compactTitle: board.sync.label,
                     message: banner.message, detail: banner.detail,
                     placement: .pinned,
-                    primaryAction: banner.canRetry ? .init(Copy.Common.tryAgain) {
-                        Task { await model.synchronize() }
-                    } : nil
+                    primaryAction: action(for: banner, board.sync)
                 )
                 .monospacedDigit()
                 .accessibilityIdentifier("syncBanner")
@@ -106,6 +104,12 @@ struct BoardView: View {
         }
     }
 
+    private func action(for banner: SyncSummary.Banner, _ sync: SyncSummary) -> StatusBanner.Action? {
+        if banner.canRetry { return .init(Copy.Common.tryAgain) { Task { await model.synchronize() } } }
+        guard sync.pill == .conflict else { return nil }
+        return .init(Copy.Sync.review) { router.path.append(.sync) }
+    }
+
     private func syncSlot(_ sync: SyncSummary) -> some View {
         VStack(alignment: .leading, spacing: Metrics.Space.sm) {
             if size.isAccessibilitySize, let banner = sync.banner {
@@ -127,10 +131,20 @@ struct BoardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 #endif
                 // The pill keeps its words on one line; the Debug mode label wraps instead.
-                Badge(sync.label, symbol: sync.symbol, tone: sync.tone)
-                    .layoutPriority(1)
+                NavigationLink(value: Router.Route.sync) {
+                    HStack(spacing: Metrics.Space.sm) {
+                        Badge(sync.label, symbol: sync.symbol, tone: sync.tone)
+                        Symbol.disclosure.image.typeRole(.label).foregroundStyle(Palette.Ink.meta)
+                    }
+                    .frame(minHeight: Metrics.Control.minimum)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(sync.pill.spoken)
-                    .accessibilityIdentifier("syncStatus")
+                    .accessibilityHint(Copy.Sync.openHint)
+                }
+                .buttonStyle(.plain)
+                .layoutPriority(1)
+                .accessibilityIdentifier("syncStatus")
             }
             if let detail = sync.detail { Text(detail).typeRole(.meta).monospacedDigit() }
             if let audio = sync.audio { Text(audio).typeRole(.meta).monospacedDigit() }

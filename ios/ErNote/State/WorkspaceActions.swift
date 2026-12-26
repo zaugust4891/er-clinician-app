@@ -5,8 +5,7 @@ import ErNoteKit
 /// disabled. A pure function of the snapshot: it runs nothing and holds no state.
 ///
 /// The rules follow the core's guards (`capture_phase`, `editable`, `set_mode`, `sign`) and the
-/// worker's MDM guard, so an enabled action is one the core would accept. One refusal is not
-/// visible here: a sync conflict on this patient, which the snapshot counts for the whole device.
+/// worker's MDM guard, so an enabled action is one the core would accept.
 struct WorkspaceActions: Equatable {
     enum Action: Hashable {
         /// Record, Resume, or Switch and record: the same command, named by the title.
@@ -50,9 +49,8 @@ struct WorkspaceActions: Equatable {
             break
         }
 
-        // The core refuses every edit, on any note, until a pending stop is saved.
-        let editBlock = zip(RosterRow.rows(snapshot), snapshot.patients)
-            .first { $0.1.recorder == .pendingStop }.map { Copy.SwitchPatient.stopping($0.0.label) }
+        let held = HeldChangesPresentation.block(patient, in: snapshot)
+        let editBlock = NotePresentation.saveBlock(patient, in: snapshot)
         let addData = Item(.addData, Copy.Action.addData, disabled: editBlock)
 
         let recorder = RecorderPresentation(patient, in: snapshot, capabilities: capabilities)
@@ -68,7 +66,7 @@ struct WorkspaceActions: Equatable {
             others = recording.dropFirst() + [addData]
         case .idle:
             let generate = Item(.generateMDM, Copy.Action.generateMDM,
-                                disabled: Self.generateBlock(patient, capabilities))
+                                disabled: Self.generateBlock(patient, capabilities) ?? held)
             if patient.mdmRunning || Self.canGenerateFrom(patient) {
                 primary = generate
                 others = recording + [addData]

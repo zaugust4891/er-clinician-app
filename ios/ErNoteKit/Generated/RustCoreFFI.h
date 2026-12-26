@@ -494,7 +494,7 @@ RustBuffer uniffi_er_ffi_fn_method_erdevice_start_shift(uint64_t ptr, int64_t at
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_SYNC_CONFLICTS
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_SYNC_CONFLICTS
-RustBuffer uniffi_er_ffi_fn_method_erdevice_sync_conflicts(uint64_t ptr, RustBuffer patient_id, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_er_ffi_fn_method_erdevice_sync_conflicts(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_SYNC_NOW

@@ -2589,6 +2589,17 @@
         }
       }
     },
+    "failure.change_not_held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This change is no longer held, so there was nothing to discard."
+          }
+        }
+      }
+    },
     "failure.conflict" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2607,6 +2618,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The change could not be completed. Try again."
+          }
+        }
+      }
+    },
+    "failure.held_change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This visit has a held change. Review it in Sync and activity, then try again."
           }
         }
       }
@@ -2706,6 +2728,325 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Missing: %@."
+          }
+        }
+      }
+    },
+    "held.blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the held change on %@ first."
+          }
+        }
+      }
+    },
+    "held.chart_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in this note and not sent. Editing, recording and sync wait for this visit until it is reviewed."
+          }
+        }
+      }
+    },
+    "held.consequence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While a change is held, this visit can't be edited, recorded or synced."
+          }
+        }
+      }
+    },
+    "held.discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this change"
+          }
+        }
+      }
+    },
+    "held.discard.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: this won't be sent to the server or added to the note. Discarding can't be undone."
+          }
+        }
+      }
+    },
+    "held.discard.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this change from %@?"
+          }
+        }
+      }
+    },
+    "held.discarded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ discarded"
+          }
+        }
+      }
+    },
+    "held.done.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync can continue for this visit."
+          }
+        }
+      }
+    },
+    "held.done.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No held changes on this visit"
+          }
+        }
+      }
+    },
+    "held.earlier_shift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From an earlier shift"
+          }
+        }
+      }
+    },
+    "held.explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A held change is saved on this phone, but it is not in the note and was not sent: the server's copy of this visit changed. Nothing is merged automatically."
+          }
+        }
+      }
+    },
+    "held.kind.disposition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disposition"
+          }
+        }
+      }
+    },
+    "held.kind.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart change"
+          }
+        }
+      }
+    },
+    "held.kind.recording_started" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording started"
+          }
+        }
+      }
+    },
+    "held.kind.recording_stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording stopped"
+          }
+        }
+      }
+    },
+    "held.kind.review_ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked ready to sign"
+          }
+        }
+      }
+    },
+    "held.kind.sign" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signature"
+          }
+        }
+      }
+    },
+    "held.no_room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No room"
+          }
+        }
+      }
+    },
+    "held.pinned_blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held change to review."
+          }
+        }
+      }
+    },
+    "held.reason.awaiting_sign_off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is waiting for sign-off, so it can't take another recording."
+          }
+        }
+      }
+    },
+    "held.reason.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server's copy of this visit changed, and this no longer fits it."
+          }
+        }
+      }
+    },
+    "held.reason.encounter_not_open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The encounter this recording belongs to isn't open on this visit."
+          }
+        }
+      }
+    },
+    "held.reason.encounter_open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another encounter is already open on this visit."
+          }
+        }
+      }
+    },
+    "held.reason.not_awaiting_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is no longer a draft awaiting review."
+          }
+        }
+      }
+    },
+    "held.reason.not_awaiting_sign_off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note isn't waiting for sign-off."
+          }
+        }
+      }
+    },
+    "held.reason.note_signed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is signed. A signed note can't take changes."
+          }
+        }
+      }
+    },
+    "held.recording_kept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A held recording can't be discarded in this build. Its audio stays saved on this phone, and this visit stays held."
+          }
+        }
+      }
+    },
+    "held.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Held changes"
+          }
+        }
+      }
+    },
+    "held.why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why it no longer fits"
           }
         }
       }
@@ -4826,6 +5167,182 @@
         }
       }
     },
+    "sync.activity.audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio chunks"
+          }
+        }
+      }
+    },
+    "sync.activity.audio.attention" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needing attention"
+          }
+        }
+      }
+    },
+    "sync.activity.audio.transcript" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for transcript"
+          }
+        }
+      }
+    },
+    "sync.activity.audio.upload" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to upload"
+          }
+        }
+      }
+    },
+    "sync.activity.awaiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent, awaiting confirmation"
+          }
+        }
+      }
+    },
+    "sync.activity.changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes on this phone"
+          }
+        }
+      }
+    },
+    "sync.activity.check_audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio to check"
+          }
+        }
+      }
+    },
+    "sync.activity.held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held changes"
+          }
+        }
+      }
+    },
+    "sync.activity.last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last successful sync"
+          }
+        }
+      }
+    },
+    "sync.activity.never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None yet"
+          }
+        }
+      }
+    },
+    "sync.activity.next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next attempt"
+          }
+        }
+      }
+    },
+    "sync.activity.now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync now"
+          }
+        }
+      }
+    },
+    "sync.activity.queued" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queued to send"
+          }
+        }
+      }
+    },
+    "sync.activity.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync and activity"
+          }
+        }
+      }
+    },
+    "sync.activity.wait_recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync waits until the recording stops."
+          }
+        }
+      }
+    },
+    "sync.activity.wait_until" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The next attempt can start at %@."
+          }
+        }
+      }
+    },
     "sync.banner.conflict.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4833,6 +5350,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Held on this phone because the server's copy changed. Nothing is merged automatically."
+          }
+        }
+      }
+    },
+    "sync.banner.conflict.nothing_held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server's copy of a visit doesn't match this phone's. There is no single change to review here. Work stays saved on this phone."
           }
         }
       }
@@ -4982,6 +5510,17 @@
         }
       }
     },
+    "sync.open_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens Sync and activity"
+          }
+        }
+      }
+    },
     "sync.pill.accessibility" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5088,6 +5627,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting to retry"
+          }
+        }
+      }
+    },
+    "sync.review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
           }
         }
       }

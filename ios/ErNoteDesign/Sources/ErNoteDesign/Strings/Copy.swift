@@ -52,6 +52,55 @@ public enum Copy {
         case syncBannerSignInTitle = "sync.banner.sign_in.title"
         case syncBannerSignInMessage = "sync.banner.sign_in.message"
         case syncBannerConflictMessage = "sync.banner.conflict.message"
+        case syncBannerConflictNothingHeld = "sync.banner.conflict.nothing_held"
+        case syncReview = "sync.review"
+        case syncOpenHint = "sync.open_hint"
+        case syncActivityTitle = "sync.activity.title"
+        case syncActivityChanges = "sync.activity.changes"
+        case syncActivityQueued = "sync.activity.queued"
+        case syncActivityAwaiting = "sync.activity.awaiting"
+        case syncActivityLast = "sync.activity.last"
+        case syncActivityNever = "sync.activity.never"
+        case syncActivityNext = "sync.activity.next"
+        case syncActivityAudio = "sync.activity.audio"
+        case syncActivityAudioUpload = "sync.activity.audio.upload"
+        case syncActivityAudioTranscript = "sync.activity.audio.transcript"
+        case syncActivityAudioAttention = "sync.activity.audio.attention"
+        case syncActivityHeld = "sync.activity.held"
+        case syncActivityCheckAudio = "sync.activity.check_audio"
+        case syncActivityNow = "sync.activity.now"
+        case syncActivityWaitRecording = "sync.activity.wait_recording"
+        case syncActivityWaitUntil = "sync.activity.wait_until"
+
+        case heldTitle = "held.title"
+        case heldEarlierShift = "held.earlier_shift"
+        case heldNoRoom = "held.no_room"
+        case heldExplanation = "held.explanation"
+        case heldConsequence = "held.consequence"
+        case heldChartMessage = "held.chart_message"
+        case heldWhy = "held.why"
+        case heldDiscard = "held.discard"
+        case heldDiscardTitle = "held.discard.title"
+        case heldDiscardMessage = "held.discard.message"
+        case heldRecordingKept = "held.recording_kept"
+        case heldDoneTitle = "held.done.title"
+        case heldDoneMessage = "held.done.message"
+        case heldDiscarded = "held.discarded"
+        case heldBlocked = "held.blocked"
+        case heldPinnedBlocked = "held.pinned_blocked"
+        case heldKindRecordingStarted = "held.kind.recording_started"
+        case heldKindRecordingStopped = "held.kind.recording_stopped"
+        case heldKindDisposition = "held.kind.disposition"
+        case heldKindReviewReady = "held.kind.review_ready"
+        case heldKindSign = "held.kind.sign"
+        case heldKindOther = "held.kind.other"
+        case heldReasonSigned = "held.reason.note_signed"
+        case heldReasonEncounterOpen = "held.reason.encounter_open"
+        case heldReasonAwaitingSignOff = "held.reason.awaiting_sign_off"
+        case heldReasonEncounterNotOpen = "held.reason.encounter_not_open"
+        case heldReasonNotAwaitingReview = "held.reason.not_awaiting_review"
+        case heldReasonNotAwaitingSignOff = "held.reason.not_awaiting_sign_off"
+        case heldReasonChanged = "held.reason.changed"
 
         case audioAwaitingUpload = "audio.awaiting_upload"
         case audioAwaitingTranscript = "audio.awaiting_transcript"
@@ -68,6 +117,8 @@ public enum Copy {
         case failureGeneric = "failure.generic"
         case failureNoteSave = "failure.note_save"
         case failureProtectedStorage = "failure.protected_storage"
+        case failureHeldChange = "failure.held_change"
+        case failureChangeNotHeld = "failure.change_not_held"
 
         case recorderMicrophoneUnavailable = "recorder.microphone_unavailable"
         case recorderNotInBuild = "recorder.not_in_build"
@@ -705,6 +756,93 @@ public enum Copy {
             public static var signInTitle: String { Copy.text(.syncBannerSignInTitle) }
             public static var signInMessage: String { Copy.text(.syncBannerSignInMessage) }
             public static var conflictMessage: String { Copy.text(.syncBannerConflictMessage) }
+            /// The server refused a visit's own records, not a change this phone can list.
+            public static var conflictNothingHeld: String { Copy.text(.syncBannerConflictNothingHeld) }
+        }
+
+        public static var review: String { Copy.text(.syncReview) }
+        /// VoiceOver hint for the board's pill, whose label is only the state.
+        public static var openHint: String { Copy.text(.syncOpenHint) }
+
+        /// The Sync and activity screen (5.7.8).
+        public enum Activity {
+            public static var title: String { Copy.text(.syncActivityTitle) }
+            public static var changes: String { Copy.text(.syncActivityChanges) }
+            public static var queued: String { Copy.text(.syncActivityQueued) }
+            public static var awaiting: String { Copy.text(.syncActivityAwaiting) }
+            public static var last: String { Copy.text(.syncActivityLast) }
+            public static var never: String { Copy.text(.syncActivityNever) }
+            public static var next: String { Copy.text(.syncActivityNext) }
+            public static var audio: String { Copy.text(.syncActivityAudio) }
+            public static var audioUpload: String { Copy.text(.syncActivityAudioUpload) }
+            public static var audioTranscript: String { Copy.text(.syncActivityAudioTranscript) }
+            public static var audioAttention: String { Copy.text(.syncActivityAudioAttention) }
+            public static var held: String { Copy.text(.syncActivityHeld) }
+            public static var checkAudio: String { Copy.text(.syncActivityCheckAudio) }
+            public static var now: String { Copy.text(.syncActivityNow) }
+            public static var waitRecording: String { Copy.text(.syncActivityWaitRecording) }
+            public static func waitUntil(_ time: String) -> String {
+                String.localizedStringWithFormat(Copy.text(.syncActivityWaitUntil), time)
+            }
+        }
+    }
+
+    /// Changes the core holds because they no longer fit the server's copy of their visit.
+    public enum Held {
+        public static func title(_ patient: String) -> String { formatted(.heldTitle, patient) }
+        public static var earlierShift: String { Copy.text(.heldEarlierShift) }
+        /// A visit from an earlier shift that never had a room label.
+        public static var noRoom: String { Copy.text(.heldNoRoom) }
+        public static var explanation: String { Copy.text(.heldExplanation) }
+        public static var consequence: String { Copy.text(.heldConsequence) }
+        public static var chartMessage: String { Copy.text(.heldChartMessage) }
+        public static var why: String { Copy.text(.heldWhy) }
+        public static var discard: String { Copy.text(.heldDiscard) }
+        public static func discardTitle(_ patient: String) -> String { formatted(.heldDiscardTitle, patient) }
+        public static func discardMessage(_ change: String) -> String { formatted(.heldDiscardMessage, change) }
+        public static func discarded(_ change: String) -> String { formatted(.heldDiscarded, change) }
+        public static var recordingKept: String { Copy.text(.heldRecordingKept) }
+        public static var doneTitle: String { Copy.text(.heldDoneTitle) }
+        public static var doneMessage: String { Copy.text(.heldDoneMessage) }
+        /// Why an action on that visit is disabled, and the few words that fit a pinned caption.
+        public static func blocked(_ patient: String) -> String { formatted(.heldBlocked, patient) }
+        public static var pinnedBlocked: String { Copy.text(.heldPinnedBlocked) }
+
+        /// Every kind code the device core emits, with its words. A code this build does not
+        /// know is "Chart change".
+        public static func kind(_ code: String) -> String {
+            switch code {
+            case "recording_started": Copy.text(.heldKindRecordingStarted)
+            case "recording_stopped": Copy.text(.heldKindRecordingStopped)
+            case "lab": Copy.dataCategoryTitle(.lab)
+            case "imaging": Copy.dataCategoryTitle(.imaging)
+            case "vital": Copy.dataCategoryTitle(.vital)
+            case "medication": Copy.dataCategoryTitle(.medication)
+            case "diagnosis": Copy.dataCategoryTitle(.diagnosis)
+            case "data_reviewed": Copy.dataCategoryTitle(.dataReviewed)
+            case "disposition": Copy.text(.heldKindDisposition)
+            case "review_ready": Copy.text(.heldKindReviewReady)
+            case "sign": Copy.text(.heldKindSign)
+            default: Copy.text(.heldKindOther)
+            }
+        }
+
+        /// Every reason code, in terms of what the visit is now. It never says who changed it:
+        /// the phone doesn't know.
+        public static func reason(_ code: String) -> String {
+            switch code {
+            case "note_signed": Copy.text(.heldReasonSigned)
+            case "encounter_open": Copy.text(.heldReasonEncounterOpen)
+            case "awaiting_sign_off": Copy.text(.heldReasonAwaitingSignOff)
+            case "encounter_not_open": Copy.text(.heldReasonEncounterNotOpen)
+            case "not_awaiting_review": Copy.text(.heldReasonNotAwaitingReview)
+            case "not_awaiting_sign_off": Copy.text(.heldReasonNotAwaitingSignOff)
+            default: Copy.text(.heldReasonChanged)
+            }
+        }
+
+        private static func formatted(_ key: Key, _ value: String) -> String {
+            String(format: Copy.text(key), locale: .current, value)
         }
     }
 
@@ -713,7 +851,7 @@ public enum Copy {
     /// What went wrong and what to do next. Never a raw backend error.
     public enum Failure: CaseIterable, Sendable {
         case microphoneOff, storageLow, conflict, recovery, scope, busy, invalidInput, storage
-        case generic, noteSave, protectedStorage
+        case generic, noteSave, protectedStorage, heldChange, changeNotHeld
 
         public var message: String {
             switch self {
@@ -728,6 +866,8 @@ public enum Copy {
             case .generic: Copy.text(.failureGeneric)
             case .noteSave: Copy.text(.failureNoteSave)
             case .protectedStorage: Copy.text(.failureProtectedStorage)
+            case .heldChange: Copy.text(.failureHeldChange)
+            case .changeNotHeld: Copy.text(.failureChangeNotHeld)
             }
         }
     }

@@ -119,21 +119,24 @@ struct NotePresentation {
     ) -> String? {
         guard let patient = snapshot.patients.first(where: { $0.id == original.patientID }),
               canEdit(patient, capabilities: capabilities) else { return Copy.Note.reviewUnavailable }
-        if let block = pendingStopBlock(in: snapshot) { return block }
+        if let block = saveBlock(patient, in: snapshot) { return block }
         guard original == NoteSectionRevision(original.id, in: patient) else { return Copy.Note.editChanged }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return Copy.Note.editEmpty }
         return text == original.text ? Copy.Note.editUnchanged : nil
     }
 
-    static func pendingStopBlock(in snapshot: DeviceSnapshot) -> String? {
+    /// The core's `editable`: it saves nothing on any note while a stop is unsaved, and nothing
+    /// on this one while a change of its own is held.
+    static func saveBlock(_ patient: PatientView, in snapshot: DeviceSnapshot) -> String? {
         zip(RosterRow.rows(snapshot), snapshot.patients)
             .first { $0.1.recorder == .pendingStop }.map { Copy.SwitchPatient.stopping($0.0.label) }
+            ?? HeldChangesPresentation.block(patient, in: snapshot)
     }
 
-    /// Mirror review_ready and the device-wide edit lock. Only the current MDM counts.
+    /// Mirror review_ready and the core's edit lock. Only the current MDM counts.
     static func reviewBlock(_ patient: PatientView, in snapshot: DeviceSnapshot) -> String? {
         guard patient.phase == .finalizing else { return Copy.Note.reviewUnavailable }
-        if let block = pendingStopBlock(in: snapshot) { return block }
+        if let block = saveBlock(patient, in: snapshot) { return block }
         guard hasDraft(patient) else { return Copy.Note.reviewNeedsMDM }
         if let open = patient.encounters.first(where: { $0.stoppedAtMs == nil }) {
             return Copy.Note.reviewOpen(Copy.Overview.encounter(open.number))

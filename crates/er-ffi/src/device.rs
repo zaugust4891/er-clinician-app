@@ -459,7 +459,7 @@ impl ErDevice {
 /// 4: the platform recorder and recording commands (Step 4).
 #[uniffi::export]
 pub fn device_interface_version() -> Result<u32, FfiError> {
-    ffi_guard(|| Ok(6))
+    ffi_guard(|| Ok(7))
 }
 
 impl From<DeviceError> for FfiError {
@@ -999,16 +999,35 @@ impl ErDevice {
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct SyncConflictDto {
     pub event_id: String,
+    pub patient_id: String,
+    pub room: Option<String>,
+    pub complaint: String,
+    pub kind: String,
+    pub summary: Option<String>,
+    pub occurred_at_ms: i64,
     pub reason: String,
+    pub can_discard: bool,
+}
+impl From<er_device::ConflictView> for SyncConflictDto {
+    fn from(v: er_device::ConflictView) -> Self {
+        Self {
+            event_id: v.event_id,
+            patient_id: v.patient_id,
+            room: v.room,
+            complaint: v.complaint,
+            kind: v.kind,
+            summary: v.summary,
+            occurred_at_ms: v.occurred_at_ms,
+            reason: v.reason,
+            can_discard: v.can_discard,
+        }
+    }
 }
 #[uniffi::export]
 impl ErDevice {
-    pub fn sync_conflicts(&self, patient_id: String) -> Result<Vec<SyncConflictDto>, FfiError> {
-        self.call(false, move |c| {
-            Ok(c.sync_conflicts(er_device::core::id(&patient_id)?)?
-                .into_iter()
-                .map(|(event_id, reason)| SyncConflictDto { event_id, reason })
-                .collect())
+    pub fn sync_conflicts(&self) -> Result<Vec<SyncConflictDto>, FfiError> {
+        self.call(false, |c| {
+            Ok(c.sync_conflicts()?.into_iter().map(Into::into).collect())
         })
     }
 }

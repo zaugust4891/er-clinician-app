@@ -487,3 +487,76 @@ fn local_audio_is_deleted_only_after_the_server_transcript_arrives() {
     let view = core.audio_status().unwrap();
     assert_eq!((view.awaiting_transcript, view.processed), (0, 1));
 }
+
+/// A phone that recorded offline, then read back a note signed without that recording.
+/// Both halves of the recording are held.
+fn held_recording(core: &mut DeviceCore, recorder: &Recorder) -> (Uuid, Uuid) {
+    use crate::sync::Answer;
+    use er_api::{EventDown, EventsPage};
+    use er_domain::{CaptureMode, NoteEvent};
+    let t0 = now() - 30 * MIN;
+    let p = ready(core, t0);
+    core.start_capture(p, t0).unwrap();
+    let segment = recorder.segment();
+    recorder.trailing(t0, t0 + MIN);
+    core.pause(p, t0 + MIN, "user_pause".into()).unwrap();
+    core.bind_sync(er_store::sync::SyncBinding {
+        origin: "https://example.invalid".into(),
+        organization: Uuid::now_v7(),
+        clinician: Uuid::now_v7(),
+    })
+    .unwrap();
+    let other = Uuid::now_v7();
+    let events = [
+        NoteEvent::audio_started(p, other, CaptureMode::Dictation),
+        NoteEvent::audio_stopped(p, other),
+        NoteEvent::mdm_generated(p, "Synthetic MDM".into(), vec![other]),
+        NoteEvent::trigger_mdm(p),
+        NoteEvent::review_ready(p),
+        NoteEvent::sign(p),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, event)| EventDown {
+        sequence_id: i as u64 + 1,
+        event_id: Uuid::now_v7(),
+        occurred_at: event.clinical_occurred_at(),
+        event,
+    })
+    .collect();
+    core.accept_sync_answer(Answer::Page(
+        p,
+        0,
+        EventsPage {
+            events,
+            has_more: false,
+        },
+    ))
+    .unwrap();
+    (p, segment)
+}
+
+/// The segment stays in the capture audit, and the server refuses an audit naming a segment it
+/// never received. A discard would leave this visit refused on every sync, so it isn't offered.
+#[test]
+fn a_held_recording_is_listed_but_cannot_be_discarded() {
+    let db = TestDb::new();
+    let recorder = Recorder::default();
+    let mut core = DeviceCore::open_with_capture(db.config(), recorder.adapter()).unwrap();
+    let (p, segment) = held_recording(&mut core, &recorder);
+    let held = core.sync_conflicts().unwrap();
+    assert_eq!(
+        held.iter().map(|c| c.kind.as_str()).collect::<Vec<_>>(),
+        ["recording_started", "recording_stopped"]
+    );
+    for change in &held {
+        assert_eq!(change.reason, "note_signed");
+        assert!(!change.can_discard);
+        assert_eq!(
+            core.discard_sync_conflict(p, core::id(&change.event_id).unwrap()),
+            Err(DeviceError::InvalidState)
+        );
+    }
+    assert_eq!(core.sync_view().unwrap().conflicts, 2);
+    assert!(!core.audio_rows_for_test(segment).is_empty());
+}

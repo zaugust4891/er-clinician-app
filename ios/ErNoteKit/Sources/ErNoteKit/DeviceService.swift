@@ -262,8 +262,47 @@ public struct SyncPresentation: Equatable, Sendable {
     // The words for each status code live in the strings table: ErNoteDesign `Copy.syncStatus`.
 }
 
+/// A change saved on this phone that no longer fits the server's copy of its visit. The core
+/// holds it out of the note and out of the queue until the clinician discards it.
+///
+/// The visit can belong to a shift that has ended, so it carries its own room and complaint.
+public struct SyncConflict: Identifiable, Equatable, Sendable {
+    /// The held event.
+    public let id: UUID
+    public let patientID: UUID
+    /// Empty when the visit has no room label.
+    public let room: String
+    public let complaint: String
+    /// What the change was, as a fixed code. The words live in ErNoteDesign `Copy.Held`.
+    public let kind: String
+    /// A chart entry's line as the note would have shown it. Nil for anything else.
+    public let summary: String?
+    public let occurredAt: Date
+    /// Why it no longer fits, as a fixed code.
+    public let reason: String
+    /// False for a recording: discarding part of one would stop the visit's audio uploading.
+    public let canDiscard: Bool
+
+    public init(
+        id: UUID, patientID: UUID, room: String, complaint: String, kind: String, summary: String? = nil,
+        occurredAt: Date, reason: String, canDiscard: Bool = true
+    ) {
+        self.id = id
+        self.patientID = patientID
+        self.room = room
+        self.complaint = complaint
+        self.kind = kind
+        self.summary = summary
+        self.occurredAt = occurredAt
+        self.reason = reason
+        self.canDiscard = canDiscard
+    }
+}
+
 public struct DeviceSnapshot: Equatable, Sendable {
     public var sync: SyncPresentation
+    /// Every held change on this phone: the ones `sync.conflicts` counts.
+    public var conflicts: [SyncConflict]
     public var shiftID: UUID?
     public var selectedPatientID: UUID?
     public var patients: [PatientView]
@@ -274,9 +313,10 @@ public struct DeviceSnapshot: Equatable, Sendable {
     public init(
         sync: SyncPresentation = SyncPresentation(), shiftID: UUID? = nil, selectedPatientID: UUID? = nil,
         patients: [PatientView] = [], preferences: [SavedPreference] = [], revision: UInt64 = 0,
-        audio: AudioPresentation = AudioPresentation()
+        audio: AudioPresentation = AudioPresentation(), conflicts: [SyncConflict] = []
     ) {
         self.sync = sync
+        self.conflicts = conflicts
         self.shiftID = shiftID
         self.selectedPatientID = selectedPatientID
         self.patients = patients
@@ -293,6 +333,8 @@ public enum DeviceServiceError: Error, Equatable {
     case microphoneUnavailable
     /// The phone is nearly full, so recording didn't start (`StorageCheck`).
     case storageLow
+    /// The held change was already resolved, so there was nothing to discard.
+    case changeNotHeld
 }
 
 /// SwiftUI consumes views and commands through this boundary.
@@ -321,7 +363,8 @@ public protocol DeviceService: AnyObject {
     func reviewReady(for id: UUID) async throws
     func sign(for id: UUID, expectedVersion: UInt64) async throws
     func exportNote(for id: UUID) async throws -> String
-    func syncConflicts(for id: UUID) async throws -> [SyncConflictDto]
+    /// Drops one held change (`DeviceSnapshot.conflicts`) for good. It is never sent or added
+    /// to the note.
     func discardSyncConflict(eventID: UUID, for id: UUID) async throws
     func definitionVersions(for id: UUID) async throws -> [DefinitionDto]
     func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID
@@ -378,7 +421,6 @@ public extension DeviceService {
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func sign(for id: UUID, expectedVersion: UInt64) async throws { throw DeviceServiceError.unavailable }
     func exportNote(for id: UUID) async throws -> String { throw DeviceServiceError.unavailable }
-    func syncConflicts(for id: UUID) async throws -> [SyncConflictDto] { throw DeviceServiceError.unavailable }
     func discardSyncConflict(eventID: UUID, for id: UUID) async throws { throw DeviceServiceError.unavailable }
     func definitionVersions(for id: UUID) async throws -> [DefinitionDto] { throw DeviceServiceError.unavailable }
     func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID { throw DeviceServiceError.unavailable }

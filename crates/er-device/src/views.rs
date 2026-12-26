@@ -67,6 +67,24 @@ pub struct NoteView {
     pub recovery_required: bool,
     pub manual_draft: Option<String>,
 }
+/// One pending change the synchronized note refused. It is out of the note and out of the
+/// queue until the clinician discards it. Room and complaint come along because the visit may
+/// belong to a shift that has ended, which `DeviceView` does not list.
+#[derive(Clone, Debug)]
+pub struct ConflictView {
+    pub event_id: String,
+    pub patient_id: String,
+    pub room: Option<String>,
+    pub complaint: String,
+    /// A fixed code, such as `lab` or `sign`. The app has the words.
+    pub kind: String,
+    /// The clinician's own entry in the note's wording. None when the kind says it all.
+    pub summary: Option<String>,
+    pub occurred_at_ms: i64,
+    /// Why it no longer fits, as a fixed code from `pending_refusal`.
+    pub reason: String,
+    pub can_discard: bool,
+}
 #[derive(Clone, Debug)]
 pub struct ContextView {
     pub id: String,

@@ -1008,6 +1008,112 @@ fn downloaded_signing_blocks_pending_local_edits_before_upload() {
         c.record_data_reviewed(p, "must fail".into(), now()),
         Err(DeviceError::Conflict)
     );
+
+    // Still counted after the shift ends, so it must still be listed and discardable.
+    c.end_shift(now()).unwrap();
+    assert!(c.view().patients.is_empty());
+    let held = c.sync_conflicts().unwrap();
+    assert_eq!(held.len(), 1);
+    let change = &held[0];
+    assert_eq!(change.patient_id, p.to_string());
+    assert_eq!(change.room.as_deref(), Some("4"));
+    assert_eq!(change.kind, "data_reviewed");
+    assert_eq!(change.summary.as_deref(), Some("offline change"));
+    assert_eq!(change.reason, "note_signed");
+    assert!(change.can_discard);
+    let event = Uuid::parse_str(&change.event_id).unwrap();
+    c.discard_sync_conflict(p, event).unwrap();
+    assert!(c.sync_conflicts().unwrap().is_empty());
+    assert_eq!(c.sync_view().unwrap().conflicts, 0);
+    assert!(c.note_view(p).unwrap().data_reviewed.is_empty());
+    assert_eq!(
+        c.discard_sync_conflict(p, event),
+        Err(DeviceError::Conflict)
+    );
+}
+
+#[test]
+fn a_held_change_says_what_it_was_and_why_it_no_longer_fits() {
+    use crate::sync::Answer;
+    use er_api::{EventDown, EventsPage};
+    use er_domain::NoteEvent;
+    let db = TestDb::new();
+    let mut c = DeviceCore::open(db.config()).unwrap();
+    c.start_shift(now()).unwrap();
+    let p = patient(&mut c, "4");
+    c.bind_sync(er_store::sync::SyncBinding {
+        origin: "https://example.invalid".into(),
+        organization: Uuid::now_v7(),
+        clinician: Uuid::now_v7(),
+    })
+    .unwrap();
+    let page = |cursor: u64, events: Vec<NoteEvent>| {
+        Answer::Page(
+            p,
+            cursor,
+            EventsPage {
+                events: events
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, event)| EventDown {
+                        sequence_id: cursor + i as u64 + 1,
+                        event_id: Uuid::now_v7(),
+                        occurred_at: event.clinical_occurred_at(),
+                        event,
+                    })
+                    .collect(),
+                has_more: false,
+            },
+        )
+    };
+    let first = Uuid::now_v7();
+    c.accept_sync_answer(page(
+        0,
+        vec![
+            NoteEvent::audio_started(p, first, er_domain::CaptureMode::Dictation),
+            NoteEvent::audio_stopped(p, first),
+            NoteEvent::transcript_ready(p, first, "Synthetic transcript".into(), Utc::now()),
+            NoteEvent::mdm_generated(p, "Synthetic MDM".into(), vec![first]),
+            NoteEvent::trigger_mdm(p),
+        ],
+    ))
+    .unwrap();
+    // Reviewed and signed offline, while the visit was reopened elsewhere.
+    c.review_ready(p, now()).unwrap();
+    let version = c.note_view(p).unwrap().projection_version;
+    c.sign(p, version, now()).unwrap();
+    c.accept_sync_answer(page(
+        5,
+        vec![NoteEvent::audio_started(
+            p,
+            Uuid::now_v7(),
+            er_domain::CaptureMode::Dictation,
+        )],
+    ))
+    .unwrap();
+    let held: Vec<_> = c
+        .sync_conflicts()
+        .unwrap()
+        .into_iter()
+        .map(|h| (h.kind, h.summary, h.reason, h.can_discard))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            (
+                "review_ready".into(),
+                None,
+                "not_awaiting_review".into(),
+                true
+            ),
+            ("sign".into(), None, "not_awaiting_sign_off".into(), true),
+        ]
+    );
+    assert_eq!(
+        c.note_view(p).unwrap().phase,
+        ClinicalPhase::Encountering,
+        "the held signature never signed the note"
+    );
 }
 
 #[test]

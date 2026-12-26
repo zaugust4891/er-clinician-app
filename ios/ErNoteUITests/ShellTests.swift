@@ -2853,4 +2853,156 @@ final class ShellTests: XCTestCase {
             }
         }
     }
+
+    // MARK: Sync and activity, held changes (5.7.8)
+
+    /// A dialog drawn as a popover has no Cancel button. A tap outside it cancels.
+    @MainActor
+    private func cancelDialog(_ app: XCUIApplication, confirm: XCUIElement) {
+        if app.buttons["Cancel"].exists {
+            app.buttons["Cancel"].tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testHeldChangeIsReviewedAndDiscardedWhileAnotherPatientRecords() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "syncAttention", "-appearancePreference", "light"]
+        app.launch()
+        let review = app.buttons["Review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        captureBoard("Board, held changes light")
+        review.tap()
+        let activity = app.navigationBars["Sync and activity"]
+        XCTAssertTrue(activity.waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        captureBoard("Sync and activity light")
+        goBack(app)
+
+        // The pill leads to the same screen.
+        let pill = app.buttons["syncStatus"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(pill.frame.height, 44)
+        pill.tap()
+        XCTAssertTrue(activity.waitForExistence(timeout: 5))
+        let visits = app.buttons.matching(identifier: "heldVisit")
+        XCTAssertEqual(visits.count, 2)
+        XCTAssertTrue(visits.element(boundBy: 0).label.contains("RM 3 · Abdominal pain"))
+
+        // A visit from an earlier shift. Its recording says why it stays; only the lab can go.
+        visits.element(boundBy: 1).tap()
+        XCTAssertTrue(app.navigationBars["RM 9 · Held changes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["From an earlier shift"].exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "Discard this change").count, 1)
+        captureBoard("Held changes, earlier shift light")
+        goBack(app)
+
+        visits.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["RM 3 · Held changes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "This note is no longer a draft awaiting review.").exists)
+        captureBoard("Held changes light")
+        let discard = app.buttons["Discard this change"]
+        discard.tap()
+        let confirm = app.buttons["Discard"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Discard this change from RM 3?").exists)
+        captureBoard("Discard confirmation light")
+        cancelDialog(app, confirm: confirm)
+        XCTAssertTrue(discard.exists, "cancelling keeps the change")
+        discard.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(element(app, containing: "No held changes on this visit").waitForExistence(timeout: 5))
+        XCTAssertFalse(discard.exists)
+        XCTAssertTrue(app.navigationBars["RM 3 · Held changes"].exists, "the screen still says whose it is")
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        captureBoard("Held changes resolved light")
+        goBack(app)
+        XCTAssertTrue(activity.waitForExistence(timeout: 5))
+        XCTAssertEqual(visits.count, 1)
+    }
+
+    @MainActor
+    func testAChartWithAHeldChangeSaysWhyItCannotBeSigned() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "syncAttention", "-appearancePreference", "dark"]
+        app.launch()
+        let rows = app.buttons.matching(identifier: "patientRow")
+        XCTAssertTrue(rows.element(boundBy: 3).waitForExistence(timeout: 10))
+        rows.element(boundBy: 3).tap()
+        XCTAssertTrue(app.navigationBars["RM 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "1 change needs review").exists)
+        XCTAssertFalse(app.buttons["Sign"].isEnabled)
+        XCTAssertTrue(element(app, containing: "Review the held change on RM 3 first.").exists)
+        captureBoard("Chart with a held change dark")
+        app.buttons["Review"].tap()
+        XCTAssertTrue(app.navigationBars["RM 3 · Held changes"].waitForExistence(timeout: 5))
+        captureBoard("Held changes dark")
+        app.buttons["Discard this change"].tap()
+        let confirm = app.buttons["Discard"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(element(app, containing: "No held changes on this visit").waitForExistence(timeout: 5))
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["RM 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sign"].isEnabled)
+        goBack(app)
+        app.buttons["syncStatus"].tap()
+        XCTAssertTrue(app.navigationBars["Sync and activity"].waitForExistence(timeout: 5))
+        captureBoard("Sync and activity dark")
+        app.buttons["audioIssue"].tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Encounter 1").waitForExistence(timeout: 5))
+        captureBoard("Audio to check dark")
+    }
+
+    /// Apart from the flow, because a text-size sweep leaves button titles in capitals. The strip's
+    /// own Dynamic Type findings are open in 5.10.2; the largest-size test shows these screens.
+    @MainActor
+    func testSyncScreensAccessibility() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "syncAttention", "-appearancePreference", "light"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Review"].waitForExistence(timeout: 10))
+        app.buttons["Review"].tap()
+        XCTAssertTrue(app.navigationBars["Sync and activity"].waitForExistence(timeout: 5))
+        try auditLiveRecorder(app)
+        app.buttons.matching(identifier: "heldVisit").element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["RM 3 · Held changes"].waitForExistence(timeout: 5))
+        try auditLiveRecorder(app)
+    }
+
+    @MainActor
+    func testHeldChangeAtTheLargestTextSize() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "syncConflict", "-appearancePreference", "light",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["Review"].waitForExistence(timeout: 10))
+        captureBoard("Board, held change, accessibility 5")
+        app.buttons["Review"].tap()
+        XCTAssertTrue(app.navigationBars["Sync and activity"].waitForExistence(timeout: 5))
+        captureBoard("Sync and activity, accessibility 5")
+        let visit = app.buttons["heldVisit"]
+        for _ in 0..<6 where !visit.isHittable { app.swipeUp() }
+        visit.tap()
+        let discard = app.buttons["Discard this change"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        captureBoard("Held changes, accessibility 5")
+        for _ in 0..<8 where !discard.isHittable { app.swipeUp() }
+        XCTAssertTrue(element(app, containing: "Synthetic outside CT report reviewed").exists)
+        captureBoard("Discard button, accessibility 5")
+        discard.tap()
+        let confirm = app.buttons["Discard"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        captureBoard("Discard confirmation, accessibility 5")
+        confirm.tap()
+        XCTAssertTrue(element(app, containing: "No held changes on this visit").waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+    }
 }

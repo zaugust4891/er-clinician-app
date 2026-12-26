@@ -125,6 +125,7 @@ struct WorkspaceDock: Equatable {
             for row in RosterRow.rows(snapshot) {
                 if reason == Copy.SwitchPatient.stopping(row.label) { return Copy.SwitchPatient.pinnedStopping(row.label) }
                 if reason == Copy.SwitchPatient.recover(row.label) { return Copy.SwitchPatient.pinnedRecover(row.label) }
+                if reason == Copy.Held.blocked(row.label) { return Copy.Held.pinnedBlocked }
             }
             return reason
         }

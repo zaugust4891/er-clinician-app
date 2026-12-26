@@ -54,10 +54,8 @@ struct BoardPresentation {
          synchronizing: Bool = false, now: Date = .now) {
         self.starting = starting
         canConfigureConnection = availability == .localCore
-        // Both manual entry points obey the core's sync_can_connect guards.
-        let recording = snapshot.patients.contains { $0.recorder == .recording || $0.recorder == .pendingStop }
-        let waiting = snapshot.sync.retryAt.map { $0 > now } ?? false
-        canSynchronize = canConfigureConnection && capabilities.sync && !synchronizing && !recording && !waiting
+        canSynchronize = canConfigureConnection && capabilities.sync && !synchronizing
+            && SyncActivityPresentation.syncBlock(snapshot, now: now) == nil
         sync = SyncSummary(snapshot, canSynchronize: canSynchronize, now: now)
         canEndShift = snapshot.shiftID != nil
         guard snapshot.shiftID != nil else {

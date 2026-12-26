@@ -54,12 +54,15 @@ final class BridgeSmokeTests: XCTestCase {
         XCTAssertEqual(reopened.snapshot.patients[0].dataReviewed, ["Synthetic review"])
         XCTAssertEqual(reopened.snapshot.patients[0].dispositionKind, "ama")
         XCTAssertNotNil(reopened.snapshot.patients[0].disposition)
-        let conflicts = try await reopened.syncConflicts(for: first)
-        XCTAssertTrue(conflicts.isEmpty)
+        XCTAssertTrue(reopened.snapshot.conflicts.isEmpty)
+        do {
+            try await reopened.discardSyncConflict(eventID: UUID(), for: first)
+            XCTFail("A change that is not held cannot be discarded")
+        } catch FfiError.Conflict {}
         XCTAssertFalse(reopened.capabilities.recording)
         XCTAssertFalse(reopened.capabilities.mdmRequest)
         try await reopened.close()
-        XCTAssertEqual(try deviceInterfaceVersion(), 6)
+        XCTAssertEqual(try deviceInterfaceVersion(), 7)
     }
 
     /// 5.7.7: the text the clinician pastes, from the real core. The core exports in any phase,

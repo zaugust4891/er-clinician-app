@@ -154,6 +154,7 @@ struct WorkspaceView: View {
                     },
                     editContext: { router.sheet = .clinicalEntry(id, editing: $0) },
                     switchPatient: { router.sheet = .switchPatient },
+                    reviewHeld: { router.path.append(.heldChanges(id)) },
                     showRecorder: { router.showRecorder(id) }
                 )
             }
@@ -174,6 +175,10 @@ struct WorkspaceView: View {
             PreferencesView(model: model, router: router)
         case .closeout:
             CloseoutView(model: model)
+        case .sync:
+            SyncActivityView(model: model) { router.path.append($0) }
+        case .heldChanges(let id):
+            HeldChangesView(model: model, patientID: id)
         #if DEBUG
         case .connection:
             DevelopmentConnectionView(connection: connection, model: model)

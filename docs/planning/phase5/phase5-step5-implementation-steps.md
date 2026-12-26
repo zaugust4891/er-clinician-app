@@ -681,8 +681,8 @@ share PatientRow, PhaseBadge and the pipeline bar, and they are the entry to eve
   means work remains and does not imply a transfer is running. **Try again** appears only for
   offline and network-blocked. Both manual sync actions require a configured core, no recording
   or pending stop, no manual sync in progress, and an elapsed retry delay (`retryAtMs`). The
-  sign-in and conflict banners state the next step in words; sign-in arrives in 5.9 and
-  conflict review in 5.7.8. Until 5.7.8 the pill is a label, not a link. `rejected`,
+  sign-in banner states the next step in words until 5.9. Since 5.7.8 the conflict banner
+  offers **Review** and the pill opens Sync and activity. `rejected`,
   `missing_on_server` and the rate-limit codes keep the pill and a detail line, with no
   banner. VoiceOver announces a change of status, not each count. The sync strings, including
   the old board literals, are now in the String Catalog. New fixtures: `networkBlocked`,
@@ -767,8 +767,8 @@ frame and the action rules come first so those substeps only fill it in.
     to sign** (5.7).
   - A note with an encounter still open elsewhere cannot be recorded. Before this task the
     switch sheet offered it, and the refusal came after the other recording had stopped.
-  - The snapshot counts sync conflicts for the whole device, so a conflict on one patient is
-    not a disabled reason yet. The core still refuses the edit. Conflict review is 5.7.8.
+  - A held change on this visit disables the actions the core would refuse, with its reason
+    (since 5.7.8).
   - **Open for path D:** a patient with chart data and no recording stays Registered, and both
     the core and the worker accept an MDM request only from Idle. The dock therefore offers
     **Record** and **Add data** there. Step 7A has to allow the request before path D can work.
@@ -1370,11 +1370,21 @@ and the document reader — with derived documents, which follow immediately.
     on iPhone 17e Simulator. Full regression deferred to the 5.7 gate.
   - **For the gate.** ErNoteDesign has not built for watchOS since 5.7.4: `NoteSectionCard`
     uses `DisclosureGroup`. `check-apple-shell.sh` stops there.
-- [ ] **5.7.8 — Sync and activity, and conflict review** (Claude). The sync screen: queued
-  counts, last successful sync, audio waiting to upload or transcribe, items needing attention.
-  Conflict review per patient from `syncConflicts`: what the pending change was, why it no
-  longer fits, and **Discard this change** (`discardSyncConflict`) with a confirmation. Nothing
-  is merged automatically.
+- [x] **5.7.8 — Sync and activity, and conflict review.** The board's sync pill now opens
+  **Sync and activity**: queued and unconfirmed changes, last successful sync, audio waiting to
+  upload or transcribe, and links to encounters whose audio needs checking. **Sync now** says why
+  it is waiting. Each visit with held changes opens its own review: what the change was, when, and
+  why it no longer fits. **Discard this change** confirms first, naming the visit and the change.
+  Nothing is merged automatically.
+  - The device core (bridge interface version 7) now lists every held change on the phone with its
+    kind, text and reason, including visits from ended shifts, which it already counted.
+  - Closes the 5.4.1 gap: a held change disables edits, recording, consent and signing on its own
+    visit, with the reason, and the chart links to the review. Pause is never blocked.
+  - **Open: a held recording can't be discarded.** The segment stays in the visit's capture audit,
+    so the server would refuse the audit (`audit_segment_mismatch`) and the visit's audio would
+    never upload. The core refuses the discard and the screen says so. The visit stays held until
+    the core can also retire the segment.
+  - **Tests.** @@TESTS@@
 - [ ] **5.7.9 — Tests** (Claude). Hosted tests for the note and sign presenters. UI tests for
   **path E** (result review, on fixtures) and, once 7A is wired, **path A** end to end against
   the local server with mock providers.

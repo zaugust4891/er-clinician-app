@@ -9,6 +9,7 @@ import ErNoteKit
 /// The locks follow the core's own refusals (`set_consent`, `set_mode`, `editable`):
 /// - A signed note fixes both.
 /// - An unsaved stop on any note fixes both, because the core saves nothing else until it lands.
+/// - A held change on this visit fixes both until it is reviewed.
 /// - An interrupted recording fixes both for that patient until it is recovered.
 /// - A running recording fixes only its own patient's mode. Other patients can be prepared.
 ///
@@ -58,7 +59,7 @@ struct ConsentPresentation: Equatable {
         } else if let stopping {
             consentLock = Copy.SwitchPatient.stopping(stopping)
         } else {
-            consentLock = nil
+            consentLock = HeldChangesPresentation.block(patient, in: snapshot)
         }
         if signed {
             modeLock = Copy.Recorder.signedHint
@@ -69,7 +70,7 @@ struct ConsentPresentation: Equatable {
         } else if patient.recorder == .recording {
             modeLock = Copy.Mode.lockedRecording(label)
         } else {
-            modeLock = nil
+            modeLock = HeldChangesPresentation.block(patient, in: snapshot)
         }
         pauses = patient.recorder == .recording ? label : nil
         offersSolo = consent != .granted && mode == .ambient && modeLock == nil

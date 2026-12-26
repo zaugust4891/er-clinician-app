@@ -13,7 +13,7 @@ struct NoteTab: View {
     var body: some View {
         let note = NotePresentation(patient)
         let comparison = NotePresentation.Comparison(patient, capabilities: model.capabilities)
-        let canEdit = !model.snapshot.patients.contains { $0.recorder == .pendingStop }
+        let canEdit = NotePresentation.saveBlock(patient, in: model.snapshot) == nil
         VStack(alignment: .leading, spacing: Metrics.Space.md) {
             if patient.phase == .signed {
                 SignatureReceipt(confirmed: patient.signatureConfirmed)

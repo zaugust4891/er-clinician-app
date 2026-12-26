@@ -692,7 +692,7 @@ public protocol ErDeviceProtocol: AnyObject, Sendable {
 
     func startShift(atMs: Int64) throws  -> String
 
-    func syncConflicts(patientId: String) throws  -> [SyncConflictDto]
+    func syncConflicts() throws  -> [SyncConflictDto]
 
     func syncNow(config: SyncConfigDto, tokens: AccessTokenSource) throws  -> SyncStatusDto
 
@@ -1140,12 +1140,11 @@ open func startShift(atMs: Int64)throws  -> String  {
 })
 }
 
-open func syncConflicts(patientId: String)throws  -> [SyncConflictDto]  {
+open func syncConflicts()throws  -> [SyncConflictDto]  {
     return try  FfiConverterSequenceTypeSyncConflictDto.lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
         uniffiCallStatus in
     uniffi_er_ffi_fn_method_erdevice_sync_conflicts(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(patientId),uniffiCallStatus
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -2478,13 +2477,27 @@ public func FfiConverterTypeSyncConfigDto_lower(_ value: SyncConfigDto) -> RustB
 
 public struct SyncConflictDto: Equatable, Hashable {
     public let eventId: String
+    public let patientId: String
+    public let room: String?
+    public let complaint: String
+    public let kind: String
+    public let summary: String?
+    public let occurredAtMs: Int64
     public let reason: String
+    public let canDiscard: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(eventId: String, reason: String) {
+    public init(eventId: String, patientId: String, room: String?, complaint: String, kind: String, summary: String?, occurredAtMs: Int64, reason: String, canDiscard: Bool) {
         self.eventId = eventId
+        self.patientId = patientId
+        self.room = room
+        self.complaint = complaint
+        self.kind = kind
+        self.summary = summary
+        self.occurredAtMs = occurredAtMs
         self.reason = reason
+        self.canDiscard = canDiscard
     }
 
 
@@ -2504,13 +2517,27 @@ public struct FfiConverterTypeSyncConflictDto: FfiConverterRustBuffer {
         return
             try SyncConflictDto(
                 eventId: FfiConverterString.read(from: &buf),
-                reason: FfiConverterString.read(from: &buf)
+                patientId: FfiConverterString.read(from: &buf),
+                room: FfiConverterOptionString.read(from: &buf),
+                complaint: FfiConverterString.read(from: &buf),
+                kind: FfiConverterString.read(from: &buf),
+                summary: FfiConverterOptionString.read(from: &buf),
+                occurredAtMs: FfiConverterInt64.read(from: &buf),
+                reason: FfiConverterString.read(from: &buf),
+                canDiscard: FfiConverterBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: SyncConflictDto, into buf: inout [UInt8]) {
         FfiConverterString.write(value.eventId, into: &buf)
+        FfiConverterString.write(value.patientId, into: &buf)
+        FfiConverterOptionString.write(value.room, into: &buf)
+        FfiConverterString.write(value.complaint, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.summary, into: &buf)
+        FfiConverterInt64.write(value.occurredAtMs, into: &buf)
         FfiConverterString.write(value.reason, into: &buf)
+        FfiConverterBool.write(value.canDiscard, into: &buf)
     }
 }
 
@@ -4644,7 +4671,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_er_ffi_checksum_method_erdevice_start_shift() != 33229) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_er_ffi_checksum_method_erdevice_sync_conflicts() != 516) {
+    if (uniffi_er_ffi_checksum_method_erdevice_sync_conflicts() != 41170) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_sync_now() != 17423) {

@@ -63,6 +63,8 @@ final class SyncSummaryTests: XCTestCase {
         XCTAssertEqual(summary("conflict", conflicts: 3).banner?.title, "3 changes need review")
         // A 409 can be recorded before the delivery counts catch up.
         XCTAssertEqual(summary("conflict").banner?.title, Copy.syncStatus("conflict"))
+        XCTAssertEqual(summary("conflict").banner?.message, Copy.Sync.Banner.conflictNothingHeld)
+        XCTAssertEqual(summary("conflict", conflicts: 3).banner?.message, Copy.Sync.Banner.conflictMessage)
         XCTAssertEqual(summary("rejected", queued: 1).detail, "\(Copy.syncStatus("rejected")) · 1 change queued")
     }
 

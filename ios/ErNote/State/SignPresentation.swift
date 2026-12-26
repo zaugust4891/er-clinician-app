@@ -20,12 +20,13 @@ struct SignPresentation {
     let state: State
     let version: UInt64
     let sources: [Source]
-    let stopping: String?
+    /// An unsaved stop or a held change: the core would refuse the signature.
+    let saveBlock: String?
 
     init(patientID: UUID, version: UInt64, in snapshot: DeviceSnapshot) {
         let patient = snapshot.patients.first { $0.id == patientID }
         self.version = patient?.noteVersion ?? version
-        stopping = NotePresentation.pendingStopBlock(in: snapshot)
+        saveBlock = patient.flatMap { NotePresentation.saveBlock($0, in: snapshot) }
         guard let patient else {
             state = .unavailable(Copy.Sign.unavailable)
             sources = []
@@ -55,6 +56,6 @@ struct SignPresentation {
 
     func block(attested: Bool) -> String? {
         guard state == .ready else { return Copy.Sign.unavailable }
-        return stopping ?? (attested ? nil : Copy.Sign.confirm)
+        return saveBlock ?? (attested ? nil : Copy.Sign.confirm)
     }
 }

@@ -155,8 +155,13 @@ async fn server_order_precedes_pending_tail_and_snapshots_are_disabled() {
     r.mark_sync_conflict(local, "remote_state_changed").unwrap();
     assert_eq!(r.delivery_counts(p).unwrap().conflicts, 1);
     assert_eq!(r.get_events(p).await.unwrap().len(), 1);
+    let held = r.sync_conflicts(p).unwrap();
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].0.event_id, local);
+    assert_eq!(held[0].1, "remote_state_changed");
     r.discard_sync_conflict(p, local).unwrap();
     assert_eq!(r.delivery_counts(p).unwrap().conflicts, 0);
+    assert!(r.sync_conflicts(p).unwrap().is_empty());
 }
 
 #[tokio::test]

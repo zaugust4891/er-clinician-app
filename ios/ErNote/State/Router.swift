@@ -9,7 +9,9 @@ final class Router: ObservableObject {
         /// That visit's record screen, above their chart.
         case recorder(UUID)
         case encounter(UUID, encounterID: String)
-        case preferences, closeout
+        case preferences, closeout, sync
+        /// One visit's held changes. The visit can be from an earlier shift.
+        case heldChanges(UUID)
         #if DEBUG
         case connection
         #endif

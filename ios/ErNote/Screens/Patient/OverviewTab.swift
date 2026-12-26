@@ -162,7 +162,7 @@ private func workspacePreview(
         PatientWorkspace(
             model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
             tab: .constant(tab), openConsent: {}, addData: {}, setDisposition: {}, reviewNote: {}, signNote: {},
-            exportNote: {}, compareMDM: { _ in }, editContext: { _ in }, switchPatient: {}, showRecorder: {}
+            exportNote: {}, compareMDM: { _ in }, editContext: { _ in }, switchPatient: {}, reviewHeld: {}, showRecorder: {}
         )
         .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
     }
@@ -187,6 +187,7 @@ private func workspacePreview(
 #Preview("Interrupted") { workspacePreview(.interrupted, at: 0) }
 #Preview("Stopping") { workspacePreview(.stopping, at: 1) }
 #Preview("Offline") { workspacePreview(.offlineQueue, at: 1) }
+#Preview("Held change") { workspacePreview(.syncAttention, at: 3) }
 #Preview("No recorder") { workspacePreview(at: 1, capabilities: DeviceCapabilities()) }
 #Preview("Chart data") { workspacePreview(.chartData, at: 1, tab: .chart) }
 #Preview("Note") { workspacePreview(at: 2, tab: .note) }
