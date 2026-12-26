@@ -7,6 +7,38 @@ fn repo() -> SqliteRepository {
     r
 }
 #[tokio::test]
+async fn signature_confirmation_requires_read_back_for_this_visit() {
+    let r = repo();
+    let patient = Uuid::now_v7();
+    let other = Uuid::now_v7();
+    let id = Uuid::now_v7();
+    let event = er_domain::NoteEvent::sign(patient);
+    r.append_event(patient, id, event.clone()).await.unwrap();
+    r.append_event(other, Uuid::now_v7(), er_domain::NoteEvent::sign(other))
+        .await
+        .unwrap();
+    assert!(!r.signature_confirmed(patient).unwrap());
+    let ledger = SyncLedger::default();
+    r.acknowledge_events(patient, &[id], &[(id, 1)], &ledger)
+        .unwrap();
+    assert!(!r.signature_confirmed(patient).unwrap());
+    r.receive_page(
+        patient,
+        0,
+        &[RemoteEvent {
+            sequence: 1,
+            id,
+            event,
+        }],
+        false,
+        ledger,
+    )
+    .unwrap();
+    assert!(r.signature_confirmed(patient).unwrap());
+    assert!(!r.signature_confirmed(other).unwrap());
+}
+
+#[tokio::test]
 async fn acknowledgments_do_not_advance_cursor_and_partial_retry_keeps_ids() {
     let r = repo();
     let p = Uuid::now_v7();

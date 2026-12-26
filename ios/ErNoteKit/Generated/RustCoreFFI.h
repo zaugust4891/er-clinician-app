@@ -474,7 +474,7 @@ RustBuffer uniffi_er_ffi_fn_method_erdevice_shifts(uint64_t ptr, RustCallStatus 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_SIGN
 #define UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_SIGN
-void uniffi_er_ffi_fn_method_erdevice_sign(uint64_t ptr, RustBuffer patient_id, int64_t at_ms, RustCallStatus *_Nonnull out_status
+void uniffi_er_ffi_fn_method_erdevice_sign(uint64_t ptr, RustBuffer patient_id, uint64_t expected_version, int64_t at_ms, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ER_FFI_FN_METHOD_ERDEVICE_SNAPSHOT

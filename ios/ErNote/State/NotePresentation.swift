@@ -125,7 +125,7 @@ struct NotePresentation {
         return text == original.text ? Copy.Note.editUnchanged : nil
     }
 
-    private static func pendingStopBlock(in snapshot: DeviceSnapshot) -> String? {
+    static func pendingStopBlock(in snapshot: DeviceSnapshot) -> String? {
         zip(RosterRow.rows(snapshot), snapshot.patients)
             .first { $0.1.recorder == .pendingStop }.map { Copy.SwitchPatient.stopping($0.0.label) }
     }

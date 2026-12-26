@@ -103,15 +103,14 @@ struct WorkspaceDock: Equatable {
     }
 
     /// The rules name the right action before its screen exists. Until it does, the action says
-    /// so instead of doing nothing: 5.7.6 signs, 5.7.7 copies and shares, 5.8 runs prompts.
+    /// so instead of doing nothing: 5.7.7 copies and shares, 5.8 runs prompts.
     /// Generate MDM (5.7.2) has its screen; the MDM capability alone gates it.
     private static func withScreen(_ item: WorkspaceActions.Item) -> WorkspaceActions.Item {
         let missing: String
         switch item.action {
-        case .sign: missing = Copy.Action.signingNotInBuild
         case .copyNote, .share: missing = Copy.Action.exportNotInBuild
         case .runPrompt: missing = Copy.Action.promptsNotInBuild
-        case .record, .pause, .recover, .useSoloDictation, .switchPatient, .addData, .reviewDraft, .generateMDM:
+        case .record, .pause, .recover, .useSoloDictation, .switchPatient, .addData, .reviewDraft, .generateMDM, .sign:
             return item
         }
         return WorkspaceActions.Item(item.action, item.title, disabled: item.disabledReason ?? missing)
@@ -123,7 +122,7 @@ struct WorkspaceDock: Equatable {
         case Copy.Recorder.consentHint: return Copy.Action.pinnedConsent
         case Copy.Action.mdmRunning: return Copy.Action.pinnedMDMRunning
         case Copy.Action.mdmWaiting: return Copy.Action.pinnedMDMWaiting
-        case Copy.Action.mdmNotInBuild, Copy.Action.signingNotInBuild, Copy.Action.exportNotInBuild,
+        case Copy.Action.mdmNotInBuild, Copy.Action.exportNotInBuild,
              Copy.Recorder.unavailable(buildSupportsRecording: false):
             return Copy.Action.pinnedNotInBuild
         default:

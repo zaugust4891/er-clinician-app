@@ -678,7 +678,7 @@ public protocol ErDeviceProtocol: AnyObject, Sendable {
 
     func shifts() throws  -> [ShiftDto]
 
-    func sign(patientId: String, atMs: Int64) throws
+    func sign(patientId: String, expectedVersion: UInt64, atMs: Int64) throws
 
     func snapshot() throws  -> DeviceSnapshotDto
 
@@ -1093,11 +1093,12 @@ open func shifts()throws  -> [ShiftDto]  {
 })
 }
 
-open func sign(patientId: String, atMs: Int64)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
+open func sign(patientId: String, expectedVersion: UInt64, atMs: Int64)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
         uniffiCallStatus in
     uniffi_er_ffi_fn_method_erdevice_sign(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(patientId),
+        FfiConverterUInt64.lower(expectedVersion),
         FfiConverterInt64.lower(atMs),uniffiCallStatus
     )
 }
@@ -1872,12 +1873,13 @@ public struct NoteDto: Equatable, Hashable {
     public let encounterCount: UInt32
     public let auditCount: UInt64
     public let projectionVersion: UInt64
+    public let signatureConfirmed: Bool
     public let recoveryRequired: Bool
     public let manualDraft: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(lastActivityAtMs: Int64, encounters: [EncounterDto], sections: [NoteSectionDto], dispositionKind: String?, patientId: String, phase: ClinicalPhaseDto, hpi: String?, ros: String?, exam: String?, mdm: String?, disposition: String?, dispositionText: String?, objectiveItems: [ObjectiveDto], results: [String], medications: [String], diagnoses: [String], dataReviewed: [String], encounterCount: UInt32, auditCount: UInt64, projectionVersion: UInt64, recoveryRequired: Bool, manualDraft: String?) {
+    public init(lastActivityAtMs: Int64, encounters: [EncounterDto], sections: [NoteSectionDto], dispositionKind: String?, patientId: String, phase: ClinicalPhaseDto, hpi: String?, ros: String?, exam: String?, mdm: String?, disposition: String?, dispositionText: String?, objectiveItems: [ObjectiveDto], results: [String], medications: [String], diagnoses: [String], dataReviewed: [String], encounterCount: UInt32, auditCount: UInt64, projectionVersion: UInt64, signatureConfirmed: Bool, recoveryRequired: Bool, manualDraft: String?) {
         self.lastActivityAtMs = lastActivityAtMs
         self.encounters = encounters
         self.sections = sections
@@ -1898,6 +1900,7 @@ public struct NoteDto: Equatable, Hashable {
         self.encounterCount = encounterCount
         self.auditCount = auditCount
         self.projectionVersion = projectionVersion
+        self.signatureConfirmed = signatureConfirmed
         self.recoveryRequired = recoveryRequired
         self.manualDraft = manualDraft
     }
@@ -1938,6 +1941,7 @@ public struct FfiConverterTypeNoteDto: FfiConverterRustBuffer {
                 encounterCount: FfiConverterUInt32.read(from: &buf),
                 auditCount: FfiConverterUInt64.read(from: &buf),
                 projectionVersion: FfiConverterUInt64.read(from: &buf),
+                signatureConfirmed: FfiConverterBool.read(from: &buf),
                 recoveryRequired: FfiConverterBool.read(from: &buf),
                 manualDraft: FfiConverterOptionString.read(from: &buf)
         )
@@ -1964,6 +1968,7 @@ public struct FfiConverterTypeNoteDto: FfiConverterRustBuffer {
         FfiConverterUInt32.write(value.encounterCount, into: &buf)
         FfiConverterUInt64.write(value.auditCount, into: &buf)
         FfiConverterUInt64.write(value.projectionVersion, into: &buf)
+        FfiConverterBool.write(value.signatureConfirmed, into: &buf)
         FfiConverterBool.write(value.recoveryRequired, into: &buf)
         FfiConverterOptionString.write(value.manualDraft, into: &buf)
     }
@@ -4627,7 +4632,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_er_ffi_checksum_method_erdevice_shifts() != 18331) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_er_ffi_checksum_method_erdevice_sign() != 64157) {
+    if (uniffi_er_ffi_checksum_method_erdevice_sign() != 14639) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_er_ffi_checksum_method_erdevice_snapshot() != 23906) {

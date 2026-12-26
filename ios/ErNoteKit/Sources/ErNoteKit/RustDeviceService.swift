@@ -331,8 +331,8 @@ public final class RustDeviceService: DeviceService {
     public func reviewReady(for id: UUID) async throws {
         try await mutate { try $0.reviewReady(patientId: id.uuidString, atMs: epochNow()) }
     }
-    public func sign(for id: UUID) async throws {
-        try await mutate { try $0.sign(patientId: id.uuidString, atMs: epochNow()) }
+    public func sign(for id: UUID, expectedVersion: UInt64) async throws {
+        try await mutate { try $0.sign(patientId: id.uuidString, expectedVersion: expectedVersion, atMs: epochNow()) }
     }
     public func exportNote(for id: UUID) async throws -> String {
         try await session.perform { try $0.exportNote(patientId: id.uuidString) }
@@ -406,7 +406,9 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
             context: context, note: note.manualDraft ?? "",
             canRecord: patient.recording.solo ? patient.soloEligible : patient.ambientEligible,
             pauseReason: patient.recording.reason)
-        view.phase = patient.phase
+        view.phase = note.phase
+        view.noteVersion = note.projectionVersion
+        view.signatureConfirmed = note.signatureConfirmed
         view.consentRecordedAt = patient.consent.recordedAtMs.map(dateFromMilliseconds)
         view.createdAt = dateFromMilliseconds(patient.createdAtMs)
         view.lastActivityAt = dateFromMilliseconds(note.lastActivityAtMs)

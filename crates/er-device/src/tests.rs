@@ -553,7 +553,18 @@ fn explicit_patient_commands_review_sign_and_export_server_fixtures() {
     assert_eq!(read.sections[1].content, "Synthetic MDM");
     assert!(read.sections[1].version > read.sections[0].version);
     core.review_ready(a, now()).unwrap();
-    core.sign(a, now()).unwrap();
+    let reviewed = core.note_view(a).unwrap().projection_version;
+    core.record_data_reviewed(a, "Late synthetic result".into(), now())
+        .unwrap();
+    assert_eq!(core.sign(a, reviewed, now()), Err(DeviceError::Conflict));
+    let latest = core.note_view(a).unwrap();
+    assert_eq!(latest.phase, ClinicalPhase::PendingSignOff);
+    core.sign(a, latest.projection_version, now()).unwrap();
+    assert!(!core.note_view(a).unwrap().signature_confirmed);
+    assert_eq!(
+        core.sign(a, latest.projection_version, now()),
+        Err(DeviceError::InvalidState)
+    );
     assert_eq!(
         core.view().shift.unwrap().selected_patient_id,
         Some(b.to_string())
@@ -587,6 +598,7 @@ fn explicit_patient_commands_review_sign_and_export_server_fixtures() {
     db.sql("UPDATE snapshots SET checksum='corrupt'");
     let core = DeviceCore::open(db.config()).unwrap();
     assert_eq!(core.note_view(a).unwrap().phase, ClinicalPhase::Signed);
+    assert!(!core.note_view(a).unwrap().signature_confirmed);
 }
 
 #[test]

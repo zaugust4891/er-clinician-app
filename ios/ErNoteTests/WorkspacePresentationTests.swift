@@ -243,7 +243,7 @@ final class WorkspacePresentationTests: XCTestCase {
                                 XCTAssertTrue(dock.caption?.contains(reason) == true, "\(scenario) \(index) \(item)")
                             } else {
                                 XCTAssertFalse(
-                                    [.sign, .copyNote, .share, .runPrompt].contains(item.action),
+                                    [.copyNote, .share, .runPrompt].contains(item.action),
                                     "\(item.title) has no screen yet"
                                 )
                             }

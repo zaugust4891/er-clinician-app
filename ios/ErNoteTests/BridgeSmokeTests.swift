@@ -37,6 +37,12 @@ final class BridgeSmokeTests: XCTestCase {
         XCTAssertEqual(reopened.snapshot.sync.status, "not_connected")
         XCTAssertEqual(reopened.snapshot.sync.queued, 1)
         let patient = reopened.snapshot.patients[0]
+        XCTAssertGreaterThan(patient.noteVersion, 0)
+        XCTAssertFalse(patient.signatureConfirmed)
+        do {
+            try await reopened.sign(for: first, expectedVersion: patient.noteVersion)
+            XCTFail("An unreviewed note cannot be signed")
+        } catch FfiError.InvalidState {}
         XCTAssertNotNil(patient.createdAt)
         XCTAssertNotNil(patient.lastActivityAt)
         XCTAssertEqual(patient.objectiveItems.first?.flag, "normal")
@@ -53,7 +59,7 @@ final class BridgeSmokeTests: XCTestCase {
         XCTAssertFalse(reopened.capabilities.recording)
         XCTAssertFalse(reopened.capabilities.mdmRequest)
         try await reopened.close()
-        XCTAssertEqual(try deviceInterfaceVersion(), 5)
+        XCTAssertEqual(try deviceInterfaceVersion(), 6)
     }
     func testProductionBridgeAndConfigRoundTrip() throws {
         XCTAssertEqual(try ping(), "pong")

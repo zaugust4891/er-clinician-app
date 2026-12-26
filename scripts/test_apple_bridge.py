@@ -277,7 +277,7 @@ with tempfile.TemporaryDirectory() as directory:
     device = er_ffi.ErDevice(config)
     assert device.snapshot().shift.id == shift
     device.close()
-assert er_ffi.device_interface_version() == 5
+assert er_ffi.device_interface_version() == 6
 print("Optimized generated FFI lifecycle smoke passed")
 '''
         result = subprocess.run([sys.executable, "-c", script], cwd=output,

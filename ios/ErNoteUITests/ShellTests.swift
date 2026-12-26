@@ -1752,6 +1752,79 @@ final class ShellTests: XCTestCase {
     }
 
     @MainActor
+    func testSignRequiresFreshAttestationAndConfirmsOnlyTheViewedNote() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "pendingSignOff", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Sign"].tap()
+        let sheet = app.navigationBars["RM 12 · Sign note"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "RM 12 · Shortness of breath").exists)
+        XCTAssertTrue(app.staticTexts["Note version 3"].exists)
+        XCTAssertTrue(element(app, containing: "Signing locks the note.").exists)
+        XCTAssertTrue(element(app, containing: "Results can no longer be added.").exists)
+        XCTAssertTrue(element(app, containing: "version 1 · from encounter 1").exists)
+        XCTAssertTrue(element(app, containing: "version 2 · from encounter 1").exists)
+        let checkbox = app.switches["This note was reviewed and reflects the signing provider’s assessment."].firstMatch
+        XCTAssertFalse(sheetDockButton("Sign", app).isEnabled)
+        captureBoard("Sign sheet light")
+        checkbox.tap()
+        XCTAssertTrue(sheetDockButton("Sign", app).isEnabled)
+        sheet.buttons["Cancel"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        app.buttons["Sign"].tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertFalse(sheetDockButton("Sign", app).isEnabled)
+        checkbox.tap()
+        sheetDockButton("Sign", app).tap()
+        let receipt = element(app, containing: "Signature confirmed by the server.")
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        XCTAssertFalse(checkbox.exists)
+        captureBoard("Sign confirmed")
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        tab("Note", app).tap()
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Sign"].exists)
+        XCTAssertTrue(app.buttons["Copy note"].exists)
+    }
+
+    @MainActor
+    func testSignOfflineQueuesTheSignatureAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "offlineQueue", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"
+        ]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 3)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Sign"].tap()
+        XCTAssertTrue(app.navigationBars["RM 3 · Sign note"].waitForExistence(timeout: 5))
+        let sign = sheetDockButton("Sign", app)
+        XCTAssertFalse(sign.isEnabled)
+        let reason = element(app, containing: "Check the statement to sign.")
+        XCTAssertTrue(reason.isHittable)
+        XCTAssertLessThanOrEqual(reason.frame.maxY, sign.frame.minY)
+        captureBoard("Sign sheet large dark")
+        let checkbox = app.switches["This note was reviewed and reflects the signing provider’s assessment."].firstMatch
+        for _ in 0..<5 where !checkbox.isHittable || checkbox.frame.midY > reason.frame.minY { app.swipeUp() }
+        checkbox.tap()
+        XCTAssertTrue(sign.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        captureBoard("Sign attested large dark")
+        sign.tap()
+        XCTAssertTrue(element(app, containing: "Signature queued").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "The server has not confirmed the signature yet.").exists)
+        XCTAssertFalse(element(app, containing: "Signature confirmed by the server.").exists)
+        captureBoard("Sign queued large dark")
+    }
+
+    @MainActor
     func testSignedNoteHasSourcesWithoutDraftWarning() {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteFixture", "signed", "-appearancePreference", "dark"]

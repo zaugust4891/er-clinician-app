@@ -13,6 +13,11 @@ public final class FixtureDeviceService: DeviceService {
             let idle = !snapshot.patients.contains { $0.recorder == .recording }
             for index in snapshot.patients.indices {
                 let p = snapshot.patients[index]
+                if let old = oldValue.patients.first(where: { $0.id == p.id }),
+                   old.phase != p.phase || old.sections != p.sections || old.objectiveItems != p.objectiveItems ||
+                   old.dataReviewed != p.dataReviewed || old.disposition != p.disposition || old.encounters != p.encounters {
+                    snapshot.patients[index].noteVersion = old.noteVersion + 1
+                }
                 // Stand in for Step 7B's input revision. A later chart edit invalidates the
                 // offer, but scratch text, selection and another visit's recording do not.
                 if let candidate = p.mdmCandidate, !candidate.isStale,
@@ -187,6 +192,11 @@ public final class FixtureDeviceService: DeviceService {
             ))
         }
         if scenario == .staleDraft { addChangesSinceDraft(to: 2, referenceDate: referenceDate) }
+        for index in snapshot.patients.indices {
+            let phase = snapshot.patients[index].phase
+            snapshot.patients[index].signatureConfirmed = phase == .signed
+            snapshot.patients[index].noteVersion = phase == .signed ? 4 : phase == .pendingSignOff ? 3 : 2
+        }
     }
 
     /// RM 12's MDM draft was generated from encounter 1. A re-evaluation, a lab, a medication
@@ -392,6 +402,21 @@ public final class FixtureDeviceService: DeviceService {
               patient.encounters.allSatisfy({ $0.stoppedAtMs != nil && $0.transcriptReady })
         else { throw FfiError.InvalidState }
         snapshot.patients[index].phase = .pendingSignOff
+    }
+
+    public func sign(for id: UUID, expectedVersion: UInt64) async throws {
+        let index = try editableChart(id)
+        var patient = snapshot.patients[index]
+        guard patient.phase == .pendingSignOff else { throw FfiError.InvalidState }
+        guard patient.noteVersion == expectedVersion else { throw FfiError.Conflict }
+        patient.phase = .signed
+        // Only the dedicated preview simulates immediate read-back. Other saves queue locally.
+        patient.signatureConfirmed = scenario == .pendingSignOff
+        if !patient.signatureConfirmed {
+            snapshot.sync.queued += 1
+            if snapshot.sync.status == "up_to_date" { snapshot.sync.status = "pending" }
+        }
+        snapshot.patients[index] = patient
     }
 
     public func pauseRecording(for id: UUID) async throws {

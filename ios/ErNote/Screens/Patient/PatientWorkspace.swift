@@ -16,6 +16,7 @@ struct PatientWorkspace: View {
     let addData: () -> Void
     let setDisposition: () -> Void
     let reviewNote: () -> Void
+    let signNote: () -> Void
     let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
@@ -182,8 +183,9 @@ struct PatientWorkspace: View {
                 await model.requestMDM(for: patient.id)
                 if model.errors[.mdm(patient.id)] == nil { open(.note, at: .draft, scroll) }
             }
+        case .sign: signNote()
         // `WorkspaceDock` keeps these disabled until their screens exist.
-        case .sign, .copyNote, .share, .runPrompt: break
+        case .copyNote, .share, .runPrompt: break
         }
     }
 

@@ -20,6 +20,7 @@ final class Router: ObservableObject {
         case consent(UUID), clinicalEntry(UUID, editing: ContextItem? = nil)
         case disposition(UUID)
         case reviewNote(UUID)
+        case signNote(UUID, version: UInt64)
         case compareMDM(UUID, candidateID: UUID)
         case preference(SavedPreference)
         var id: String {
@@ -30,6 +31,7 @@ final class Router: ObservableObject {
             case let .clinicalEntry(id, item): "clinical-" + id.uuidString + (item?.id.uuidString ?? "")
             case .disposition(let id): "disposition-" + id.uuidString
             case .reviewNote(let id): "review-" + id.uuidString
+            case let .signNote(id, version): "sign-" + id.uuidString + "-\(version)"
             case let .compareMDM(id, candidate): "mdm-" + id.uuidString + candidate.uuidString
             case .preference(let item): item.id.uuidString
             }

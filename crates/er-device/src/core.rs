@@ -1083,9 +1083,14 @@ impl DeviceCore {
             },
         )
     }
-    pub fn sign(&mut self, patient: Uuid, at_ms: i64) -> Result<()> {
-        if self.note(patient)?.phase != NotePhase::PendingSignOff {
+    pub fn sign(&mut self, patient: Uuid, expected_version: u64, at_ms: i64) -> Result<()> {
+        let note = self.note(patient)?;
+        if note.phase != NotePhase::PendingSignOff {
             return Err(Error::InvalidState);
+        }
+        // A result may arrive after attestation. Check in the same command as the append.
+        if note.version != expected_version {
+            return Err(Error::Conflict);
         }
         self.publish(
             patient,
@@ -1269,6 +1274,8 @@ impl DeviceCore {
             encounter_count: n.encounter_count,
             audit_count: n.audit_log.len() as u64,
             projection_version: n.version,
+            signature_confirmed: n.phase == NotePhase::Signed
+                && self.repo.signature_confirmed(patient)?,
             recovery_required: matches!(
                 v.recorder,
                 RecorderStatus::Interrupted | RecorderStatus::PendingStop

@@ -91,6 +91,19 @@ impl SqliteRepository {
     pub fn pending_events(&self, patient: Uuid) -> StoreResult<Vec<StoredEvent>> {
         self.query_stored_events("SELECT e.sequence_id,e.event_id,e.payload,e.occurred_at FROM events e JOIN device_event_delivery d ON d.event_id=e.event_id WHERE e.patient_id=?1 AND d.server_sequence IS NULL AND d.conflict IS NULL ORDER BY e.sequence_id LIMIT 500",[patient.to_string()])
     }
+    /// A local sign or upload receipt alone is not server read-back.
+    pub fn signature_confirmed(&self, patient: Uuid) -> StoreResult<bool> {
+        let conn = self.conn.lock().unwrap();
+        Ok(conn.query_row(
+            "SELECT EXISTS (
+                SELECT 1 FROM events e JOIN device_event_delivery d USING(event_id)
+                WHERE e.patient_id = ?1 AND e.event_type = 'Sign'
+                  AND d.server_sequence IS NOT NULL AND d.downloaded = 1 AND d.conflict IS NULL
+            )",
+            [patient.to_string()],
+            |row| row.get(0),
+        )?)
+    }
     pub fn delivery_counts(&self, patient: Uuid) -> StoreResult<DeliveryCounts> {
         let conn = self.conn.lock().unwrap();
         Ok(conn.query_row("SELECT COALESCE(SUM(d.server_sequence IS NULL AND d.conflict IS NULL),0),COALESCE(SUM(d.server_sequence IS NOT NULL AND d.downloaded=0),0),COALESCE(SUM(d.conflict IS NOT NULL AND d.conflict!='discarded'),0) FROM device_event_delivery d JOIN events e ON e.event_id=d.event_id WHERE e.patient_id=?1",[patient.to_string()],|r|Ok(DeliveryCounts{queued:r.get(0)?,awaiting_download:r.get(1)?,conflicts:r.get(2)?}))?)

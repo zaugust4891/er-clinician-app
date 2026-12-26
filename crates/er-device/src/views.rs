@@ -63,6 +63,7 @@ pub struct NoteView {
     pub encounter_count: u32,
     pub audit_count: u64,
     pub projection_version: u64,
+    pub signature_confirmed: bool,
     pub recovery_required: bool,
     pub manual_draft: Option<String>,
 }

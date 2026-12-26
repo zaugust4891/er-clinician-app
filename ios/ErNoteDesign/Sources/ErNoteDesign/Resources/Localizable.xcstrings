@@ -78,17 +78,6 @@
         }
       }
     },
-    "action.blocked.signing_not_in_build" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signing isn't available in this build."
-          }
-        }
-      }
-    },
     "action.copy_note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4085,6 +4074,171 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "version %lld"
+          }
+        }
+      }
+    },
+    "sign.attestation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note was reviewed and reflects the signing provider’s assessment."
+          }
+        }
+      }
+    },
+    "sign.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note changed. Review the latest version before signing."
+          }
+        }
+      }
+    },
+    "sign.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the statement to sign."
+          }
+        }
+      }
+    },
+    "sign.confirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signature confirmed by the server."
+          }
+        }
+      }
+    },
+    "sign.disposition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart disposition"
+          }
+        }
+      }
+    },
+    "sign.locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing locks the note."
+          }
+        }
+      }
+    },
+    "sign.no_results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results can no longer be added."
+          }
+        }
+      }
+    },
+    "sign.queued" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signature queued"
+          }
+        }
+      }
+    },
+    "sign.queued_detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed on this phone. The server has not confirmed the signature yet."
+          }
+        }
+      }
+    },
+    "sign.results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewed chart data"
+          }
+        }
+      }
+    },
+    "sign.signed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note signed"
+          }
+        }
+      }
+    },
+    "sign.sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
+          }
+        }
+      }
+    },
+    "sign.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Sign note"
+          }
+        }
+      }
+    },
+    "sign.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note is no longer ready to sign."
+          }
+        }
+      }
+    },
+    "sign.version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note version %lld"
           }
         }
       }

@@ -15,6 +15,9 @@ struct NoteTab: View {
         let comparison = NotePresentation.Comparison(patient, capabilities: model.capabilities)
         let canEdit = !model.snapshot.patients.contains { $0.recorder == .pendingStop }
         VStack(alignment: .leading, spacing: Metrics.Space.md) {
+            if patient.phase == .signed {
+                SignatureReceipt(confirmed: patient.signatureConfirmed)
+            }
             if let changes = OverviewPresentation.changes(patient) {
                 StatusBanner(
                     .info, title: Copy.Note.stale, message: note.changeMessage,

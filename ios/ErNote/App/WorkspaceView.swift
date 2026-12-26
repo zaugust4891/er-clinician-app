@@ -99,6 +99,8 @@ struct WorkspaceView: View {
                 ClinicalEntrySheet(model: model, patientID: id, dispositionOnly: true, close: { router.sheet = nil })
             case .reviewNote(let id):
                 ReviewNoteSheet(model: model, patientID: id)
+            case let .signNote(id, version):
+                SignNoteSheet(model: model, patientID: id, version: version)
             case let .compareMDM(id, candidateID):
                 MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
@@ -135,6 +137,10 @@ struct WorkspaceView: View {
                     reviewNote: {
                         model.clearError(.review(id))
                         router.sheet = .reviewNote(id)
+                    },
+                    signNote: {
+                        model.clearError(.sign(id))
+                        router.sheet = .signNote(id, version: patient.noteVersion)
                     },
                     compareMDM: { candidateID in
                         model.clearError(.resolveMDM(id))

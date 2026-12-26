@@ -147,7 +147,6 @@ public enum Copy {
         case actionMDMNotInBuild = "action.blocked.mdm_not_in_build"
         case actionMDMWaiting = "action.blocked.mdm_waiting"
         case actionPromptsNotInBuild = "action.blocked.prompts_not_in_build"
-        case actionSigningNotInBuild = "action.blocked.signing_not_in_build"
         case actionExportNotInBuild = "action.blocked.export_not_in_build"
         case actionStopsRecording = "action.stops_recording"
         case actionPinnedNotInBuild = "action.pinned.not_in_build"
@@ -396,6 +395,22 @@ public enum Copy {
         case sectionSourceRange = "section.sources.range"
         case sectionSourceList = "section.sources.list"
         case sectionSourceCount = "section.sources.count"
+
+        case signAttestation = "sign.attestation"
+        case signChanged = "sign.changed"
+        case signConfirm = "sign.confirm"
+        case signConfirmed = "sign.confirmed"
+        case signDisposition = "sign.disposition"
+        case signLocked = "sign.locked"
+        case signNoResults = "sign.no_results"
+        case signQueued = "sign.queued"
+        case signQueuedDetail = "sign.queued_detail"
+        case signResults = "sign.results"
+        case signSigned = "sign.signed"
+        case signSources = "sign.sources"
+        case signTitle = "sign.title"
+        case signUnavailable = "sign.unavailable"
+        case signVersion = "sign.version"
 
         case statusInfo = "status.info"
         case statusCaution = "status.caution"
@@ -792,7 +807,6 @@ public enum Copy {
         public static var mdmNotInBuild: String { Copy.text(.actionMDMNotInBuild) }
         public static var mdmWaiting: String { Copy.text(.actionMDMWaiting) }
         public static var promptsNotInBuild: String { Copy.text(.actionPromptsNotInBuild) }
-        public static var signingNotInBuild: String { Copy.text(.actionSigningNotInBuild) }
         public static var exportNotInBuild: String { Copy.text(.actionExportNotInBuild) }
 
         /// The caption beside an enabled Switch and record.
@@ -1077,6 +1091,26 @@ public enum Copy {
         case "lwbs": text(.dispositionLWBS)
         default: text(.dispositionOther)
         }
+    }
+
+    public enum Sign {
+        public static func title(_ patient: String) -> String {
+            String(format: Copy.text(.signTitle), locale: .current, patient)
+        }
+        public static func version(_ number: UInt64) -> String { Copy.counted(.signVersion, number) }
+        public static var attestation: String { Copy.text(.signAttestation) }
+        public static var changed: String { Copy.text(.signChanged) }
+        public static var confirm: String { Copy.text(.signConfirm) }
+        public static var confirmed: String { Copy.text(.signConfirmed) }
+        public static var disposition: String { Copy.text(.signDisposition) }
+        public static var locked: String { Copy.text(.signLocked) }
+        public static var noResults: String { Copy.text(.signNoResults) }
+        public static var queued: String { Copy.text(.signQueued) }
+        public static var queuedDetail: String { Copy.text(.signQueuedDetail) }
+        public static var results: String { Copy.text(.signResults) }
+        public static var signed: String { Copy.text(.signSigned) }
+        public static var sources: String { Copy.text(.signSources) }
+        public static var unavailable: String { Copy.text(.signUnavailable) }
     }
 
     public enum Note {

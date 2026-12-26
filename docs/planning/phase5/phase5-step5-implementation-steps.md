@@ -1352,9 +1352,12 @@ and the document reader — with derived documents, which follow immediately.
   - **Tests.** 28 app unit tests, 12 design copy tests and 7 targeted UI tests passed
     across iPhone 17 and 18 Pro Simulators after focused reruns. Full regression
     deferred to the 5.7 gate.
-- [ ] **5.7.6 — Sign sheet** (Claude). Patient, note version, sources; "Signing locks the note.
-  Results can no longer be added."; one attestation checkbox; **Sign**. After signing, the
-  screen states whether the signature is confirmed by the server or still queued.
+- [x] **5.7.6 — Sign sheet.** Shows the patient, note version, sources and lock warning.
+  One checkbox enables **Sign**. Device interface 6 rejects a changed version and signs
+  locally, including offline. The sheet and Note show the signature as queued until sync
+  reads back that visit’s Sign event from the server.
+  - **Tests.** 3 Rust unit tests passed. On iPhone 18 Pro Simulator, 14 app unit tests,
+    12 design copy tests and 4 targeted UI tests passed. Full regression deferred to the 5.7 gate.
 - [ ] **5.7.7 — Signed note and export** (Claude). The locked state with a FactList of what is
   and is not possible now. DocumentReader shows the exact `exportNote` text. **Copy note** and
   **Share**. After copying: what happened (text is on this phone's clipboard) and what did not

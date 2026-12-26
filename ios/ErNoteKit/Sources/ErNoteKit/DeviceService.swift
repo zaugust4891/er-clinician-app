@@ -171,6 +171,9 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     public var mdmCandidate: MdmCandidate?
     public var separateDraft: String?
     public var phase: ClinicalPhaseDto = .registered
+    /// The clinical projection, independent of device, section and scratch revisions.
+    public var noteVersion: UInt64 = 0
+    public var signatureConfirmed = false
     public var createdAt: Date?
     /// Start of the current recording segment, independent of visit duration.
     public var recordingStartedAt: Date?
@@ -316,7 +319,7 @@ public protocol DeviceService: AnyObject {
     func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws
     func saveSection(_ text: String, replacing original: NoteSectionRevision) async throws
     func reviewReady(for id: UUID) async throws
-    func sign(for id: UUID) async throws
+    func sign(for id: UUID, expectedVersion: UInt64) async throws
     func exportNote(for id: UUID) async throws -> String
     func syncConflicts(for id: UUID) async throws -> [SyncConflictDto]
     func discardSyncConflict(eventID: UUID, for id: UUID) async throws
@@ -373,7 +376,7 @@ public extension DeviceService {
         throw DeviceServiceError.unavailable
     }
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }
-    func sign(for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func sign(for id: UUID, expectedVersion: UInt64) async throws { throw DeviceServiceError.unavailable }
     func exportNote(for id: UUID) async throws -> String { throw DeviceServiceError.unavailable }
     func syncConflicts(for id: UUID) async throws -> [SyncConflictDto] { throw DeviceServiceError.unavailable }
     func discardSyncConflict(eventID: UUID, for id: UUID) async throws { throw DeviceServiceError.unavailable }

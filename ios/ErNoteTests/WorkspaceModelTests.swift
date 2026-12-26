@@ -169,6 +169,7 @@ final class WorkspaceModelTests: XCTestCase {
             if decision == .useNew {
                 let mdm = try XCTUnwrap(expected.patients[2].sections.firstIndex { $0.section == "mdm" })
                 expected.patients[2].sections[mdm] = candidate.draft
+                expected.patients[2].noteVersion += 1
                 expected.patients[2].changesSinceDraft = []
                 expected.patients[2].mdmIsStale = false
             }

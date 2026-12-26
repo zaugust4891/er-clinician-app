@@ -418,9 +418,14 @@ impl ErDevice {
             c.review_ready(er_device::core::id(&patient_id)?, at_ms)
         })
     }
-    pub fn sign(&self, patient_id: String, at_ms: i64) -> Result<(), FfiError> {
+    pub fn sign(
+        &self,
+        patient_id: String,
+        expected_version: u64,
+        at_ms: i64,
+    ) -> Result<(), FfiError> {
         self.call(true, move |c| {
-            c.sign(er_device::core::id(&patient_id)?, at_ms)
+            c.sign(er_device::core::id(&patient_id)?, expected_version, at_ms)
         })
     }
     pub fn export_note(&self, patient_id: String) -> Result<String, FfiError> {
@@ -454,7 +459,7 @@ impl ErDevice {
 /// 4: the platform recorder and recording commands (Step 4).
 #[uniffi::export]
 pub fn device_interface_version() -> Result<u32, FfiError> {
-    ffi_guard(|| Ok(5))
+    ffi_guard(|| Ok(6))
 }
 
 impl From<DeviceError> for FfiError {
@@ -658,6 +663,7 @@ pub struct NoteDto {
     pub encounter_count: u32,
     pub audit_count: u64,
     pub projection_version: u64,
+    pub signature_confirmed: bool,
     pub recovery_required: bool,
     pub manual_draft: Option<String>,
 }
@@ -771,6 +777,7 @@ impl From<er_device::NoteView> for NoteDto {
             encounter_count: v.encounter_count,
             audit_count: v.audit_count,
             projection_version: v.projection_version,
+            signature_confirmed: v.signature_confirmed,
             recovery_required: v.recovery_required,
             manual_draft: v.manual_draft,
         }
