@@ -419,6 +419,34 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index] = patient
     }
 
+    /// The core's layout and closing line, filled from this visit's synthetic chart. Like the
+    /// core, it leaves out the scratch note and pasted context.
+    public func exportNote(for id: UUID) async throws -> String {
+        let patient = snapshot.patients[try index(of: id)]
+        func section(_ key: String) -> String? {
+            let text = NoteSectionRevision(key, in: patient).text
+            return text.isEmpty ? nil : text
+        }
+        func entries(_ categories: ChartCategory...) -> String? {
+            let lines = patient.objectiveItems.filter { categories.contains($0.category) }.map(\.summary)
+            return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        }
+        let blocks: [(String, String?)] = [
+            ("HPI", section("hpi")),
+            ("Review of Systems", section("ros") ?? "See HPI"),
+            ("Physical Exam", section("exam")),
+            ("Results Reviewed", entries(.lab, .imaging, .vital)),
+            ("Medications", entries(.medication)),
+            ("Data Reviewed", section("results")),
+            ("Medical Decision Making", section("mdm")),
+            ("Diagnoses", entries(.diagnosis))
+        ]
+        return "ED PROVIDER NOTE\n\nChief Complaint: \(patient.chiefComplaint)\n\n"
+            + blocks.compactMap { title, text in text.map { "\(title):\n\($0)\n\n" } }.joined()
+            + (section("disposition").map { "Disposition: \($0)\n" } ?? "")
+            + "\n---\nNote assisted by AI documentation tool. All content reviewed and approved by signing provider.\n"
+    }
+
     public func pauseRecording(for id: UUID) async throws {
         guard snapshot.selectedPatientID == id else { throw FfiError.InvalidState }
         pauseCurrent(reason: "clinician_pause")

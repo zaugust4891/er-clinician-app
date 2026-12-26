@@ -78,7 +78,7 @@ public struct ComponentGallery: View {
 
 enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
     case colors, type, metrics, motion, symbols
-    case buttons, badges, banners, lists, tiles, empty, timeline, patients, patientBanner, noteSection
+    case buttons, badges, banners, lists, tiles, empty, timeline, patients, patientBanner, noteSection, documentReader
     case encounterRow, dataRow, consent, recorder
     case scaffolds, segments
     case fields, choices
@@ -105,7 +105,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .colors, .type, .metrics, .motion, .symbols: .tokens
         case .buttons, .badges, .banners, .lists, .tiles, .empty, .timeline: .primitives
-        case .patients, .patientBanner, .noteSection, .encounterRow, .dataRow, .consent, .recorder: .clinical
+        case .patients, .patientBanner, .noteSection, .documentReader, .encounterRow, .dataRow, .consent, .recorder: .clinical
         case .scaffolds, .segments: .frames
         case .fields, .choices: .forms
         }
@@ -123,6 +123,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .patients: "Patient rows"
         case .patientBanner: "Patient banner"
         case .noteSection: "Note section card"
+        case .documentReader: "Document reader"
         case .encounterRow: "Encounter rows"
         case .dataRow: "Data rows"
         case .consent: "Consent and mode"
@@ -151,6 +152,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .patients: "Board, switcher and closeout"
         case .patientBanner: "Workspace header, 4 consent states"
         case .noteSection: "Read-only text, its sources, work in flight"
+        case .documentReader: "Plain text, exactly as it is copied"
         case .encounterRow: "\(EncounterStatusToken.allCases.count) audio states in a timeline"
         case .dataRow: "Categories, values, flags and badges"
         case .consent: "4 consent states, answers, the mode lock"
@@ -180,6 +182,7 @@ enum GalleryPage: String, CaseIterable, Identifiable, Hashable {
         case .patients: PatientRowGalleryPage()
         case .patientBanner: PatientBannerGalleryPage()
         case .noteSection: NoteSectionGalleryPage()
+        case .documentReader: DocumentReaderGalleryPage()
         case .encounterRow: EncounterRowGalleryPage()
         case .dataRow: DataRowGalleryPage()
         case .consent: ConsentGalleryPage()

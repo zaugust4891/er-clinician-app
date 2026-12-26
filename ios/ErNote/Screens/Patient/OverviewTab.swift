@@ -162,7 +162,7 @@ private func workspacePreview(
         PatientWorkspace(
             model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
             tab: .constant(tab), openConsent: {}, addData: {}, setDisposition: {}, reviewNote: {}, signNote: {},
-            compareMDM: { _ in }, editContext: { _ in }, switchPatient: {}, showRecorder: {}
+            exportNote: {}, compareMDM: { _ in }, editContext: { _ in }, switchPatient: {}, showRecorder: {}
         )
         .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
     }

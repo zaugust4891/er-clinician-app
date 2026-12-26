@@ -99,6 +99,25 @@ struct SignatureReceipt: View {
     }
 }
 
+/// What a signed note still allows, and what signing locked.
+struct SignedNoteFacts: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.Space.md) {
+            Text(Copy.Sign.worksNow)
+                .typeRole(.sectionHeader)
+                .foregroundStyle(Palette.Ink.secondary)
+                .accessibilityAddTraits(.isHeader)
+            FactList([
+                Fact(Copy.Sign.works, symbol: .success, tone: .ok, text: Copy.Sign.read),
+                Fact(Copy.Sign.lockedTag, symbol: .locked, text: Copy.Sign.chart),
+                Fact(Copy.Sign.lockedTag, symbol: .locked, text: Copy.Sign.sections),
+                Fact(Copy.Sign.lockedTag, symbol: .locked, text: Copy.Sign.record)
+            ])
+        }
+        .padding(.vertical, Metrics.Space.sm)
+    }
+}
+
 #if DEBUG
 @MainActor
 private func signPreview(_ scenario: FixtureDeviceService.Scenario, index: Int = 3) -> some View {

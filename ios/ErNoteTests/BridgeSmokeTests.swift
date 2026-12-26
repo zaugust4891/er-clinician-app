@@ -61,6 +61,48 @@ final class BridgeSmokeTests: XCTestCase {
         try await reopened.close()
         XCTAssertEqual(try deviceInterfaceVersion(), 6)
     }
+
+    /// 5.7.7: the text the clinician pastes, from the real core. The core exports in any phase,
+    /// so this needs no signature; `WorkspaceModel.exportNote` refuses an unsigned note.
+    @MainActor
+    func testExportIsReadableAndEndsWithTheAIDisclosure() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let service = RustDeviceService(
+            databaseURL: directory.appendingPathComponent("device.sqlite"), accountScope: "synthetic-export"
+        )
+        try await service.load()
+        try await service.startShift()
+        let visit = try await service.createPatient(displayLabel: "Room 4", chiefComplaint: "Synthetic chest pain 🫀")
+        try await service.recordObjective(.lab(name: "Synthetic potassium", value: 3.1, unit: "mmol/L", abnormal: true), for: visit)
+        try await service.recordObjective(
+            .imaging(modality: "CT", bodyPart: "chest", impression: "Synthetic, no embolism", critical: false), for: visit
+        )
+        try await service.setDisposition(.admit(service: "Cardiology", bed: nil), for: visit)
+        try await service.updateNote("Synthetic scratch text", for: visit)
+        let text = try await service.exportNote(for: visit)
+        XCTAssertEqual(text, """
+            ED PROVIDER NOTE
+
+            Chief Complaint: Synthetic chest pain 🫀
+
+            Review of Systems:
+            See HPI
+
+            Results Reviewed:
+            Synthetic potassium: 3.1 mmol/L abnormal
+            CT chest: Synthetic, no embolism
+
+            Disposition: Admit to Cardiology
+
+            ---
+            Note assisted by AI documentation tool. All content reviewed and approved by signing provider.
+
+            """)
+        try await service.close()
+    }
+
     func testProductionBridgeAndConfigRoundTrip() throws {
         XCTAssertEqual(try ping(), "pong")
         try BridgeHealth.check()

@@ -1824,6 +1824,106 @@ final class ShellTests: XCTestCase {
         captureBoard("Sign queued large dark")
     }
 
+    /// 5.7.7: a signed chart's dock opens the exact text. Copying says what happened and what did
+    /// not, and the other visit keeps recording.
+    @MainActor
+    func testSignedNoteShowsItsExactTextAndCopyClaimsNoDelivery() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "signed", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        tab("Note", app).tap()
+        XCTAssertTrue(app.staticTexts["What works now"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Reading, copying and sharing this note.").exists)
+        XCTAssertTrue(element(app, containing: "Editing sections and generating the MDM.").exists)
+        captureBoard("Signed note locked light")
+
+        app.buttons["Copy note"].tap()
+        let sheet = app.navigationBars["RM 12 · Signed note"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ED PROVIDER NOTE"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Medical Decision Making:\nSynthetic decision making draft."].exists)
+        let disclosure = element(app, containing: "All content reviewed and approved by signing provider.")
+        XCTAssertTrue(disclosure.exists)
+        XCTAssertFalse(app.staticTexts["Note copied"].exists, "opening the text copies nothing")
+        captureBoard("Signed note text light")
+        sheetDockButton("Copy note", app).tap()
+        XCTAssertTrue(element(app, containing: "Note copied").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "It can’t be pasted on another device.").exists)
+        XCTAssertTrue(element(app, containing: "Nothing was sent to the EMR.").exists)
+        captureBoard("Signed note copied light")
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+
+        app.buttons["Copy note"].tap()
+        XCTAssertTrue(app.staticTexts["ED PROVIDER NOTE"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Note copied").exists, "an earlier copy is not reported as this one")
+    }
+
+    /// The system's own Copy would put the note on the shared clipboard with no expiry.
+    @MainActor
+    func testShareOffersNoUnprotectedCopy() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "signed", "-appearancePreference", "light"]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 2)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Share"].tap()
+        XCTAssertTrue(app.staticTexts["ED PROVIDER NOTE"].waitForExistence(timeout: 5))
+        sheetDockButton("Share", app).tap()
+        let activities = app.otherElements["ActivityListView"]
+        XCTAssertTrue(activities.waitForExistence(timeout: 15))
+        // The list exists before its activities do. Wait for one, or "no Copy" proves nothing.
+        XCTAssertTrue(activities.cells.firstMatch.waitForExistence(timeout: 15))
+        captureBoard("Signed note share light")
+        let labels = activities.cells.allElementsBoundByIndex.map(\.label)
+        print("SHARE", labels)
+        XCTAssertTrue(labels.contains { !$0.isEmpty }, "\(labels)")
+        XCTAssertFalse(labels.contains("Copy"), "\(labels)")
+    }
+
+    @MainActor
+    func testQueuedSignatureCanBeCopiedAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "offlineQueue", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"
+        ]
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow").element(boundBy: 3)
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        visit.tap()
+        app.buttons["Sign"].tap()
+        let checkbox = app.switches["This note was reviewed and reflects the signing provider’s assessment."].firstMatch
+        XCTAssertTrue(checkbox.waitForExistence(timeout: 5))
+        let sign = sheetDockButton("Sign", app)
+        for _ in 0..<5 where !checkbox.isHittable || checkbox.frame.maxY > app.frame.maxY * 0.7 { app.swipeUp() }
+        checkbox.tap()
+        XCTAssertTrue(sign.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        sign.tap()
+        XCTAssertTrue(element(app, containing: "Signature queued").waitForExistence(timeout: 5))
+        app.navigationBars["RM 3 · Sign note"].buttons["Done"].tap()
+
+        let copyNote = app.buttons["Copy note"]
+        XCTAssertTrue(copyNote.waitForExistence(timeout: 5))
+        copyNote.tap()
+        XCTAssertTrue(app.navigationBars["RM 3 · Signed note"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "The server has not confirmed the signature yet.").waitForExistence(timeout: 5))
+        captureBoard("Signed note text large dark")
+        // Copy from the end of the note. The outcome is at the top and comes into view.
+        for _ in 0..<4 { app.swipeUp() }
+        captureBoard("Signed note end large dark")
+        sheetDockButton("Copy note", app).tap()
+        let copied = element(app, containing: "Note copied")
+        XCTAssertTrue(copied.waitForExistence(timeout: 5))
+        XCTAssertTrue(copied.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        captureBoard("Signed note copied large dark")
+    }
+
     @MainActor
     func testSignedNoteHasSourcesWithoutDraftWarning() {
         let app = XCUIApplication()

@@ -101,6 +101,8 @@ struct WorkspaceView: View {
                 ReviewNoteSheet(model: model, patientID: id)
             case let .signNote(id, version):
                 SignNoteSheet(model: model, patientID: id, version: version)
+            case .exportNote(let id):
+                ExportNoteSheet(model: model, patientID: id)
             case let .compareMDM(id, candidateID):
                 MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
@@ -141,6 +143,10 @@ struct WorkspaceView: View {
                     signNote: {
                         model.clearError(.sign(id))
                         router.sheet = .signNote(id, version: patient.noteVersion)
+                    },
+                    exportNote: {
+                        model.clearError(.export(id))
+                        router.sheet = .exportNote(id)
                     },
                     compareMDM: { candidateID in
                         model.clearError(.resolveMDM(id))

@@ -21,6 +21,7 @@ final class Router: ObservableObject {
         case disposition(UUID)
         case reviewNote(UUID)
         case signNote(UUID, version: UInt64)
+        case exportNote(UUID)
         case compareMDM(UUID, candidateID: UUID)
         case preference(SavedPreference)
         var id: String {
@@ -32,6 +33,7 @@ final class Router: ObservableObject {
             case .disposition(let id): "disposition-" + id.uuidString
             case .reviewNote(let id): "review-" + id.uuidString
             case let .signNote(id, version): "sign-" + id.uuidString + "-\(version)"
+            case .exportNote(let id): "export-" + id.uuidString
             case let .compareMDM(id, candidate): "mdm-" + id.uuidString + candidate.uuidString
             case .preference(let item): item.id.uuidString
             }

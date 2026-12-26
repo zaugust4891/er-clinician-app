@@ -495,7 +495,9 @@ fn metadata_failure_does_not_publish_and_corrupt_authority_is_rejected() {
 
 #[test]
 fn explicit_patient_commands_review_sign_and_export_server_fixtures() {
-    use er_domain::{CaptureMode, NoteEvent, NoteSections};
+    use er_domain::{
+        CaptureMode, ClinicalResult, LabResult, NoteEvent, NoteSections, ResultSource, ResultType,
+    };
     let db = TestDb::new();
     let mut core = DeviceCore::open(db.config()).unwrap();
     core.start_shift(now()).unwrap();
@@ -552,6 +554,22 @@ fn explicit_patient_commands_review_sign_and_export_server_fixtures() {
     );
     assert_eq!(read.sections[1].content, "Synthetic MDM");
     assert!(read.sections[1].version > read.sections[0].version);
+    let lab = ClinicalResult {
+        id: Uuid::now_v7(),
+        patient_id: a,
+        result_type: ResultType::Lab(LabResult {
+            fhir_id: None,
+            loinc_code: None,
+            display_name: "Synthetic potassium".into(),
+            value: 3.1,
+            unit: "mmol/L".into(),
+            reference_range: None,
+            is_abnormal: true,
+        }),
+        timestamp: Utc::now(),
+        source: ResultSource::Manual,
+    };
+    core.record_result(a, lab, now()).unwrap();
     core.review_ready(a, now()).unwrap();
     let reviewed = core.note_view(a).unwrap().projection_version;
     core.record_data_reviewed(a, "Late synthetic result".into(), now())
@@ -572,6 +590,12 @@ fn explicit_patient_commands_review_sign_and_export_server_fixtures() {
     let export = core.export_note(a).unwrap();
     assert!(export.contains("Synthetic HPI"));
     assert!(export.contains("Synthetic MDM"));
+    // Clinical words, never the Rust type.
+    assert!(export.contains("Results Reviewed:\nSynthetic potassium: 3.1 mmol/L abnormal\n"));
+    assert!(!export.contains("LabResult"));
+    assert!(export.ends_with(
+        "\nNote assisted by AI documentation tool. All content reviewed and approved by signing provider.\n"
+    ));
     let count = rt.block_on(repo.event_count()).unwrap();
     assert_eq!(
         core.record_data_reviewed(a, "must fail".into(), now()),

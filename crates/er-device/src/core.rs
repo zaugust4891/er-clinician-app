@@ -1307,21 +1307,13 @@ impl DeviceCore {
                 sections.hpi = Some(fallback);
             }
         }
-        let results = n
-            .results
-            .iter()
-            .map(|r| format!("{:?}", r.result_type))
-            .collect::<Vec<_>>()
-            .join("\n");
+        // The same readable lines as the server's export.
+        let results = er_app::export::format_results_text(&n.results);
         Ok(er_app::export::format_note(
             &visit.patient,
             &sections,
             n.disposition.as_ref(),
-            if results.is_empty() {
-                None
-            } else {
-                Some(&results)
-            },
+            results.as_deref(),
             &n.medication,
             &n.diagnoses,
             &n.data_reviewed,

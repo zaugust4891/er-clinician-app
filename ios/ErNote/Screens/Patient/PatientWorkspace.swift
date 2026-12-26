@@ -17,6 +17,8 @@ struct PatientWorkspace: View {
     let setDisposition: () -> Void
     let reviewNote: () -> Void
     let signNote: () -> Void
+    /// The signed note's exact text, with Copy and Share.
+    let exportNote: () -> Void
     let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
@@ -184,8 +186,10 @@ struct PatientWorkspace: View {
                 if model.errors[.mdm(patient.id)] == nil { open(.note, at: .draft, scroll) }
             }
         case .sign: signNote()
-        // `WorkspaceDock` keeps these disabled until their screens exist.
-        case .copyNote, .share, .runPrompt: break
+        // Both show the text first. The sheet's dock copies or shares it.
+        case .copyNote, .share: exportNote()
+        // `WorkspaceDock` keeps this disabled until its screen exists.
+        case .runPrompt: break
         }
     }
 

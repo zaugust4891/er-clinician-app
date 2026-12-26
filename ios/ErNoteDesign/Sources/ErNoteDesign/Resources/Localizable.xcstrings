@@ -12,17 +12,6 @@
         }
       }
     },
-    "action.blocked.export_not_in_build" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copying and sharing aren't available in this build."
-          }
-        }
-      }
-    },
     "action.blocked.mdm_not_in_build" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2490,6 +2479,105 @@
         }
       }
     },
+    "export.copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note copied"
+          }
+        }
+      }
+    },
+    "export.fact.clipboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The full note text is on this phone’s clipboard until %@. It can’t be pasted on another device."
+          }
+        }
+      }
+    },
+    "export.fact.not_sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was sent to the EMR. Paste the text there."
+          }
+        }
+      }
+    },
+    "export.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note text couldn’t be prepared"
+          }
+        }
+      }
+    },
+    "export.preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing the note text"
+          }
+        }
+      }
+    },
+    "export.tag.clipboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipboard"
+          }
+        }
+      }
+    },
+    "export.tag.not_sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        }
+      }
+    },
+    "export.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Signed note"
+          }
+        }
+      }
+    },
+    "export.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note isn’t signed, so it can’t be copied or shared."
+          }
+        }
+      }
+    },
     "failure.busy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4133,6 +4221,50 @@
         }
       }
     },
+    "sign.fact.chart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding results, medications and diagnoses, or changing the disposition."
+          }
+        }
+      }
+    },
+    "sign.fact.read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading, copying and sharing this note."
+          }
+        }
+      }
+    },
+    "sign.fact.record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording for this visit."
+          }
+        }
+      }
+    },
+    "sign.fact.sections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing sections and generating the MDM."
+          }
+        }
+      }
+    },
     "sign.locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4210,6 +4342,28 @@
         }
       }
     },
+    "sign.tag.locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        }
+      }
+    },
+    "sign.tag.works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works"
+          }
+        }
+      }
+    },
     "sign.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4239,6 +4393,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note version %lld"
+          }
+        }
+      }
+    },
+    "sign.works_now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What works now"
           }
         }
       }

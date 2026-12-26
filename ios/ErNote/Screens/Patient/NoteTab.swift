@@ -17,6 +17,7 @@ struct NoteTab: View {
         VStack(alignment: .leading, spacing: Metrics.Space.md) {
             if patient.phase == .signed {
                 SignatureReceipt(confirmed: patient.signatureConfirmed)
+                SignedNoteFacts()
             }
             if let changes = OverviewPresentation.changes(patient) {
                 StatusBanner(

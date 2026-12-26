@@ -1358,12 +1358,18 @@ and the document reader — with derived documents, which follow immediately.
   reads back that visit’s Sign event from the server.
   - **Tests.** 3 Rust unit tests passed. On iPhone 18 Pro Simulator, 14 app unit tests,
     12 design copy tests and 4 targeted UI tests passed. Full regression deferred to the 5.7 gate.
-- [ ] **5.7.7 — Signed note and export** (Claude). The locked state with a FactList of what is
-  and is not possible now. DocumentReader shows the exact `exportNote` text. **Copy note** and
-  **Share**. After copying: what happened (text is on this phone's clipboard) and what did not
-  (nothing was sent to the EMR). The copy is device-only and expires after a short time, so
-  note text does not travel to other devices through the shared clipboard. A hosted test checks
-  the export ends with the required AI disclosure line.
+- [x] **5.7.7 — Signed note and export.** A signed Note tab lists what works and what is
+  locked. **Copy note** and **Share** open the exact `exportNote` text in DocumentReader. The
+  copy stays on this phone and expires after 10 minutes. The sheet says so, and that nothing was
+  sent to the EMR. Share leaves out the system Copy, which has neither limit. An unsigned note
+  can't be exported.
+  - The device core printed results as Rust debug text. It now uses the server's readable lines.
+  - **Tests.** 1 Rust unit test passed. On iPhone 17 Simulator, 75 app unit tests (1 skip),
+    including the exact text and AI disclosure line from the real core, and 10 targeted UI tests
+    passed, the 4 signed-note ones again after final fixes. 53 design tests (2 skips) passed
+    on iPhone 17e Simulator. Full regression deferred to the 5.7 gate.
+  - **For the gate.** ErNoteDesign has not built for watchOS since 5.7.4: `NoteSectionCard`
+    uses `DisclosureGroup`. `check-apple-shell.sh` stops there.
 - [ ] **5.7.8 — Sync and activity, and conflict review** (Claude). The sync screen: queued
   counts, last successful sync, audio waiting to upload or transcribe, items needing attention.
   Conflict review per patient from `syncConflicts`: what the pending change was, why it no

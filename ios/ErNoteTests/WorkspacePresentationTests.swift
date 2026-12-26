@@ -242,10 +242,7 @@ final class WorkspacePresentationTests: XCTestCase {
                             if let reason = item.disabledReason {
                                 XCTAssertTrue(dock.caption?.contains(reason) == true, "\(scenario) \(index) \(item)")
                             } else {
-                                XCTAssertFalse(
-                                    [.copyNote, .share, .runPrompt].contains(item.action),
-                                    "\(item.title) has no screen yet"
-                                )
+                                XCTAssertNotEqual(item.action, .runPrompt, "\(item.title) has no screen yet")
                             }
                         }
                         XCTAssertFalse(!dock.primary.isEnabled && dock.pinnedCaption == nil, "\(scenario) \(index)")

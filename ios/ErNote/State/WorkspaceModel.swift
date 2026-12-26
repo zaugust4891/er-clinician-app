@@ -10,7 +10,7 @@ final class WorkspaceModel: ObservableObject {
         case load, startShift, endShift, clearSelection, createPatient, sync, source
         case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
         case context(UUID), objective(UUID), preference(UUID), preview(UUID)
-        case mdm(UUID), resolveMDM(UUID), review(UUID), editSection(UUID), sign(UUID)
+        case mdm(UUID), resolveMDM(UUID), review(UUID), editSection(UUID), sign(UUID), export(UUID)
     }
     @Published private(set) var errors: [Action: String] = [:]
     /// Which failure an error is, where the screen draws more than its words. Only the
@@ -258,6 +258,20 @@ final class WorkspaceModel: ObservableObject {
     func sign(for id: UUID, version: UInt64, attested: Bool) async {
         guard attested else { return }
         await perform(.sign(id)) { try await service.sign(for: id, expectedVersion: version) }
+    }
+
+    /// The core's export, unchanged. It ends by saying the signing provider approved it, so an
+    /// unsigned note is refused here: the core itself does not check. The text goes to the
+    /// caller and is not kept in the model.
+    func exportNote(for id: UUID) async -> String? {
+        var text: String?
+        await perform(.export(id)) {
+            guard service.snapshot.patients.first(where: { $0.id == id })?.phase == .signed else {
+                throw FfiError.InvalidState
+            }
+            text = try await service.exportNote(for: id)
+        }
+        return text
     }
 
     func replaceContext(_ context: [ContextItem], for id: UUID) async {

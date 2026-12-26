@@ -147,7 +147,6 @@ public enum Copy {
         case actionMDMNotInBuild = "action.blocked.mdm_not_in_build"
         case actionMDMWaiting = "action.blocked.mdm_waiting"
         case actionPromptsNotInBuild = "action.blocked.prompts_not_in_build"
-        case actionExportNotInBuild = "action.blocked.export_not_in_build"
         case actionStopsRecording = "action.stops_recording"
         case actionPinnedNotInBuild = "action.pinned.not_in_build"
         case actionPinnedConsent = "action.pinned.consent"
@@ -396,11 +395,25 @@ public enum Copy {
         case sectionSourceList = "section.sources.list"
         case sectionSourceCount = "section.sources.count"
 
+        case exportCopied = "export.copied"
+        case exportClipboard = "export.fact.clipboard"
+        case exportNotSent = "export.fact.not_sent"
+        case exportFailed = "export.failed"
+        case exportPreparing = "export.preparing"
+        case exportTagClipboard = "export.tag.clipboard"
+        case exportTagNotSent = "export.tag.not_sent"
+        case exportTitle = "export.title"
+        case exportUnavailable = "export.unavailable"
+
         case signAttestation = "sign.attestation"
         case signChanged = "sign.changed"
         case signConfirm = "sign.confirm"
         case signConfirmed = "sign.confirmed"
         case signDisposition = "sign.disposition"
+        case signFactChart = "sign.fact.chart"
+        case signFactRead = "sign.fact.read"
+        case signFactRecord = "sign.fact.record"
+        case signFactSections = "sign.fact.sections"
         case signLocked = "sign.locked"
         case signNoResults = "sign.no_results"
         case signQueued = "sign.queued"
@@ -408,9 +421,12 @@ public enum Copy {
         case signResults = "sign.results"
         case signSigned = "sign.signed"
         case signSources = "sign.sources"
+        case signTagLocked = "sign.tag.locked"
+        case signTagWorks = "sign.tag.works"
         case signTitle = "sign.title"
         case signUnavailable = "sign.unavailable"
         case signVersion = "sign.version"
+        case signWorksNow = "sign.works_now"
 
         case statusInfo = "status.info"
         case statusCaution = "status.caution"
@@ -807,7 +823,6 @@ public enum Copy {
         public static var mdmNotInBuild: String { Copy.text(.actionMDMNotInBuild) }
         public static var mdmWaiting: String { Copy.text(.actionMDMWaiting) }
         public static var promptsNotInBuild: String { Copy.text(.actionPromptsNotInBuild) }
-        public static var exportNotInBuild: String { Copy.text(.actionExportNotInBuild) }
 
         /// The caption beside an enabled Switch and record.
         public static func stopsRecording(_ patient: String) -> String {
@@ -1111,6 +1126,33 @@ public enum Copy {
         public static var signed: String { Copy.text(.signSigned) }
         public static var sources: String { Copy.text(.signSources) }
         public static var unavailable: String { Copy.text(.signUnavailable) }
+
+        /// What a signed note still allows, and what signing locked.
+        public static var worksNow: String { Copy.text(.signWorksNow) }
+        public static var works: String { Copy.text(.signTagWorks) }
+        public static var lockedTag: String { Copy.text(.signTagLocked) }
+        public static var read: String { Copy.text(.signFactRead) }
+        public static var chart: String { Copy.text(.signFactChart) }
+        public static var sections: String { Copy.text(.signFactSections) }
+        public static var record: String { Copy.text(.signFactRecord) }
+    }
+
+    /// The signed note's text, on its way out of the app. Nothing here claims delivery.
+    public enum Export {
+        public static func title(_ patient: String) -> String {
+            String(format: Copy.text(.exportTitle), locale: .current, patient)
+        }
+        public static var preparing: String { Copy.text(.exportPreparing) }
+        public static var failed: String { Copy.text(.exportFailed) }
+        public static var unavailable: String { Copy.text(.exportUnavailable) }
+        public static var copied: String { Copy.text(.exportCopied) }
+        public static var clipboardTag: String { Copy.text(.exportTagClipboard) }
+        public static var notSentTag: String { Copy.text(.exportTagNotSent) }
+        /// What copying did, and when iOS clears it.
+        public static func clipboard(until time: String) -> String {
+            String(format: Copy.text(.exportClipboard), locale: .current, time)
+        }
+        public static var notSent: String { Copy.text(.exportNotSent) }
     }
 
     public enum Note {
