@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 /// One section of the note: its name, its text, and where the text came
@@ -121,3 +122,4 @@ public struct NoteSectionCard: View {
             .padding(.top, Metrics.Space.xs)
     }
 }
+#endif

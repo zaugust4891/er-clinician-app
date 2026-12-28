@@ -117,6 +117,7 @@ struct WorkspaceDock: Equatable {
         switch reason {
         case Copy.Recorder.consentHint: return Copy.Action.pinnedConsent
         case Copy.Action.mdmRunning: return Copy.Action.pinnedMDMRunning
+        case Copy.Note.Job.arriving: return Copy.Action.pinnedMDMArriving
         case Copy.Action.mdmWaiting: return Copy.Action.pinnedMDMWaiting
         case Copy.Action.mdmNotInBuild,
              Copy.Recorder.unavailable(buildSupportsRecording: false):

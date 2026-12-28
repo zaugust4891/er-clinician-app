@@ -202,6 +202,7 @@ public enum Copy {
         case actionPinnedNotInBuild = "action.pinned.not_in_build"
         case actionPinnedConsent = "action.pinned.consent"
         case actionPinnedMDMRunning = "action.pinned.mdm_running"
+        case actionPinnedMDMArriving = "action.pinned.mdm_arriving"
         case actionPinnedMDMWaiting = "action.pinned.mdm_waiting"
         case actionPinnedStops = "action.pinned.stops"
 
@@ -973,6 +974,7 @@ public enum Copy {
         public static var pinnedNotInBuild: String { Copy.text(.actionPinnedNotInBuild) }
         public static var pinnedConsent: String { Copy.text(.actionPinnedConsent) }
         public static var pinnedMDMRunning: String { Copy.text(.actionPinnedMDMRunning) }
+        public static var pinnedMDMArriving: String { Copy.text(.actionPinnedMDMArriving) }
         public static var pinnedMDMWaiting: String { Copy.text(.actionPinnedMDMWaiting) }
         public static func pinnedStops(_ patient: String) -> String {
             String(format: Copy.text(.actionPinnedStops), locale: .current, patient)

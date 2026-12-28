@@ -122,6 +122,17 @@
         }
       }
     },
+    "action.pinned.mdm_arriving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The draft hasn’t synced yet."
+          }
+        }
+      }
+    },
     "action.pinned.mdm_waiting" : {
       "extractionState" : "manual",
       "localizations" : {

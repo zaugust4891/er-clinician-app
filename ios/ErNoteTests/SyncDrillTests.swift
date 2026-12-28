@@ -1,6 +1,10 @@
 import Foundation
 import XCTest
 import ErNoteKit
+#if DEBUG
+import ErNoteDesign
+@testable import ErNote
+#endif
 
 /// The Step 3 Simulator drill (T14) through the real Rust adapter, against the local
 /// HTTPS stack: `scripts/dev-tls.sh`, `docker compose --profile tls up -d`, the API
@@ -230,6 +234,193 @@ final class SyncDrillTests: XCTestCase {
         _ = try await settle(service)
         try await service.close()
     }
+
+    #if DEBUG
+    /// The 5.7 gate on the real core. The server generates the MDM and it reaches the phone by
+    /// sync. The phone then reviews, signs, locks and exports the note. The phone has no command
+    /// to ask for an MDM until Step 7A, so the test makes that one request itself. Needs the
+    /// worker, with its mock providers.
+    @MainActor
+    func testAnMDMThatArrivedBySyncIsReviewedSignedLockedAndExported() async throws {
+        let drill = try drill()
+        let configuration = try await configuration(drill)
+        let input = try await SyntheticAudioInput.speech("Synthetic drill. The patient reports chest pain for two hours.")
+        let (service, directory) = try await openService(recorder: ChunkRecorder(input: input, chunkDuration: 5))
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = WorkspaceModel(service: service)
+        await model.startShift()
+        let created = await model.createPatient(displayLabel: "RM 12", chiefComplaint: "Synthetic chest pain")
+        let id = try XCTUnwrap(created)
+        func visit() throws -> PatientView { try XCTUnwrap(service.snapshot.patients.first { $0.id == id }) }
+
+        await model.setCaptureMode(.soloDictation, for: id)
+        let started = await model.startRecording(for: id)
+        XCTAssertEqual(started, .switched)
+        try await Task.sleep(nanoseconds: 3_000_000_000)
+        await model.pauseRecording(for: id)
+        try await service.recordObjective(.lab(name: "Synthetic potassium", value: 5.8, unit: "mmol/L", abnormal: true), for: id)
+        try await service.setDisposition(.admit(service: "Cardiology", bed: nil), for: id)
+        service.configureSync(configuration, tokens: BoundedTokenSource { _ in drill.token })
+        try await wait(service, "the transcript and its summary") {
+            try visit().encounters.allSatisfy(\.transcriptReady) && visit().sections.contains { $0.section == "hpi" }
+        }
+        _ = try await settle(service)
+        XCTAssertEqual(try visit().phase, .idle)
+
+        try await requestMDM(drill, patient: id)
+        try await wait(service, "the MDM") { try visit().phase == .finalizing && NotePresentation.hasDraft(visit()) }
+        _ = try await settle(service)
+        model.refresh()
+        let mdm = "[mock MDM: moderate complexity, 2 diagnoses considered]"
+        XCTAssertEqual(NotePresentation(try visit()).sections.first { $0.id == "mdm" }?.text, mdm)
+        XCTAssertTrue(NotePresentation(try visit()).isDraft)
+
+        // Review, then sign. An unsigned note and an out-of-date version are both refused.
+        XCTAssertNil(NotePresentation.reviewBlock(try visit(), in: model.snapshot))
+        let draftVersion = try visit().noteVersion
+        await model.reviewReady(for: id)
+        XCTAssertNil(model.errors[.review(id)])
+        XCTAssertEqual(try visit().phase, .pendingSignOff)
+        let unsigned = await model.exportNote(for: id)
+        XCTAssertNil(unsigned)
+        let version = try visit().noteVersion
+        XCTAssertGreaterThan(version, draftVersion)
+        await model.sign(for: id, version: draftVersion, attested: true)
+        XCTAssertEqual(model.failures[.sign(id)], .conflict)
+        XCTAssertEqual(try visit().phase, .pendingSignOff)
+        XCTAssertEqual(SignPresentation(patientID: id, version: version, in: model.snapshot).state, .ready)
+        await model.sign(for: id, version: version, attested: true)
+        XCTAssertNil(model.errors[.sign(id)])
+        XCTAssertEqual(SignPresentation(patientID: id, version: version, in: model.snapshot).state, .signed(confirmed: false))
+        _ = try await settle(service)
+        XCTAssertTrue(try visit().signatureConfirmed, "the server's copy holds the signature")
+
+        // The exact text, written out here, then compared with the server's own export.
+        let expected = """
+            ED PROVIDER NOTE
+
+            Chief Complaint: Synthetic chest pain
+
+            HPI:
+            [mock HPI from encounter transcript]
+
+            Review of Systems:
+            See HPI
+
+            Physical Exam:
+            [mock exam findings]
+
+            Results Reviewed:
+            Synthetic potassium: 5.8 mmol/L abnormal
+
+            Medical Decision Making:
+            \(mdm)
+
+            Disposition: Admit to Cardiology
+
+            ---
+            Note assisted by AI documentation tool. All content reviewed and approved by signing provider.
+
+            """
+        model.refresh()
+        let exported = await model.exportNote(for: id)
+        XCTAssertEqual(exported, expected)
+        let serverText = try await get(drill, "/v1/patients/\(id.uuidString.lowercased())/note/export")
+        XCTAssertEqual(String(decoding: serverText, as: UTF8.self), expected)
+
+        try await assertLocked(service, id)
+        let afterwards = await model.exportNote(for: id)
+        XCTAssertEqual(afterwards, expected)
+        let dock = WorkspaceDock(try visit(), in: service.snapshot, capabilities: service.capabilities)
+        XCTAssertEqual([dock.primary.action, dock.secondary?.action], [.copyNote, .share])
+
+        // A second phone reads the same signed, locked note.
+        let (reader, otherDirectory) = try await openService()
+        defer { try? FileManager.default.removeItem(at: otherDirectory) }
+        reader.configureSync(configuration, tokens: BoundedTokenSource { _ in drill.token })
+        let remote = try await settle(reader)
+        XCTAssertEqual(remote.patients.first { $0.id == id }?.phase, .signed)
+        let read = try await reader.exportNote(for: id)
+        XCTAssertEqual(read, expected)
+        try await assertLocked(reader, id)
+        try await reader.close()
+
+        try await service.endShift()
+        _ = try await settle(service)
+        try await service.close()
+    }
+
+    /// Every command that could change this visit is refused, and none leaves a trace.
+    @MainActor
+    private func assertLocked(_ service: RustDeviceService, _ id: UUID) async throws {
+        let before = try XCTUnwrap(service.snapshot.patients.first { $0.id == id })
+        let context = ContextItem(category: .history, text: "Late", source: "Patient", observedAt: nil)
+        let medication = MedicationInput(
+            name: "Late", dose: "", route: nil, kind: .administeredInEd, frequency: "",
+            administeredAtMs: Int64(Date.now.timeIntervalSince1970 * 1000)
+        )
+        let commands: [(String, @MainActor () async throws -> Void)] = [
+            ("lab", { try await service.recordObjective(.lab(name: "Late", value: 1, unit: "", abnormal: false), for: id) }),
+            ("medication", { try await service.recordMedication(medication, for: id) }),
+            ("diagnosis", { try await service.recordDiagnosis("Late", icd10Code: nil, primary: true, for: id) }),
+            ("data reviewed", { try await service.recordDataReviewed("Late", for: id) }),
+            ("disposition", { try await service.setDisposition(.ama, for: id) }),
+            ("context", { try await service.saveContext(context, for: id) }),
+            ("scratch note", { try await service.updateNote("Late", for: id) }),
+            ("consent", { try await service.setConsent(.granted, for: id) }),
+            ("mode", { try await service.setCaptureMode(.ambient, for: id) }),
+            ("recording", { try await service.startRecording(for: id) }),
+            ("review", { try await service.reviewReady(for: id) }),
+            ("signature", { try await service.sign(for: id, expectedVersion: before.noteVersion) })
+        ]
+        for (name, command) in commands {
+            do {
+                try await command()
+                XCTFail("A signed note accepted a change: \(name)")
+            } catch {}
+        }
+        try await service.load()
+        XCTAssertEqual(service.snapshot.patients.first { $0.id == id }, before)
+        XCTAssertEqual(service.snapshot.sync.queued, 0)
+        XCTAssertTrue(service.snapshot.conflicts.isEmpty)
+    }
+
+    @MainActor
+    private func wait(
+        _ service: RustDeviceService, _ what: String, within seconds: TimeInterval = 90, until done: () throws -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(seconds)
+        while try !done() {
+            guard Date() < deadline else {
+                XCTFail("\(what) did not arrive; sync \(service.snapshot.sync.status), audio \(service.snapshot.audio)")
+                throw CancellationError()
+            }
+            // The service's own loop syncs every two seconds. Asking for more rounds here spends
+            // the device's requests for the minute, and it then waits out the rest of it.
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+    }
+
+    private func requestMDM(_ drill: Drill, patient: UUID) async throws {
+        var request = URLRequest(
+            url: URL(string: drill.origin + "/v1/patients/\(patient.uuidString.lowercased())/mdm")!, timeoutInterval: 10
+        )
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(drill.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["job_id": UUID().uuidString.lowercased()])
+        let (_, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 202)
+    }
+
+    private func get(_ drill: Drill, _ path: String) async throws -> Data {
+        var request = URLRequest(url: URL(string: drill.origin + path)!, timeoutInterval: 10)
+        request.setValue("Bearer \(drill.token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        return data
+    }
+    #endif
 
     /// The `TranscriptReady` texts in the patient's server history.
     private func serverTranscripts(_ drill: Drill, patient: UUID) async throws -> [String] {

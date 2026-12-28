@@ -55,7 +55,7 @@ struct NotePresentation {
         sections = cards.contains { $0.text != nil } || job != nil ? cards : []
         let reviewed = patient.phase == .pendingSignOff || patient.phase == .signed
         isDraft = !reviewed && cards.contains { $0.source != nil }
-        offerDisposition = patient.phase == .idle && !patient.mdmRunning
+        offerDisposition = patient.phase == .idle && !patient.mdmRunning && !Self.isArriving(patient)
             && patient.dispositionKind == nil && !cards.contains { $0.id == "disposition" && $0.text != nil }
             && !cards.contains { $0.id == "mdm" && $0.text != nil }
             && WorkspaceActions.canGenerateFrom(patient)
@@ -145,6 +145,12 @@ struct NotePresentation {
             return Copy.Note.reviewTranscript(Copy.Overview.encounter(pending.number))
         }
         return nil
+    }
+
+    /// The server finished this visit's MDM and it has not synced here yet. Asking again would
+    /// make a second one.
+    static func isArriving(_ patient: PatientView) -> Bool {
+        patient.mdmJob?.status == .done && !hasDraft(patient)
     }
 
     static func hasDraft(_ patient: PatientView) -> Bool {

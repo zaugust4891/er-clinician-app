@@ -84,6 +84,37 @@ final class SignPresentationTests: XCTestCase {
                        .unavailable(Copy.Sign.unavailable))
     }
 
+    /// Path E through the presenters: the sheet names the MDM that was chosen, that MDM is the
+    /// one signed, and afterwards nothing offers to change it.
+    func testTheChosenDraftIsTheOneNamedSignedAndLocked() async throws {
+        for decision in [MdmCandidate.Decision.useNew, .keepCurrent] {
+            let model = WorkspaceModel(service: FixtureDeviceService(scenario: .staleDraft))
+            func visit() -> PatientView { model.snapshot.patients[2] }
+            let id = visit().id
+            let offer = try XCTUnwrap(NotePresentation.Comparison(visit(), capabilities: model.capabilities))
+            let chosen = decision == .useNew ? offer.candidate.draft : offer.current
+            let source = decision == .useNew ? offer.newSource : offer.currentSource
+            await model.resolveMDM(decision, candidateID: offer.candidate.id, for: id)
+            XCTAssertNil(NotePresentation.reviewBlock(visit(), in: model.snapshot))
+            await model.reviewReady(for: id)
+
+            let version = visit().noteVersion
+            let sheet = SignPresentation(patientID: id, version: version, in: model.snapshot)
+            XCTAssertEqual(sheet.state, .ready)
+            XCTAssertEqual(sheet.sources.first { $0.id == "mdm" }?.detail, source)
+            await model.sign(for: id, version: version, attested: true)
+            XCTAssertEqual(SignPresentation(patientID: id, version: version, in: model.snapshot).state,
+                           .signed(confirmed: false))
+            let mdm = NotePresentation(visit()).sections.first { $0.id == "mdm" }
+            XCTAssertEqual(mdm?.text, chosen.content)
+            XCTAssertNil(NotePresentation.Comparison(visit(), capabilities: model.capabilities))
+            XCTAssertFalse(NotePresentation.canEdit(visit(), capabilities: model.capabilities))
+            XCTAssertEqual(NotePresentation.reviewBlock(visit(), in: model.snapshot), Copy.Note.reviewUnavailable)
+            let exported = await model.exportNote(for: id)
+            XCTAssertEqual(exported?.contains("Medical Decision Making:\n\(chosen.content)\n"), true)
+        }
+    }
+
     func testSourcesIncludeManualEditsAndChartFallbacksWithoutScratchText() async throws {
         let service: any DeviceService = FixtureDeviceService(scenario: .fivePatients)
         let visit = service.snapshot.patients[2]

@@ -1368,8 +1368,8 @@ and the document reader — with derived documents, which follow immediately.
     including the exact text and AI disclosure line from the real core, and 10 targeted UI tests
     passed, the 4 signed-note ones again after final fixes. 53 design tests (2 skips) passed
     on iPhone 17e Simulator. Full regression deferred to the 5.7 gate.
-  - **For the gate.** ErNoteDesign has not built for watchOS since 5.7.4: `NoteSectionCard`
-    uses `DisclosureGroup`. `check-apple-shell.sh` stops there.
+  - ErNoteDesign stopped building for watchOS at 5.7.4 (`NoteSectionCard` uses
+    `DisclosureGroup`). Fixed in 5.7.9: the card is iOS only.
 - [x] **5.7.8 — Sync and activity, and conflict review.** The board's sync pill now opens
   **Sync and activity**: queued and unconfirmed changes, last successful sync, audio waiting to
   upload or transcribe, and links to encounters whose audio needs checking. **Sync now** says why
@@ -1384,14 +1384,53 @@ and the document reader — with derived documents, which follow immediately.
     so the server would refuse the audit (`audit_segment_mismatch`) and the visit's audio would
     never upload. The core refuses the discard and the screen says so. The visit stays held until
     the core can also retire the segment.
-  - **Tests.** @@TESTS@@
-- [ ] **5.7.9 — Tests** (Claude). Hosted tests for the note and sign presenters. UI tests for
-  **path E** (result review, on fixtures) and, once 7A is wired, **path A** end to end against
-  the local server with mock providers.
+  - **Tests.** 60 Rust tests (`er-store`, `er-device`, `er-ffi`) and the bridge script passed.
+    On iPhone 17 Simulator, 227 app unit tests (7 skipped), 54 design tests (2 skipped), 8
+    ErNoteKit tests and 8 targeted UI tests passed, including audits and the largest text size.
+    `testOfflineBannerSitsUnderTheRecordingStrip` failed only on the recording strip's text
+    size and clipping, the open 5.10.2 item. No hosted test yet maps a real held change from
+    Rust to Swift. The full regression waits for the 5.7 gate.
+- [x] **5.7.9 — Tests.** Hosted tests cover the note and sign presenters, and
+  `testEveryNoteStateIsDrawn` draws the real Note tab in 18 states. Two **path E** UI tests take
+  a result that arrives after the draft through to a signed note: one accepts the new draft, one
+  keeps the current one. `testAnMDMThatArrivedBySyncIsReviewedSignedLockedAndExported` runs the
+  real core against the local HTTPS server.
+  - **Fixed: an MDM that is generated but not yet synced.** The Note tab said it hadn't been
+    generated and left **Generate MDM** on. It now says the draft arrives at the next sync, and
+    the button is off with that reason.
+  - **Open: path A.** The phone can't request an MDM until Step 7A is wired. The drill requests
+    it from the server directly. Path A moves to 5.10.3.
+  - **Open for Step 7A: a second MDM.** If a newer MDM is generated but not yet synced, the old
+    draft still looks current. The job carries no version to compare with the draft's.
 
 **Gate.** On fixtures: every note state is drawn and path E passes. On the real core: review and
 sign work for a note whose MDM arrived by sync; the signed note is read-only everywhere; export
 text matches the core's output exactly.
+
+**Gate run (2026-12-26).** All gate conditions passed on iPhone 17 Simulator, iOS 27.2,
+with synthetic data and mock providers. The full UI suite is not green (below).
+
+- **Fixtures.** The 18 note states were drawn and their pictures reviewed. Both path E tests passed.
+- **Real core.** The MDM came from the server's worker and reached the phone by sync. It was
+  reviewed and signed there. Signing a stale version was refused. After signing, 12 kinds of
+  change were refused on two phones, with nothing stored. The export text was identical on the
+  phone, the server and the second phone.
+- **Regression.** Rust: 444 passed, 1 ignored. App unit tests: 231 passed, 8 skipped (five server
+  drills, device, microphone and kill drill). The five server drills passed separately against
+  the local server. Design tests: 54 passed, 2 skipped. The bridge check, design literals, watchOS
+  package build and all six Debug/Release builds passed.
+- **`check-apple-shell.sh` did not finish.** It stopped at the unit tests, where
+  `testKillMidChunkIsRecoveredFromTheFiles` failed while the Mac was sleeping on battery. That
+  test then passed 5 of 5 repeats and the full unit rerun. The UI suite was run separately, in
+  parts. The script can't pass until the audits below are fixed; a clean-tree pass is owed to 5.10.3.
+- **UI suite: 77 of 85 passed**, counting reruns. The keyboard-focus case passed on rerun.
+  `testEncounterRowsStateWhereTheirAudioIs` was tapping the dock over the third row; it now
+  scrolls the row clear first. The other eight are the same accessibility audits that failed at
+  the 5.5 gate (5.10.2), all on screens older than 5.7:
+  - Text size, and usually clipping, on the recording strip, in all eight.
+  - Contrast on text partly hidden by a pinned dock, in three. The colors themselves are fine.
+  - Text size on nearly every line of the consent sheet, in both runs. No earlier record shows
+    whether this is new, and the cause is not known.
 
 ### Substep 5.8 — Templates, saved prompts and derived documents
 

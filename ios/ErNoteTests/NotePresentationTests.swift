@@ -122,6 +122,46 @@ final class NotePresentationTests: XCTestCase {
         XCTAssertNil(comparison())
     }
 
+    func testNoComparisonWhileAnMDMIsGeneratingOrWithoutTextToCompare() {
+        let fixture = FixtureDeviceService(scenario: .staleDraft)
+        var patient = fixture.snapshot.patients[2]
+        func comparison() -> NotePresentation.Comparison? {
+            NotePresentation.Comparison(patient, capabilities: fixture.capabilities)
+        }
+        XCTAssertNotNil(comparison())
+        patient.mdmRunning = true
+        XCTAssertNil(comparison())
+        patient.mdmRunning = false
+        patient.sections = [section("mdm", " \n ").with(version: 2)]
+        XCTAssertNil(comparison(), "a blank draft is nothing to compare")
+        patient.sections = [section("mdm", "Current").with(version: 2)]
+        XCTAssertNotNil(comparison())
+        patient.mdmCandidate = nil
+        XCTAssertNil(comparison())
+    }
+
+    func testAHeldChangeBlocksReviewAndEditingOnItsOwnVisit() {
+        let fixture = FixtureDeviceService(scenario: .staleDraft)
+        var snapshot = fixture.snapshot
+        let visit = snapshot.patients[2]
+        let original = NoteSectionRevision("hpi", in: visit)
+        func edit() -> String? {
+            NotePresentation.editBlock(original, text: "Edited", in: snapshot, capabilities: fixture.capabilities)
+        }
+        func hold(on patient: PatientView) {
+            snapshot.conflicts = [SyncConflict(
+                id: UUID(), patientID: patient.id, room: patient.displayLabel, complaint: patient.chiefComplaint,
+                kind: "lab", occurredAt: .now, reason: "note_signed"
+            )]
+        }
+        hold(on: snapshot.patients[1])
+        XCTAssertNil(NotePresentation.reviewBlock(visit, in: snapshot))
+        XCTAssertNil(edit())
+        hold(on: visit)
+        XCTAssertEqual(NotePresentation.reviewBlock(visit, in: snapshot), Copy.Held.blocked("RM 12"))
+        XCTAssertEqual(edit(), Copy.Held.blocked("RM 12"))
+    }
+
     func testNoContentExplainsTheNextStepWithoutIncludingScratchOrSeparateText() {
         var patient = PatientView(id: UUID(), displayLabel: "", chiefComplaint: "Synthetic",
                                   note: "Scratch", separateDraft: "Separate")
@@ -183,6 +223,13 @@ final class NotePresentationTests: XCTestCase {
         let arriving = NotePresentation(patient).sections[4].progress
         XCTAssertEqual(arriving?.stages.map(\.state), [.done, .done, .active])
         XCTAssertEqual(arriving?.message, Copy.Note.Job.arriving)
+        XCTAssertFalse(NotePresentation(patient).offerDisposition, "the MDM exists, so it is too late to go first")
+        var snapshot = FixtureDeviceService(scenario: .chartData).snapshot
+        snapshot.patients[1] = patient
+        let dock = WorkspaceDock(patient, in: snapshot, capabilities: FixtureDeviceService(scenario: .chartData).capabilities)
+        XCTAssertEqual(dock.primary.action, .generateMDM)
+        XCTAssertEqual(dock.primary.disabledReason, Copy.Note.Job.arriving, "a second request is not offered")
+        XCTAssertEqual(dock.pinnedCaption, Copy.Action.pinnedMDMArriving)
 
         patient.sections.append(section("mdm", "Earlier draft"))
         XCTAssertNil(NotePresentation(patient).sections[4].progress, "a done request with its draft is the draft itself")
@@ -209,6 +256,13 @@ final class NotePresentationTests: XCTestCase {
         let running = NotePresentation(patient).sections.first { $0.id == "mdm" }?.progress
         XCTAssertEqual(running?.stages[1].state, .active)
         XCTAssertNil(running?.detail)
+    }
+}
+
+private extension NoteSectionDto {
+    func with(version: UInt64) -> NoteSectionDto {
+        NoteSectionDto(section: section, content: content, version: version,
+                       generatedAtMs: generatedAtMs, sourceEncounterIds: sourceEncounterIds)
     }
 }
 #endif

@@ -1502,6 +1502,71 @@ final class ShellTests: XCTestCase {
         captureBoard("Review kept draft")
     }
 
+    /// 5.7.9, path E: a result arrives after the draft, then compare, choose, review, sign, and
+    /// read the signed text. The other visit records throughout.
+    @MainActor
+    private func resultAfterTheDraft(using choice: String, appearance: String, signs mdm: String, never other: String, source: String) {
+        let app = XCUIApplication()
+        openMDMComparison(app, appearance: appearance)
+        let choose = app.buttons[choice]
+        choose.tap()
+        XCTAssertTrue(choose.waitForNonExistence(timeout: 5))
+
+        app.buttons["Review note"].tap()
+        let mark = app.buttons["Mark ready to sign"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        XCTAssertTrue(mark.isEnabled)
+        mark.tap()
+        XCTAssertTrue(mark.waitForNonExistence(timeout: 5))
+
+        app.buttons["Sign"].tap()
+        let sheet = app.navigationBars["RM 12 · Sign note"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: source).exists)
+        let sign = sheetDockButton("Sign", app)
+        XCTAssertFalse(sign.isEnabled)
+        let checkbox = app.switches["This note was reviewed and reflects the signing provider’s assessment."].firstMatch
+        revealInSheet(checkbox, app)
+        checkbox.tap()
+        XCTAssertTrue(sign.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        captureBoard("Path E sign \(appearance)")
+        sign.tap()
+        // This fixture has no server to confirm the signature, so the receipt must not claim one.
+        XCTAssertTrue(element(app, containing: "Signature queued").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Signature confirmed by the server.").exists)
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        for gone in ["Review note", "Compare MDM drafts", "Add data", "Sign"] {
+            XCTAssertFalse(app.buttons[gone].exists, gone)
+        }
+
+        app.buttons["Copy note"].tap()
+        XCTAssertTrue(app.navigationBars["RM 12 · Signed note"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ED PROVIDER NOTE"].waitForExistence(timeout: 5))
+        let signed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Medical Decision Making:")).firstMatch
+        XCTAssertTrue(signed.exists)
+        XCTAssertTrue(signed.label.contains(mdm), signed.label)
+        XCTAssertFalse(signed.label.contains(other), signed.label)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        captureBoard("Path E signed text \(appearance)")
+    }
+
+    @MainActor
+    func testPathENewResultAcceptedThenReviewedAndSigned() {
+        resultAfterTheDraft(
+            using: "Use the new draft", appearance: "light", signs: "Troponin I was 0.08 ng/mL.",
+            never: "Synthetic decision making draft.", source: "version 3 · from encounters 1–2"
+        )
+    }
+
+    @MainActor
+    func testPathECurrentDraftKeptThenReviewedAndSigned() {
+        resultAfterTheDraft(
+            using: "Keep the current one", appearance: "dark", signs: "Synthetic decision making draft.",
+            never: "Synthetic re-evaluation:", source: "version 2 · from encounter 1"
+        )
+    }
+
     @MainActor
     func testMDMComparisonAtLargeText() {
         let app = XCUIApplication()
@@ -2819,7 +2884,13 @@ final class ShellTests: XCTestCase {
             app.launch()
             let rows = app.buttons.matching(identifier: "patientRow")
             XCTAssertTrue(rows.element(boundBy: index).waitForExistence(timeout: 10))
-            rows.element(boundBy: index).tap()
+            // The dock covers the third row's middle, where a tap would press Add patient instead.
+            // Held by room, because a scroll can change which index a row has.
+            let room = rows.element(boundBy: index).label.prefix { $0 != "," }
+            let visit = rows.matching(NSPredicate(format: "label BEGINSWITH %@", "\(room),")).firstMatch
+            let add = app.buttons["Add patient"].firstMatch
+            for _ in 0..<4 where visit.frame.maxY > add.frame.minY { app.swipeUp(velocity: .slow) }
+            visit.tap()
             XCTAssertTrue(tab("Overview", app).waitForExistence(timeout: 5))
             let row = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@",

@@ -67,7 +67,7 @@ struct WorkspaceActions: Equatable {
         case .idle:
             let generate = Item(.generateMDM, Copy.Action.generateMDM,
                                 disabled: Self.generateBlock(patient, capabilities) ?? held)
-            if patient.mdmRunning || Self.canGenerateFrom(patient) {
+            if patient.mdmRunning || NotePresentation.isArriving(patient) || Self.canGenerateFrom(patient) {
                 primary = generate
                 others = recording + [addData]
             } else {
@@ -104,6 +104,7 @@ struct WorkspaceActions: Equatable {
         if !capabilities.mdmRequest { return Copy.Action.mdmNotInBuild }
         if patient.mdmJob?.status == .waitingForConnection { return Copy.Action.mdmWaiting }
         if patient.mdmRunning { return Copy.Action.mdmRunning }
+        if NotePresentation.isArriving(patient) { return Copy.Note.Job.arriving }
         return canGenerateFrom(patient) ? nil : Copy.Action.nothingToGenerate
     }
 
