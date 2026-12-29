@@ -62,6 +62,10 @@ public enum Symbol: String, CaseIterable, Sendable {
     case syncOffline = "icloud.slash"
     case syncNeedsAttention = "exclamationmark.icloud"
 
+    // Settings
+    case settings = "gearshape"
+    case definitions = "text.badge.star"
+
     // Actions
     case copy = "doc.on.doc"
     case share = "square.and.arrow.up"

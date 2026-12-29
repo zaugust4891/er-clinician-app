@@ -15,7 +15,7 @@ synthetic data throughout. [Substep 5.3 requirements](../planning/phase5/phase5-
    installation contains clinical work.
 3. For **A**, clear launch arguments in **Product → Scheme → Edit Scheme → Run → Arguments**.
    Run the app. The board should say **Local core** and **Local only**.
-4. Before recording, tap **Shift options (…) → Connection**. In **Recording source**,
+4. Before recording, tap **Settings (gear) → Development connection**. In **Recording source**,
    set **Source** to **Synthetic speech**, then return to the board. This feeds the real
    recorder a sample without using the microphone. Set it again after any relaunch
    if you plan to record.
@@ -121,7 +121,7 @@ argument to open closeout directly.
 1. [ ] **Light and Dark.** Run `fivePatients` and `offlineQueue`. In each appearance,
    visit the board, Add patient, Switch patient and End shift. Check that labels and
    status symbols remain readable. If necessary, reset the app’s appearance override
-   to **Match iPhone** under **Shift options → Components → Appearance**.
+   to **Match iPhone** under **Settings (gear) → Component gallery → Appearance**.
 2. [ ] **Largest text.** On the phone, go to **Settings → Accessibility → Display &
    Text Size → Larger Text**, turn on **Larger Accessibility Sizes** and move the
    slider to the end. Repeat the `offlineQueue` pass. In closeout, scroll through all

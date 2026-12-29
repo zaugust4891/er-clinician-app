@@ -9,11 +9,11 @@ final class Router: ObservableObject {
         /// That visit's record screen, above their chart.
         case recorder(UUID)
         case encounter(UUID, encounterID: String)
-        case preferences, closeout, sync
+        case settings, preferences, closeout, sync
         /// One visit's held changes. The visit can be from an earlier shift.
         case heldChanges(UUID)
         #if DEBUG
-        case connection
+        case connection, diagnostics
         #endif
     }
     enum Sheet: Identifiable, Equatable {

@@ -134,6 +134,8 @@ confirmed business team before provisioning.
 | `ios/ErNote/Screens/Board`, `Screens/Patient` | Scaffolded board, and the patient workspace: its tabs, dock, and consent and mode. |
 | `ios/ErNoteTests/ShellTests.swift`, `ios/ErNoteUITests/ShellTests.swift` | Hosted presenter tests, fixture navigation, scratch core and accessibility audits. |
 | `ios/ErNote/Screens/Patient/NoteEditor.swift` | Editable note binding and failed-save retry. |
+| `ios/ErNote/Screens/Settings/SettingsView.swift`, `State/SettingsPresentation.swift` | Account, sync, templates and prompts, about; the Development section is Debug only. |
+| `ios/ErNote/Debug/DiagnosticsView.swift` | Debug-only identifiers, codes and counts. No clinical text or token. |
 | `ios/ErNote/Screens/Preferences/PreferencesView.swift` | Creates and edits preference/prompt definitions without executing them. |
 | `ios/ErNote/App/ProtectedStorage.swift` | Prepares a private database directory before returning its path. |
 | `ios/ErNoteWatch/ErNoteWatchApp.swift` | Watch availability shell; no patient data or recorder controls. |
@@ -356,7 +358,7 @@ Run the app (scheme **ErNote**, the phone as destination) and use only synthetic
    the active patient and opens its chart. Tap **Consent and mode**, then **Declined** and
    **Solo dictation**, and close the sheet with **Done**.
 3. On **Chart data**, save a manual lab (the value must be a plain number) and add a
-   manual context item. Return to the board and open **Shift options → Preferences**.
+   manual context item. Return to the board and open **Settings (gear) → Templates and saved prompts**.
    Add a section template and a saved prompt (an admission message).
 4. Reopen **Room 4**. On **Note**, write a manual draft.
 5. Force-quit: swipe the app away in the app switcher, or press Stop in Xcode. Then
@@ -425,7 +427,7 @@ nothing writes them to disk:
   as Amplify's will, and the round completes (G9).
 - Both end their shift so the development server keeps no open shift.
 
-For a manual Debug run, open **Shift options → Connection** on the board, keep
+For a manual Debug run, open **Settings (gear) → Development connection**, keep
 `https://localhost:8443`, paste the token, tap **Check account**, compare the
 organization and clinician, then **Connect with this account**. Add a patient and a
 lab. The board should show **Up to date**. Leave the root
@@ -514,7 +516,7 @@ Simulator also runs the unattended scripts.
 
 ### Synthetic speech or the microphone (Debug builds)
 
-Open **Shift options → Connection → Recording source**. The choices are **Microphone** (the
+Open **Settings (gear) → Development connection → Recording source**. The choices are **Microphone** (the
 default) and **Synthetic speech**:
 
 - Synthetic speech renders a fixed, synthetic chest-pain dictation on the device with

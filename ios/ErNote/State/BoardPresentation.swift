@@ -43,7 +43,6 @@ struct BoardPresentation {
     let starting: Bool
     let sync: SyncSummary
     let canSynchronize: Bool
-    let canConfigureConnection: Bool
     let canClearSelection: Bool
     /// Any patient is enough. With only the active one, the sheet says so and offers Add patient.
     let canSwitch: Bool
@@ -53,8 +52,7 @@ struct BoardPresentation {
          capabilities: DeviceCapabilities, starting: Bool = false, filter: Filter = .all,
          synchronizing: Bool = false, now: Date = .now) {
         self.starting = starting
-        canConfigureConnection = availability == .localCore
-        canSynchronize = canConfigureConnection && capabilities.sync && !synchronizing
+        canSynchronize = availability == .localCore && capabilities.sync && !synchronizing
             && SyncActivityPresentation.syncBlock(snapshot, now: now) == nil
         sync = SyncSummary(snapshot, canSynchronize: canSynchronize, now: now)
         canEndShift = snapshot.shiftID != nil

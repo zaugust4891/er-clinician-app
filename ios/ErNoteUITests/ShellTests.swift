@@ -3076,4 +3076,100 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(element(app, containing: "No held changes on this visit").waitForExistence(timeout: 5))
         XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
     }
+
+    // MARK: Settings (5.8.1)
+
+    @MainActor
+    private func openSettings(_ app: XCUIApplication) {
+        let gear = app.buttons["Settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 10))
+        gear.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    /// The device core before any shift is open: the gear is there, the shift menu is not, and
+    /// every row opens its screen and comes back.
+    @MainActor
+    func testSettingsOpensEveryScreenOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start shift"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Shift options"].exists)
+        captureBoard("Board with no shift, gear only")
+        openSettings(app)
+        XCTAssertTrue(element(app, containing: "Not signed in").exists)
+        XCTAssertTrue(app.buttons["settingsSync"].label.contains("Cloud connection not configured"))
+        XCTAssertTrue(app.buttons["settingsDefinitions"].label.contains("None saved yet"))
+        XCTAssertTrue(element(app, containing: "Debug · Local core").exists)
+        XCTAssertEqual(app.switches.count, 0)
+        captureBoard("Settings on device core, light")
+
+        for (row, title) in [
+            ("settingsSync", "Sync and activity"), ("settingsDefinitions", "Templates and saved prompts"),
+            ("settingsConnection", "Development connection"), ("settingsDiagnostics", "Diagnostics")
+        ] {
+            let link = app.buttons[row]
+            for _ in 0..<4 where !link.isHittable { app.swipeUp() }
+            link.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), title)
+            if row == "settingsDefinitions" || row == "settingsDiagnostics" { captureBoard(title) }
+            goBack(app)
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), title)
+        }
+        app.buttons["settingsGallery"].tap()
+        XCTAssertTrue(app.navigationBars["Components"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSettingsKeepsTheRecordingAndSaysWhatTheBoardSays() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "offlineQueue", "-appearancePreference", "dark"]
+        app.launch()
+        openSettings(app)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        XCTAssertTrue(element(app, containing: "No account. Changes are lost when the app closes.").exists)
+        XCTAssertFalse(app.buttons["settingsConnection"].exists, "a preview has nothing to connect")
+        captureBoard("Settings while recording offline, dark")
+        app.buttons["settingsSync"].tap()
+        XCTAssertTrue(app.navigationBars["Sync and activity"].waitForExistence(timeout: 5))
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        goBack(app)
+        XCTAssertTrue(app.buttons["Shift options"].waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+    }
+
+    /// Without a recording strip, whose own findings are open in 5.10.2.
+    @MainActor
+    func testSettingsAccessibility() throws {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", "emptyShift", "-appearancePreference", appearance]
+            app.launch()
+            openSettings(app)
+            try audit(app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testSettingsAtTheLargestTextSize() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteTestCore", "-appearancePreference", "light",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        openSettings(app)
+        captureBoard("Settings, accessibility 5")
+        let diagnostics = app.buttons["settingsDiagnostics"]
+        for page in 1..<8 where !diagnostics.isHittable {
+            app.swipeUp()
+            captureBoard("Settings, accessibility 5, page \(page + 1)")
+        }
+        diagnostics.tap()
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 5))
+        captureBoard("Diagnostics, accessibility 5")
+    }
 }

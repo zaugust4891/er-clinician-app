@@ -28,7 +28,7 @@ struct PreferencesView: View {
                 router.sheet = .preference(SavedPreference(section: "MDM", instructions: ""))
             }
         }
-        .navigationTitle("Preferences")
+        .navigationTitle(Copy.Settings.definitions)
     }
 }
 

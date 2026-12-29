@@ -81,25 +81,21 @@ struct BoardView: View {
             }
         }
         .toolbar {
-            Menu {
-                NavigationLink("Preferences", value: Router.Route.preferences)
-                if board.canSynchronize {
-                    Button("Synchronize") { Task { await model.synchronize() } }
-                }
-                #if DEBUG
-                if board.canConfigureConnection {
-                    NavigationLink("Connection", value: Router.Route.connection)
-                }
-                Button("Components") { router.cover = .gallery }
-                #endif
-                if board.canEndShift {
+            if board.canEndShift {
+                Menu {
+                    if board.canSynchronize {
+                        Button("Synchronize") { Task { await model.synchronize() } }
+                    }
                     if board.canClearSelection {
                         Button("Clear patient selection") { Task { await model.clearSelection() } }
                     }
                     NavigationLink(Copy.Closeout.title, value: Router.Route.closeout)
+                } label: {
+                    Label("Shift options", systemImage: "ellipsis.circle")
                 }
-            } label: {
-                Label("Shift options", systemImage: "ellipsis.circle")
+            }
+            NavigationLink(value: Router.Route.settings) {
+                Label { Text(Copy.Settings.title) } icon: { Symbol.settings.image }
             }
         }
     }

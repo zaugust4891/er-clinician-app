@@ -1440,11 +1440,20 @@ separate document — an admission message or discharge instructions — without
 **Why here.** The editor is forms from the form kit. The derived document is a section card and
 the document reader from 5.7. Almost nothing new is built.
 
-- [ ] **5.8.1 — Settings root** (Claude). Account, sync status (link to 5.7.8), templates and
-  saved prompts, about (version, build mode), and in Debug the development connection, the
-  component gallery and diagnostics. No switches for things that are not options (the mockup's
-  "on-device transcription" and "strip PHI" toggles are removed; de-identification is not
-  optional).
+- [x] **5.8.1 — Settings root.** The board's gear opens **Settings**, with or without an open
+  shift. It shows the account, links to **Sync and activity** (in that screen's words) and
+  **Templates and saved prompts** (counted by kind), then the version and build mode. It has no
+  switches. **Shift options** now holds only shift actions and shows only while a shift is open.
+  - Debug builds add **Development connection**, **Component gallery** and a new **Diagnostics**
+    screen: codes, counts and shortened IDs, never clinical text or a token.
+  - The account reads **Not signed in** until 5.9. The template list is still the old one (5.8.2).
+  - **Open: the appearance override.** 5.1 left it to 5.9, but no 5.9 task lists it. Release
+    builds can't change it yet.
+  - **Tests.** 57 app unit tests and 28 design tests passed across iPhone 17 and 18 Pro Simulators.
+    On iPhone 18 Pro, 7 of 8 targeted UI tests passed, including the largest text size and the
+    audit in both appearances, after a focused rerun: it first timed out on an overloaded Mac. `testFivePatientsAndReadWithoutSwitching` failed only on the recording
+    strip's text size and clipping, the open 5.10.2 item. The Release build passed. Full
+    regression deferred to the 5.8 gate.
 - [ ] **5.8.2 — Template and prompt list** (Claude). Two groups: section templates (HPI, Review
   of systems, Physical exam, MDM, Disposition) and saved prompts (admission message, discharge
   instructions, custom). Each row shows name, version and whether it is the default. A fixed

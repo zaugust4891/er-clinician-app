@@ -30,6 +30,8 @@ final class DevelopmentConnection: ObservableObject {
     @Published private(set) var problem: String?
     @Published private(set) var isChecking = false
     @Published private(set) var connectedTo: String?
+    /// The account in use, which a later check does not change.
+    @Published private(set) var connectedAccount: Account?
     private let tokens = DevelopmentTokenStore()
 
     /// `https://host[:port]` with nothing after it, the shape the core binds to.
@@ -87,6 +89,7 @@ final class DevelopmentConnection: ObservableObject {
             tokens: BoundedTokenSource { _ in try store.current() }
         )
         connectedTo = model.capabilities.sync ? origin : nil
+        connectedAccount = model.capabilities.sync ? account : nil
         if !model.capabilities.sync { problem = "This build has no local core to synchronize." }
     }
 

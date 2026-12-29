@@ -72,6 +72,19 @@ public enum Copy {
         case syncActivityWaitRecording = "sync.activity.wait_recording"
         case syncActivityWaitUntil = "sync.activity.wait_until"
 
+        case settingsTitle = "settings.title"
+        case settingsAccount = "settings.account"
+        case settingsAccountSignedOut = "settings.account.signed_out"
+        case settingsAccountSignedOutMessage = "settings.account.signed_out.message"
+        case settingsDefinitions = "settings.definitions"
+        case settingsDefinitionsTemplates = "settings.definitions.templates"
+        case settingsDefinitionsPrompts = "settings.definitions.prompts"
+        case settingsDefinitionsNone = "settings.definitions.none"
+        case settingsAbout = "settings.about"
+        case settingsAboutVersion = "settings.about.version"
+        case settingsAboutMode = "settings.about.mode"
+        case settingsAboutRelease = "settings.about.release"
+
         case heldTitle = "held.title"
         case heldEarlierShift = "held.earlier_shift"
         case heldNoRoom = "held.no_room"
@@ -786,6 +799,27 @@ public enum Copy {
                 String.localizedStringWithFormat(Copy.text(.syncActivityWaitUntil), time)
             }
         }
+    }
+
+    /// The Settings screen (5.8.1).
+    public enum Settings {
+        public static var title: String { Copy.text(.settingsTitle) }
+        public static var account: String { Copy.text(.settingsAccount) }
+        public static var signedOut: String { Copy.text(.settingsAccountSignedOut) }
+        public static var signedOutMessage: String { Copy.text(.settingsAccountSignedOutMessage) }
+        /// The row and the title of the screen it opens.
+        public static var definitions: String { Copy.text(.settingsDefinitions) }
+        /// "2 section templates · 1 saved prompt", without the kind that has none.
+        public static func definitions(templates: UInt64, prompts: UInt64) -> String {
+            var parts: [String] = []
+            if templates > 0 { parts.append(Copy.counted(.settingsDefinitionsTemplates, templates)) }
+            if prompts > 0 { parts.append(Copy.counted(.settingsDefinitionsPrompts, prompts)) }
+            return parts.isEmpty ? Copy.text(.settingsDefinitionsNone) : parts.joined(separator: " · ")
+        }
+        public static var about: String { Copy.text(.settingsAbout) }
+        public static var version: String { Copy.text(.settingsAboutVersion) }
+        public static var mode: String { Copy.text(.settingsAboutMode) }
+        public static var release: String { Copy.text(.settingsAboutRelease) }
     }
 
     /// Changes the core holds because they no longer fit the server's copy of their visit.

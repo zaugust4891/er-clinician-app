@@ -171,6 +171,8 @@ struct WorkspaceView: View {
                 switchPatient: { router.sheet = .switchPatient },
                 showRecorder: { router.showRecorder(id) }
             )
+        case .settings:
+            SettingsView(model: model, router: router)
         case .preferences:
             PreferencesView(model: model, router: router)
         case .closeout:
@@ -182,6 +184,8 @@ struct WorkspaceView: View {
         #if DEBUG
         case .connection:
             DevelopmentConnectionView(connection: connection, model: model)
+        case .diagnostics:
+            DiagnosticsView(model: model, connection: connection)
         #endif
         }
     }
