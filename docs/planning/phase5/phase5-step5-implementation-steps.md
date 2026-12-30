@@ -1446,7 +1446,7 @@ the document reader from 5.7. Almost nothing new is built.
   switches. **Shift options** now holds only shift actions and shows only while a shift is open.
   - Debug builds add **Development connection**, **Component gallery** and a new **Diagnostics**
     screen: codes, counts and shortened IDs, never clinical text or a token.
-  - The account reads **Not signed in** until 5.9. The template list is still the old one (5.8.2).
+  - The account reads **Not signed in** until 5.9.
   - **Open: the appearance override.** 5.1 left it to 5.9, but no 5.9 task lists it. Release
     builds can't change it yet.
   - **Tests.** 57 app unit tests and 28 design tests passed across iPhone 17 and 18 Pro Simulators.
@@ -1454,14 +1454,25 @@ the document reader from 5.7. Almost nothing new is built.
     audit in both appearances, after a focused rerun: it first timed out on an overloaded Mac. `testFivePatientsAndReadWithoutSwitching` failed only on the recording
     strip's text size and clipping, the open 5.10.2 item. The Release build passed. Full
     regression deferred to the 5.8 gate.
-- [ ] **5.8.2 — Template and prompt list** (Claude). Two groups: section templates (HPI, Review
-  of systems, Physical exam, MDM, Disposition) and saved prompts (admission message, discharge
-  instructions, custom). Each row shows name, version and whether it is the default. A fixed
-  line says where these live today ("Saved on this phone").
+- [x] **5.8.2 — Template and prompt list.** **Section templates** in note order, then **Saved
+  prompts** by kind. Each row shows its name, version and **Default** when it is one; a prompt named
+  differently from its kind also shows the kind. Each group has its own add action.
+  - The fixed line reads "Saved on this phone. This build doesn't use them when it drafts a note."
+    The second sentence goes when Step 7B applies templates.
+  - The rows still open the old editor (5.8.3). New fixture: `savedDefinitions`.
+  - **Tests.** 67 app unit tests (1 skipped) and 13 copy tests passed. 4 targeted UI tests passed on
+    iPhone 17 and 18 Pro Simulators, including the audit in both appearances and the largest text
+    size. The Release build passed. Full regression deferred to the 5.8 gate.
+  - The unit pass is from a clean build folder. Build and test **ErNoteSmoke** in one step, as the
+    gate script does: building **ErNoteUITests** in between made one storage-low test fail.
 - [ ] **5.8.3 — Editor** (Claude). Replace the current sheet: name, kind (fixed after the first
   save), instructions, default toggle; **Save** creates a new version; a version list with
   **Restore** (`definitionVersions`, `restoreDefinition`); **Duplicate**
   (`duplicateDefinition`). A fixed line: "Saving does not run generation or change any note."
+  - **Decide first: what a default covers.** The core keeps one default per kind, so making a
+    Physical exam template the default clears the HPI template's default.
+  - **Separate the name from the section.** `SavedPreference` has one field for both, so a renamed
+    or duplicated template can't be saved again, and two HPI templates look the same in the list.
 - [ ] **5.8.4 — Run a saved prompt** (Claude). From the note: pick a prompt → job states with
   PipelineMeter → a derived document. Fixture-driven until Step 7B.
 - [ ] **5.8.5 — Derived document** (Claude). DocumentReader with a header naming the prompt, its

@@ -51,6 +51,8 @@ public final class FixtureDeviceService: DeviceService {
         /// Held changes on two visits, one from an earlier shift with a recording that cannot be
         /// discarded, and audio at every step. `syncConflict` holds one change, on Hall 2.
         case syncAttention
+        /// No patients. Templates and prompts of every kind, saved out of the order they are shown in.
+        case savedDefinitions
         // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
     }
 
@@ -73,7 +75,8 @@ public final class FixtureDeviceService: DeviceService {
         guard let scenario else { return }
         snapshot.shiftID = Self.seedID(100)
         snapshot.sync = SyncPresentation(status: "up_to_date")
-        guard scenario != .emptyShift else { return }
+        if scenario == .savedDefinitions { addDefinitions() }
+        guard ![.emptyShift, .savedDefinitions].contains(scenario) else { return }
 
         let roster: [(String, String, ClinicalPhaseDto)] = [
             ("RM 7", "Chest pressure", .encountering),
@@ -112,7 +115,7 @@ public final class FixtureDeviceService: DeviceService {
         }
         snapshot.selectedPatientID = snapshot.patients[0].id
         switch scenario {
-        case .emptyShift, .fivePatients, .storageLow, .closeoutFailure, .microphoneOff: break
+        case .emptyShift, .savedDefinitions, .fivePatients, .storageLow, .closeoutFailure, .microphoneOff: break
         case .closeoutComplete:
             pauseCurrent()
             snapshot.selectedPatientID = nil
@@ -711,9 +714,37 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index].note = text
     }
 
+    /// Like the core: each save is a new version, and a new default takes over from the other
+    /// default of its kind, which gets a new version too.
     public func savePreference(_ preference: SavedPreference) {
+        func next(_ item: SavedPreference, isDefault: Bool) -> SavedPreference {
+            SavedPreference(
+                id: item.id, section: item.section, instructions: item.instructions, isDefault: isDefault,
+                version: item.version + 1, kind: item.kind, archived: item.archived
+            )
+        }
         snapshot.preferences.removeAll { $0.id == preference.id }
-        snapshot.preferences.append(preference)
+        if preference.isDefault {
+            snapshot.preferences = snapshot.preferences.map {
+                $0.kind == preference.kind && $0.isDefault ? next($0, isDefault: false) : $0
+            }
+        }
+        snapshot.preferences.append(next(preference, isDefault: preference.isDefault))
+    }
+
+    private func addDefinitions() {
+        let saved: [(name: String, kind: PreferenceKind, version: UInt64, isDefault: Bool)] = [
+            ("Work note", .custom, 1, false), ("Disposition", .template, 1, false), ("MDM", .template, 4, true),
+            ("Discharge instructions", .dischargeInstructions, 2, true), ("ROS", .template, 1, false),
+            ("Hospitalist handoff", .admissionMessage, 3, true), ("HPI", .template, 2, false),
+            ("Exam", .template, 1, false)
+        ]
+        snapshot.preferences = saved.enumerated().map { offset, item in
+            SavedPreference(
+                id: Self.seedID(200 + offset), section: item.name, instructions: "Synthetic instructions.",
+                isDefault: item.isDefault, version: item.version, kind: item.kind
+            )
+        }
     }
 
     public enum PreviewScenario: CaseIterable {

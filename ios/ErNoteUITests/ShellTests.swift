@@ -3172,4 +3172,96 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 5))
         captureBoard("Diagnostics, accessibility 5")
     }
+
+    // MARK: Templates and saved prompts (5.8.2)
+
+    @MainActor
+    private func openDefinitions(_ app: XCUIApplication) {
+        openSettings(app)
+        app.buttons["settingsDefinitions"].tap()
+        XCTAssertTrue(app.navigationBars["Templates and saved prompts"].waitForExistence(timeout: 5))
+    }
+
+    /// On the device core: each add action opens the editor on its own kind, the saved row lands
+    /// in its own group, and saving again shows the next version.
+    @MainActor
+    func testTemplatesAndPromptsAreListedByGroupOnDeviceCore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
+        app.launch()
+        openDefinitions(app)
+        XCTAssertTrue(element(app, containing: "Saved on this phone.").exists)
+        XCTAssertTrue(element(app, containing: "No section templates yet.").exists)
+        XCTAssertTrue(element(app, containing: "No saved prompts yet.").exists)
+        captureBoard("Templates and prompts, none saved")
+
+        func save(_ text: String) {
+            let instructions = app.textViews["Preference instructions"]
+            XCTAssertTrue(instructions.waitForExistence(timeout: 5))
+            instructions.tap()
+            instructions.typeText(text)
+            app.navigationBars.buttons["Save"].tap()
+            XCTAssertTrue(app.navigationBars["Edit preference"].waitForNonExistence(timeout: 5))
+        }
+        app.buttons["Add template"].tap()
+        save("Synthetic style")
+        let template = app.buttons["definition.templates"]
+        XCTAssertTrue(template.waitForExistence(timeout: 5))
+        XCTAssertEqual(template.label, "HPI, Version 1")
+        XCTAssertTrue(element(app, containing: "No saved prompts yet.").exists)
+
+        app.buttons["Add prompt"].tap()
+        let name = app.textFields["Prompt name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars.buttons["Save"].isEnabled, "an unnamed prompt")
+        name.tap()
+        name.typeText("Work note")
+        save("Synthetic prompt")
+        let prompt = app.buttons["definition.prompts"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertEqual(prompt.label, "Work note, Custom prompt · Version 1")
+
+        template.tap()
+        save(" again")
+        XCTAssertTrue(template.wait(for: \.label, toEqual: "HPI, Version 2", timeout: 5), template.label)
+        captureBoard("Templates and prompts, saved")
+        goBack(app)
+        XCTAssertTrue(app.buttons["settingsDefinitions"].label.contains("1 section template · 1 saved prompt"))
+    }
+
+    @MainActor
+    func testTemplatesAndPromptsAccessibility() throws {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ErNoteFixture", "savedDefinitions", "-appearancePreference", appearance]
+            app.launch()
+            openDefinitions(app)
+            XCTAssertTrue(element(app, containing: "Medical decision making, Version 4 · Default").exists)
+            captureBoard("Templates and prompts, \(appearance)")
+            // Predicted clipping only: the largest-size capture below shows both labels whole.
+            try audit(app, clippingAccepted: ["ADD TEMPLATE", "Discharge instructions"])
+            app.swipeUp()
+            captureBoard("Templates and prompts, end, \(appearance)")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testTemplatesAndPromptsAtTheLargestTextSize() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", "savedDefinitions", "-appearancePreference", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        openDefinitions(app)
+        captureBoard("Templates and prompts, accessibility 5")
+        let add = app.buttons["Add prompt"]
+        for page in 1..<10 where !add.isHittable {
+            app.swipeUp()
+            captureBoard("Templates and prompts, accessibility 5, page \(page + 1)")
+        }
+        add.tap()
+        XCTAssertTrue(app.navigationBars["Edit preference"].waitForExistence(timeout: 5))
+    }
 }

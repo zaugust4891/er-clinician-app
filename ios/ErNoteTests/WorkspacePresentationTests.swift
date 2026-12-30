@@ -99,7 +99,7 @@ final class WorkspacePresentationTests: XCTestCase {
 
     /// All fixtures use the same five rooms. Pin their exceptions independently of the presenters.
     func testWorkspaceHeaderCountsOverviewAndMismatchAcrossFixtures() throws {
-        for scenario in Scenario.allCases {
+        for scenario in Scenario.allCases where scenario != .savedDefinitions {
             let service = FixtureDeviceService(scenario: scenario)
             if scenario == .emptyShift {
                 _ = service.createPatient(displayLabel: "", chiefComplaint: "Synthetic")
@@ -212,7 +212,7 @@ final class WorkspacePresentationTests: XCTestCase {
     /// The gate: every fixture opens to the right primary action.
     func testPrimaryActionForEveryFixturePatient() {
         let expected: [WorkspaceActions.Action] = [.pause, .generateMDM, .reviewDraft, .sign, .copyNote]
-        for scenario in Scenario.allCases where scenario != .emptyShift {
+        for scenario in Scenario.allCases where ![.emptyShift, .savedDefinitions].contains(scenario) {
             var actions = expected
             switch scenario {
             case .closeoutComplete: actions = Array(repeating: .copyNote, count: 5)
@@ -233,7 +233,7 @@ final class WorkspacePresentationTests: XCTestCase {
     func testEveryDisabledActionHasItsReasonBesideIt() {
         var bare = DeviceCapabilities()
         bare.sync = true
-        for scenario in Scenario.allCases where scenario != .emptyShift {
+        for scenario in Scenario.allCases where ![.emptyShift, .savedDefinitions].contains(scenario) {
             for capabilities in [nil, bare] {
                 for index in 0..<5 {
                     for consent in [ConsentStatus.granted, .unknown, .declined, .revoked] {

@@ -85,6 +85,19 @@ public enum Copy {
         case settingsAboutMode = "settings.about.mode"
         case settingsAboutRelease = "settings.about.release"
 
+        case definitionsSaved = "definitions.saved"
+        case definitionsTemplates = "definitions.templates"
+        case definitionsTemplatesNone = "definitions.templates.none"
+        case definitionsAddTemplate = "definitions.add_template"
+        case definitionsPrompts = "definitions.prompts"
+        case definitionsPromptsNone = "definitions.prompts.none"
+        case definitionsAddPrompt = "definitions.add_prompt"
+        case definitionsKindAdmission = "definitions.kind.admission"
+        case definitionsKindDischarge = "definitions.kind.discharge"
+        case definitionsKindCustom = "definitions.kind.custom"
+        case definitionsVersion = "definitions.version"
+        case definitionsDefault = "definitions.default"
+
         case heldTitle = "held.title"
         case heldEarlierShift = "held.earlier_shift"
         case heldNoRoom = "held.no_room"
@@ -820,6 +833,23 @@ public enum Copy {
         public static var version: String { Copy.text(.settingsAboutVersion) }
         public static var mode: String { Copy.text(.settingsAboutMode) }
         public static var release: String { Copy.text(.settingsAboutRelease) }
+    }
+
+    /// The template and prompt list (5.8.2). Its title is `Settings.definitions`.
+    public enum Definitions {
+        /// Where these live, and that they shape no note until Step 7B.
+        public static var saved: String { Copy.text(.definitionsSaved) }
+        public static var templates: String { Copy.text(.definitionsTemplates) }
+        public static var noTemplates: String { Copy.text(.definitionsTemplatesNone) }
+        public static var addTemplate: String { Copy.text(.definitionsAddTemplate) }
+        public static var prompts: String { Copy.text(.definitionsPrompts) }
+        public static var noPrompts: String { Copy.text(.definitionsPromptsNone) }
+        public static var addPrompt: String { Copy.text(.definitionsAddPrompt) }
+        public static var admissionMessage: String { Copy.text(.definitionsKindAdmission) }
+        public static var dischargeInstructions: String { Copy.text(.definitionsKindDischarge) }
+        public static var custom: String { Copy.text(.definitionsKindCustom) }
+        public static func version(_ number: UInt64) -> String { Copy.counted(.definitionsVersion, number) }
+        public static var isDefault: String { Copy.text(.definitionsDefault) }
     }
 
     /// Changes the core holds because they no longer fit the server's copy of their visit.

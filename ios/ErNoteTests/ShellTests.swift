@@ -10,7 +10,7 @@ final class ShellTests: XCTestCase {
             let fixture = FixtureDeviceService(scenario: scenario)
             XCTAssertEqual(fixture.snapshot, FixtureDeviceService(scenario: scenario).snapshot)
             XCTAssertNotNil(fixture.snapshot.shiftID)
-            XCTAssertEqual(fixture.snapshot.patients.count, scenario == .emptyShift ? 0 : 5)
+            XCTAssertEqual(fixture.snapshot.patients.count, [.emptyShift, .savedDefinitions].contains(scenario) ? 0 : 5)
         }
         var capabilities = DeviceCapabilities()
         capabilities.reassignment = true

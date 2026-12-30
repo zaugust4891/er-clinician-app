@@ -1885,6 +1885,138 @@
         }
       }
     },
+    "definitions.add_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add prompt"
+          }
+        }
+      }
+    },
+    "definitions.add_template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add template"
+          }
+        }
+      }
+    },
+    "definitions.default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        }
+      }
+    },
+    "definitions.kind.admission" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admission message"
+          }
+        }
+      }
+    },
+    "definitions.kind.custom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom prompt"
+          }
+        }
+      }
+    },
+    "definitions.kind.discharge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discharge instructions"
+          }
+        }
+      }
+    },
+    "definitions.prompts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved prompts"
+          }
+        }
+      }
+    },
+    "definitions.prompts.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No saved prompts yet. A prompt asks for a separate document, such as an admission message."
+          }
+        }
+      }
+    },
+    "definitions.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this phone. This build doesn’t use them when it drafts a note."
+          }
+        }
+      }
+    },
+    "definitions.templates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section templates"
+          }
+        }
+      }
+    },
+    "definitions.templates.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No section templates yet. A template says how one section of the note should be written."
+          }
+        }
+      }
+    },
+    "definitions.version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %lld"
+          }
+        }
+      }
+    },
     "disposition.admit" : {
       "extractionState" : "manual",
       "localizations" : {

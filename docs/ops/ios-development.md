@@ -26,6 +26,7 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | `-ErNoteFixture offlineQueue` | The board's offline banner under the recording strip: 11 changes queued and the last sync time. `networkBlocked`, `signInNeeded` and `syncConflict` show the other three sync banners. |
 | `-ErNoteFixture chartData` | RM 4 has three encounters, an HPI, flagged results, medications and a diagnosis, with no disposition. Open it for a full Overview. |
 | `-ErNoteFixture staleDraft` | RM 12's MDM draft is stale. Its Overview leads with four changes since the draft, then the encounters before it. |
+| `-ErNoteFixture savedDefinitions` | No patients. Settings → **Templates and saved prompts** lists five section templates and three prompts. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteTestCore -ErNoteTestCoreStore <UUID>` | The same test core on a named temporary database. Launch again with the same UUID to check that a shift survives a relaunch. Any other name opens nothing. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |
@@ -136,7 +137,7 @@ confirmed business team before provisioning.
 | `ios/ErNote/Screens/Patient/NoteEditor.swift` | Editable note binding and failed-save retry. |
 | `ios/ErNote/Screens/Settings/SettingsView.swift`, `State/SettingsPresentation.swift` | Account, sync, templates and prompts, about; the Development section is Debug only. |
 | `ios/ErNote/Debug/DiagnosticsView.swift` | Debug-only identifiers, codes and counts. No clinical text or token. |
-| `ios/ErNote/Screens/Preferences/PreferencesView.swift` | Creates and edits preference/prompt definitions without executing them. |
+| `ios/ErNote/Screens/Preferences/PreferencesView.swift` | Lists templates and prompts by group (`State/DefinitionsPresentation.swift`) and edits them without executing them. |
 | `ios/ErNote/App/ProtectedStorage.swift` | Prepares a private database directory before returning its path. |
 | `ios/ErNoteWatch/ErNoteWatchApp.swift` | Watch availability shell; no patient data or recorder controls. |
 | `ios/ErNoteWidget/ErNoteWidget.swift` | Static widget shell; no clinical storage or patient information. |
