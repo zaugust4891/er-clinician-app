@@ -12,6 +12,7 @@ public struct LabeledField: View {
     private let helper: String?
     private let error: String?
     private let isMultiline: Bool
+    private let wraps: Bool
     private let isMeasured: Bool
     private let keyboard: UIKeyboardType
     private let focusOnAppear: Bool
@@ -20,6 +21,8 @@ public struct LabeledField: View {
     /// - Parameters:
     ///   - prompt: An example value, shown while the field is empty.
     ///   - error: Replaces `helper` and marks the field when set.
+    ///   - wraps: One line of text, such as a name, that takes more lines when it doesn't fit
+    ///     instead of being cut. Return ends editing.
     ///   - isMeasured: True for values and units; drawn with monospaced digits.
     public init(
         _ label: String,
@@ -28,6 +31,7 @@ public struct LabeledField: View {
         helper: String? = nil,
         error: String? = nil,
         isMultiline: Bool = false,
+        wraps: Bool = false,
         isMeasured: Bool = false,
         keyboard: UIKeyboardType = .default,
         focusOnAppear: Bool = false
@@ -38,6 +42,7 @@ public struct LabeledField: View {
         self.helper = helper
         self.error = error
         self.isMultiline = isMultiline
+        self.wraps = wraps
         self.isMeasured = isMeasured
         self.keyboard = keyboard
         self.focusOnAppear = focusOnAppear
@@ -94,6 +99,13 @@ public struct LabeledField: View {
         if isMultiline {
             TextField(String(), text: $text, prompt: placeholder, axis: .vertical)
                 .lineLimit(3...8)
+        } else if wraps {
+            TextField(String(), text: $text, prompt: placeholder, axis: .vertical)
+                .onChange(of: text) {
+                    guard text.contains(where: \.isNewline) else { return }
+                    text = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+                    isFocused = false
+                }
         } else {
             TextField(String(), text: $text, prompt: placeholder)
         }

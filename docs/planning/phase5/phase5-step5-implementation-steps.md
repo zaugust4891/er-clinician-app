@@ -1459,20 +1459,28 @@ the document reader from 5.7. Almost nothing new is built.
   differently from its kind also shows the kind. Each group has its own add action.
   - The fixed line reads "Saved on this phone. This build doesn't use them when it drafts a note."
     The second sentence goes when Step 7B applies templates.
-  - The rows still open the old editor (5.8.3). New fixture: `savedDefinitions`.
+  - New fixture: `savedDefinitions`.
   - **Tests.** 67 app unit tests (1 skipped) and 13 copy tests passed. 4 targeted UI tests passed on
     iPhone 17 and 18 Pro Simulators, including the audit in both appearances and the largest text
     size. The Release build passed. Full regression deferred to the 5.8 gate.
   - The unit pass is from a clean build folder. Build and test **ErNoteSmoke** in one step, as the
     gate script does: building **ErNoteUITests** in between made one storage-low test fail.
-- [ ] **5.8.3 — Editor** (Claude). Replace the current sheet: name, kind (fixed after the first
-  save), instructions, default toggle; **Save** creates a new version; a version list with
-  **Restore** (`definitionVersions`, `restoreDefinition`); **Duplicate**
-  (`duplicateDefinition`). A fixed line: "Saving does not run generation or change any note."
-  - **Decide first: what a default covers.** The core keeps one default per kind, so making a
-    Physical exam template the default clears the HPI template's default.
-  - **Separate the name from the section.** `SavedPreference` has one field for both, so a renamed
-    or duplicated template can't be saved again, and two HPI templates look the same in the list.
+- [x] **5.8.3 — Editor.** A row or add action opens one sheet: section or kind (fixed after the
+  first save), name, instructions and **Default**. **Save** adds a version. **Duplicate** opens the
+  copy in place. An old version is read first, then **Restore** saves it as the newest. The fixed
+  line reads "Saving does not run generation or change any note."
+  - **Decided: a default covers one section.** HPI and Physical exam templates can each have one.
+    Prompts keep one per kind. The switch names the default it replaces.
+  - **Decided: Restore brings back the name and text only.** It used to bring back the old default
+    choice too, which could change the default without saying so.
+  - Both rules are in `er-device`, so rebuild the XCFramework. The bridge interface is unchanged.
+  - A template's name is now separate from its section. Templates saved earlier still open and save.
+  - `LabeledField` gained `wraps`, so a long name isn't cut at large text sizes.
+  - **Open: removing one.** The core can archive a template or prompt, but no task adds the action.
+  - **Tests.** 36 device-core, 10 bridge, 103 app unit (1 skipped) and 56 design tests (2 skipped)
+    passed. 6 targeted UI tests passed across iPhone 17 and 18 Pro Simulators, including the audit in
+    both appearances and the largest text size. The Release build passed. Full regression deferred to
+    the 5.8 gate.
 - [ ] **5.8.4 — Run a saved prompt** (Claude). From the note: pick a prompt → job states with
   PipelineMeter → a derived document. Fixture-driven until Step 7B.
 - [ ] **5.8.5 — Derived document** (Claude). DocumentReader with a header naming the prompt, its

@@ -107,7 +107,6 @@ struct WorkspaceView: View {
                 MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
                 PreferenceEditor(model: model, preference: item)
-                    .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
             }
         }
         #if DEBUG

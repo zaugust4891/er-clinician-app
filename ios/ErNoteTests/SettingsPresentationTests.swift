@@ -45,7 +45,7 @@ final class SettingsPresentationTests: XCTestCase {
     func testDefinitionsAreCountedByKind() {
         func detail(_ kinds: [PreferenceKind]) -> String {
             settings(DeviceSnapshot(preferences: kinds.map {
-                SavedPreference(section: "Synthetic", instructions: "", kind: $0)
+                SavedPreference(name: "Synthetic", instructions: "", kind: $0)
             })).definitionsDetail
         }
         XCTAssertEqual(detail([]), "None saved yet")
@@ -68,7 +68,7 @@ final class SettingsPresentationTests: XCTestCase {
 
     func testDiagnosticsCarryNoClinicalText() {
         var snapshot = FixtureDeviceService(scenario: .syncAttention).snapshot
-        snapshot.preferences = [SavedPreference(section: "Synthetic section", instructions: "Synthetic instructions")]
+        snapshot.preferences = [SavedPreference(name: "Synthetic name", section: .hpi, instructions: "Synthetic instructions")]
         let shown = DiagnosticsPresentation(
             snapshot, capabilities: DeviceCapabilities(), mode: "Synthetic preview", interface: 7
         ).sections.flatMap(\.items)

@@ -852,7 +852,7 @@ impl DeviceCore {
         if input.is_default && !input.archived {
             let latest = latest_definitions(&staged.definitions);
             for mut d in latest {
-                if d.id != did && d.kind == input.kind && d.is_default {
+                if d.id != did && d.is_default && shares_default(&d, &input) {
                     d.version += 1;
                     d.is_default = false;
                     staged.definitions.push(d);
@@ -905,11 +905,18 @@ impl DeviceCore {
         version: u64,
         expected: u64,
     ) -> Result<()> {
-        let d = self
-            .definition_versions(definition)
-            .into_iter()
+        let versions = self.definition_versions(definition);
+        let mut d = versions
+            .iter()
             .find(|d| d.version == version)
+            .cloned()
             .ok_or(Error::NotFound)?;
+        // Restoring brings back what was written. Which definition is the default is a
+        // separate choice, and an old version must not silently take it or give it up.
+        if let Some(latest) = versions.last() {
+            d.is_default = latest.is_default;
+            d.archived = latest.archived;
+        }
         self.save_definition(d, expected)?;
         Ok(())
     }
@@ -1401,6 +1408,15 @@ fn shift_view(s: &DeviceShift) -> ShiftView {
         selected_patient_id: s.selected_patient_id.map(|p| p.to_string()),
         is_open: s.ended_at_ms.is_none(),
     }
+}
+/// One default per note section for templates, and one per kind for prompts.
+fn shares_default(saved: &Definition, input: &DefinitionView) -> bool {
+    saved.kind == input.kind
+        && (input.kind != DefinitionKind::Template
+            || saved
+                .sections
+                .iter()
+                .any(|s| input.sections.iter().any(|i| i.section == s.section)))
 }
 fn latest_definitions(definitions: &[Definition]) -> Vec<Definition> {
     let mut latest = HashMap::new();

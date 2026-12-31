@@ -309,9 +309,9 @@ public final class RustDeviceService: DeviceService {
             let kind: DefinitionKindDto
             switch preference.kind { case .template: kind = .template; case .admissionMessage: kind = .admissionMessage; case .dischargeInstructions: kind = .dischargeInstructions; case .custom: kind = .custom }
             _ = try device.saveDefinition(input: DefinitionDto(
-                id: preference.id.uuidString, version: preference.version, name: preference.section,
+                id: preference.id.uuidString, version: preference.version, name: preference.name,
                 kind: kind, instructions: kind == .template ? "" : preference.instructions,
-                sections: kind == .template ? [SectionPreferenceDto(section: preference.section.lowercased(), instructions: preference.instructions)] : [],
+                sections: preference.section.map { [SectionPreferenceDto(section: $0.rawValue, instructions: preference.instructions)] } ?? [],
                 archived: preference.archived, isDefault: preference.isDefault
             ), expectedVersion: preference.version)
         }
@@ -340,8 +340,8 @@ public final class RustDeviceService: DeviceService {
     public func discardSyncConflict(eventID: UUID, for id: UUID) async throws {
         try await mutate { try $0.discardSyncConflict(patientId: id.uuidString, eventId: eventID.uuidString) }
     }
-    public func definitionVersions(for id: UUID) async throws -> [DefinitionDto] {
-        try await session.perform { try $0.definitionVersions(definitionId: id.uuidString) }
+    public func definitionVersions(for id: UUID) async throws -> [SavedPreference] {
+        try await session.perform { try $0.definitionVersions(definitionId: id.uuidString).map(savedPreference) }
     }
     public func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID {
         let (newID, state) = try await session.perform { device in
@@ -376,6 +376,17 @@ private func bridgeCategory(_ category: ContextCategory) -> ChartCategory {
 }
 private func appCategory(_ category: ChartCategory) -> ContextCategory {
     switch category { case .history: return .history; case .medication: return .medication; case .vital: return .vital; case .lab: return .lab; case .imaging: return .imaging; case .treatment: return .treatment; case .diagnosis: return .diagnosis }
+}
+private func savedPreference(_ definition: DefinitionDto) throws -> SavedPreference {
+    guard let id = UUID(uuidString: definition.id) else { throw FfiError.Internal }
+    let kind: PreferenceKind
+    switch definition.kind { case .template: kind = .template; case .admissionMessage: kind = .admissionMessage; case .dischargeInstructions: kind = .dischargeInstructions; case .custom: kind = .custom }
+    let section = definition.sections.first
+    return SavedPreference(
+        id: id, name: definition.name, section: section.flatMap { TemplateSection(rawValue: $0.section) },
+        instructions: section?.instructions ?? definition.instructions, isDefault: definition.isDefault,
+        version: definition.version, kind: kind, archived: definition.archived
+    )
 }
 private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
     let state = try device.snapshot()
@@ -431,12 +442,7 @@ private func readSnapshot(_ device: ErDevice) throws -> DeviceSnapshot {
         awaitingUpload: chunks.awaitingUpload, awaitingTranscript: chunks.awaitingTranscript, processed: chunks.processed,
         needsAttention: chunks.rejected + chunks.unclaimedFiles + leftovers + chunks.missingChunks + chunks.segmentsWithoutAudio
     )
-    let preferences = try state.definitions.filter { !$0.archived }.map { definition -> SavedPreference in
-        guard let id = UUID(uuidString: definition.id) else { throw FfiError.Internal }
-        let kind: PreferenceKind
-        switch definition.kind { case .template: kind = .template; case .admissionMessage: kind = .admissionMessage; case .dischargeInstructions: kind = .dischargeInstructions; case .custom: kind = .custom }
-        return SavedPreference(id: id, section: definition.name, instructions: definition.sections.first?.instructions ?? definition.instructions, isDefault: definition.isDefault, version: definition.version, kind: kind, archived: definition.archived)
-    }
+    let preferences = try state.definitions.filter { !$0.archived }.map(savedPreference)
     let delivery = try device.syncStatus()
     let sync = SyncPresentation(
         lastSuccessAt: delivery.lastSuccessAtMs.map(dateFromMilliseconds),

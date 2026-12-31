@@ -94,6 +94,69 @@ fn definition() -> DefinitionView {
 }
 
 #[test]
+fn a_default_covers_one_section_and_restore_leaves_it_alone() {
+    let db = TestDb::new();
+    let mut core = DeviceCore::open(db.config()).unwrap();
+    let template = |name: &str, section: &str| {
+        let mut d = definition();
+        d.name = name.into();
+        d.sections[0].section = section.into();
+        d
+    };
+    let save = |core: &mut DeviceCore, d: DefinitionView, version: u64| {
+        Uuid::parse_str(&core.save_definition(d, version).unwrap()).unwrap()
+    };
+    let latest = |core: &DeviceCore, id: Uuid| core.definition_versions(id).pop().unwrap();
+
+    let hpi = save(&mut core, template("Concise HPI", "hpi"), 0);
+    let exam = save(&mut core, template("Focused exam", "exam"), 0);
+    assert!(latest(&core, hpi).is_default, "another section's default");
+    assert_eq!(latest(&core, hpi).version, 1);
+
+    // A second HPI template takes over from the first, which gets a new version.
+    let trauma = save(&mut core, template("Trauma HPI", "hpi"), 0);
+    assert!(!latest(&core, hpi).is_default);
+    assert_eq!(latest(&core, hpi).version, 2);
+    assert!(latest(&core, exam).is_default);
+
+    // Version 1 was the default when it was saved. Its text comes back, the default doesn't.
+    let mut edited = latest(&core, hpi);
+    edited.name = "Longer HPI".into();
+    edited.sections[0].instructions = "Use full sentences".into();
+    save(&mut core, edited, 2);
+    core.restore_definition(hpi, 1, 3).unwrap();
+    let restored = latest(&core, hpi);
+    assert_eq!((restored.version, restored.is_default), (4, false));
+    assert_eq!(restored.name, "Concise HPI");
+    assert_eq!(restored.sections[0].instructions, "Use brief prose");
+    assert!(latest(&core, trauma).is_default);
+    assert_eq!(latest(&core, trauma).version, 1);
+
+    // The other way round: restoring a version that wasn't the default keeps today's default.
+    let mut chosen = latest(&core, hpi);
+    chosen.is_default = true;
+    save(&mut core, chosen, 4);
+    core.restore_definition(hpi, 3, 5).unwrap();
+    assert!(latest(&core, hpi).is_default);
+    assert!(!latest(&core, trauma).is_default);
+
+    // Prompts keep one default per kind, apart from every template.
+    let prompt = |name: &str| {
+        let mut d = definition();
+        d.name = name.into();
+        d.kind = DefinitionKind::AdmissionMessage;
+        d.sections.clear();
+        d.instructions = "Synthetic".into();
+        d
+    };
+    let first = save(&mut core, prompt("Admission message"), 0);
+    let second = save(&mut core, prompt("Hospitalist handoff"), 0);
+    assert!(!latest(&core, first).is_default);
+    assert!(latest(&core, second).is_default);
+    assert!(latest(&core, hpi).is_default && latest(&core, exam).is_default);
+}
+
+#[test]
 fn durable_local_slice_scope_order_and_prior_shifts() {
     let db = TestDb::new();
     let mut core = DeviceCore::open(db.config()).unwrap();

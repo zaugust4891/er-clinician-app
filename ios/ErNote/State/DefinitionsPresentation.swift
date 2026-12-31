@@ -2,12 +2,12 @@ import ErNoteDesign
 import ErNoteKit
 
 /// The template and prompt list (5.8.2): two groups in a fixed order, whatever order the core
-/// returns. Default is shown as the core reports it, one per kind.
+/// returns. Default is shown as the core reports it: one per section, and one per kind of prompt.
 struct DefinitionsPresentation {
     struct Row: Identifiable {
         let definition: SavedPreference
         let title: String
-        /// "Version 3 · Default". A prompt named differently from its kind leads with the kind.
+        /// "HPI · Version 3 · Default". A name that already gives the section or kind isn't repeated.
         let detail: String
         var id: SavedPreference.ID { definition.id }
     }
@@ -16,11 +16,11 @@ struct DefinitionsPresentation {
         enum ID: String {
             case templates, prompts
 
-            /// What the add action opens. A prompt starts unnamed, so it can't be saved by accident.
+            /// What the add action opens. It starts unnamed, so it can't be saved by accident.
             var blank: SavedPreference {
                 switch self {
-                case .templates: SavedPreference(section: "HPI", instructions: "")
-                case .prompts: SavedPreference(section: "", instructions: "", kind: .custom)
+                case .templates: SavedPreference(name: "", section: .hpi, instructions: "")
+                case .prompts: SavedPreference(name: "", instructions: "", kind: .custom)
                 }
             }
         }
@@ -55,34 +55,42 @@ struct DefinitionsPresentation {
         ]
     }
 
-    private static let sections = ["hpi", "ros", "exam", "mdm", "disposition"]
-
     /// Templates in the note's order, prompts by kind, then by name. The ID settles equal names,
     /// so rows never trade places between two reads.
     private static func order(_ item: SavedPreference) -> (Int, String, String) {
         let rank = switch item.kind {
-        case .template: sections.firstIndex(of: item.section.lowercased()) ?? sections.count
+        case .template: item.section.flatMap { TemplateSection.allCases.firstIndex(of: $0) } ?? TemplateSection.allCases.count
         case .admissionMessage: 0
         case .dischargeInstructions: 1
         case .custom: 2
         }
-        return (rank, item.section.lowercased(), item.id.uuidString)
+        return (rank, title(item).lowercased(), item.id.uuidString)
     }
 
-    private static func row(_ item: SavedPreference) -> Row {
-        // A template is stored under its section's short name, such as "ROS".
-        let code = item.section.lowercased()
-        let isSection = item.kind == .template && sections.contains(code)
-        let kind: String? = switch item.kind {
-        case .template: nil
+    /// The name. A template saved before 5.8.3 is named by its section's code, such as "ROS",
+    /// and reads as that section's title.
+    static func title(_ item: SavedPreference) -> String {
+        guard let section = item.section, item.name.lowercased() == section.rawValue else { return item.name }
+        return Copy.Section.title(section.rawValue)
+    }
+
+    /// What it shapes: a template's section, or a prompt's kind.
+    static func scope(_ kind: PreferenceKind, section: TemplateSection?) -> String? {
+        switch kind {
+        case .template: section.map { Copy.Section.title($0.rawValue) }
         case .admissionMessage: Copy.Definitions.admissionMessage
         case .dischargeInstructions: Copy.Definitions.dischargeInstructions
         case .custom: Copy.Definitions.custom
         }
+    }
+
+    private static func row(_ item: SavedPreference) -> Row {
+        let title = title(item)
+        let scope = scope(item.kind, section: item.section)
         return Row(
-            definition: item, title: isSection ? Copy.Section.title(code) : item.section,
+            definition: item, title: title,
             detail: [
-                kind?.lowercased() == code ? nil : kind, Copy.Definitions.version(item.version),
+                scope?.lowercased() == title.lowercased() ? nil : scope, Copy.Definitions.version(item.version),
                 item.isDefault ? Copy.Definitions.isDefault : nil
             ].compactMap { $0 }.joined(separator: " · ")
         )

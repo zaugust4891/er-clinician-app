@@ -8,6 +8,8 @@ public final class FixtureDeviceService: DeviceService {
     public let availability = ServiceAvailability.syntheticPreview
     public let capabilities: DeviceCapabilities
     private let scenario: Scenario?
+    /// Every saved version of each template and prompt, oldest first.
+    private var definitionHistory: [UUID: [SavedPreference]] = [:]
     public private(set) var snapshot = DeviceSnapshot() {
         didSet {
             let idle = !snapshot.patients.contains { $0.recorder == .recording }
@@ -714,36 +716,71 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.patients[index].note = text
     }
 
-    /// Like the core: each save is a new version, and a new default takes over from the other
-    /// default of its kind, which gets a new version too.
+    /// Like the core: each save is a new version, and a new default takes over from the one it
+    /// competes with, which gets a new version too.
     public func savePreference(_ preference: SavedPreference) {
-        func next(_ item: SavedPreference, isDefault: Bool) -> SavedPreference {
-            SavedPreference(
-                id: item.id, section: item.section, instructions: item.instructions, isDefault: isDefault,
-                version: item.version + 1, kind: item.kind, archived: item.archived
-            )
-        }
-        snapshot.preferences.removeAll { $0.id == preference.id }
         if preference.isDefault {
-            snapshot.preferences = snapshot.preferences.map {
-                $0.kind == preference.kind && $0.isDefault ? next($0, isDefault: false) : $0
+            for other in snapshot.preferences
+            where other.id != preference.id && other.isDefault && other.sharesDefault(with: preference) {
+                appendVersion(other, isDefault: false)
             }
         }
-        snapshot.preferences.append(next(preference, isDefault: preference.isDefault))
+        appendVersion(preference, isDefault: preference.isDefault)
+    }
+
+    public func definitionVersions(for id: UUID) throws -> [SavedPreference] {
+        definitionHistory[id] ?? []
+    }
+
+    public func duplicateDefinition(_ id: UUID, name: String) throws -> UUID {
+        guard let source = definitionHistory[id]?.last else { throw FfiError.NotFound }
+        let copy = SavedPreference(
+            name: name, section: source.section, instructions: source.instructions, kind: source.kind
+        )
+        savePreference(copy)
+        return copy.id
+    }
+
+    public func restoreDefinition(_ id: UUID, version: UInt64, expectedVersion: UInt64) throws {
+        guard let current = definitionHistory[id]?.last,
+              let old = definitionHistory[id]?.first(where: { $0.version == version }) else { throw FfiError.NotFound }
+        guard current.version == expectedVersion else { throw FfiError.Conflict }
+        savePreference(SavedPreference(
+            id: id, name: old.name, section: old.section, instructions: old.instructions,
+            isDefault: current.isDefault, version: current.version, kind: old.kind
+        ))
+    }
+
+    private func appendVersion(_ item: SavedPreference, isDefault: Bool) {
+        let saved = SavedPreference(
+            id: item.id, name: item.name, section: item.section, instructions: item.instructions,
+            isDefault: isDefault, version: item.version + 1, kind: item.kind, archived: item.archived
+        )
+        definitionHistory[item.id, default: []].append(saved)
+        snapshot.preferences.removeAll { $0.id == item.id }
+        snapshot.preferences.append(saved)
     }
 
     private func addDefinitions() {
-        let saved: [(name: String, kind: PreferenceKind, version: UInt64, isDefault: Bool)] = [
-            ("Work note", .custom, 1, false), ("Disposition", .template, 1, false), ("MDM", .template, 4, true),
-            ("Discharge instructions", .dischargeInstructions, 2, true), ("ROS", .template, 1, false),
-            ("Hospitalist handoff", .admissionMessage, 3, true), ("HPI", .template, 2, false),
-            ("Exam", .template, 1, false)
+        typealias Seed = (name: String, kind: PreferenceKind, section: TemplateSection?, versions: Int, isDefault: Bool)
+        // HPI and MDM each have a default. "MDM", "ROS" and "Exam" are named as 5.8.2 saved them.
+        let saved: [Seed] = [
+            ("Work note", .custom, nil, 1, false), ("Disposition", .template, .disposition, 1, false),
+            ("MDM", .template, .mdm, 4, true), ("Discharge instructions", .dischargeInstructions, nil, 2, true),
+            ("Trauma HPI", .template, .hpi, 1, false), ("ROS", .template, .ros, 1, false),
+            ("Hospitalist handoff", .admissionMessage, nil, 3, true), ("Concise HPI", .template, .hpi, 2, true),
+            ("Exam", .template, .exam, 1, false)
         ]
-        snapshot.preferences = saved.enumerated().map { offset, item in
-            SavedPreference(
-                id: Self.seedID(200 + offset), section: item.name, instructions: "Synthetic instructions.",
-                isDefault: item.isDefault, version: item.version, kind: item.kind
-            )
+        for (offset, item) in saved.enumerated() {
+            for version in 1...item.versions {
+                // The last save of a default only chose it, so its text matches the one before.
+                let wording = item.isDefault ? max(1, min(version, item.versions - 1)) : version
+                appendVersion(SavedPreference(
+                    id: Self.seedID(200 + offset), name: item.name, section: item.section,
+                    instructions: "Synthetic instructions, wording \(wording). Use short sentences.",
+                    version: UInt64(version - 1), kind: item.kind
+                ), isDefault: item.isDefault && version == item.versions)
+            }
         }
     }
 

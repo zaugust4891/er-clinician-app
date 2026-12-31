@@ -223,26 +223,41 @@ public struct PatientView: Identifiable, Equatable, Sendable {
 
 public enum PreferenceKind: String, CaseIterable, Sendable { case template, admissionMessage, dischargeInstructions, custom }
 
+/// The note sections a template can cover, in the note's order. Raw values are the core's codes.
+public enum TemplateSection: String, CaseIterable, Sendable { case hpi, ros, exam, mdm, disposition }
+
+/// One version of a section template or a saved prompt.
 public struct SavedPreference: Identifiable, Equatable, Sendable {
     public let id: UUID
-    public let section: String
+    public let name: String
+    /// The section a template covers. Nil for a prompt.
+    public let section: TemplateSection?
     public let instructions: String
+    /// One per section for templates, and one per kind for prompts. The core moves it.
     public let isDefault: Bool
+    /// Zero until the first save.
     public let version: UInt64
     public let kind: PreferenceKind
     public let archived: Bool
 
     public init(
-        id: UUID = UUID(), section: String, instructions: String,
+        id: UUID = UUID(), name: String, section: TemplateSection? = nil, instructions: String,
         isDefault: Bool = false, version: UInt64 = 0, kind: PreferenceKind = .template, archived: Bool = false
     ) {
         self.id = id
+        self.name = name
         self.section = section
         self.instructions = instructions
         self.isDefault = isDefault
         self.version = version
         self.kind = kind
         self.archived = archived
+    }
+
+    /// Whether the two compete for one default. The core decides; the fixture and the editor's
+    /// wording follow it.
+    public func sharesDefault(with other: SavedPreference) -> Bool {
+        kind == other.kind && section == other.section
     }
 }
 
@@ -366,8 +381,11 @@ public protocol DeviceService: AnyObject {
     /// Drops one held change (`DeviceSnapshot.conflicts`) for good. It is never sent or added
     /// to the note.
     func discardSyncConflict(eventID: UUID, for id: UUID) async throws
-    func definitionVersions(for id: UUID) async throws -> [DefinitionDto]
+    /// Every saved version, oldest first. The last one is current.
+    func definitionVersions(for id: UUID) async throws -> [SavedPreference]
+    /// Copies the current version under a new name. The copy is never the default.
     func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID
+    /// Saves an old version's name and instructions as a new version. The default stays as it is.
     func restoreDefinition(_ id: UUID, version: UInt64, expectedVersion: UInt64) async throws
     func recordObjective(_ input: ObjectiveInput, for id: UUID) async throws
     func endShift() async throws
@@ -422,7 +440,7 @@ public extension DeviceService {
     func sign(for id: UUID, expectedVersion: UInt64) async throws { throw DeviceServiceError.unavailable }
     func exportNote(for id: UUID) async throws -> String { throw DeviceServiceError.unavailable }
     func discardSyncConflict(eventID: UUID, for id: UUID) async throws { throw DeviceServiceError.unavailable }
-    func definitionVersions(for id: UUID) async throws -> [DefinitionDto] { throw DeviceServiceError.unavailable }
+    func definitionVersions(for id: UUID) async throws -> [SavedPreference] { throw DeviceServiceError.unavailable }
     func duplicateDefinition(_ id: UUID, name: String) async throws -> UUID { throw DeviceServiceError.unavailable }
     func restoreDefinition(_ id: UUID, version: UInt64, expectedVersion: UInt64) async throws { throw DeviceServiceError.unavailable }
     var capabilities: DeviceCapabilities { DeviceCapabilities() }

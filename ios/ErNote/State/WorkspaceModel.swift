@@ -9,14 +9,15 @@ final class WorkspaceModel: ObservableObject {
     enum Action: Hashable {
         case load, startShift, endShift, clearSelection, createPatient, sync, source
         case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
-        case context(UUID), objective(UUID), preference(UUID), preview(UUID)
+        case context(UUID), objective(UUID), preference(UUID), preferenceVersions(UUID), preview(UUID)
         case mdm(UUID), resolveMDM(UUID), review(UUID), editSection(UUID), sign(UUID), export(UUID)
         case discardHeld(UUID)
 
         /// The visit it acts on. Nil for the shift, a preference or the phone.
         var patientID: UUID? {
             switch self {
-            case .load, .startShift, .endShift, .clearSelection, .createPatient, .sync, .source, .preference: nil
+            case .load, .startShift, .endShift, .clearSelection, .createPatient, .sync, .source, .preference,
+                 .preferenceVersions: nil
             case .select(let id), .consent(let id), .mode(let id), .recording(let id), .recover(let id),
                  .context(let id), .objective(let id), .preview(let id), .mdm(let id), .resolveMDM(let id),
                  .review(let id), .editSection(let id), .sign(let id), .export(let id), .discardHeld(let id): id
@@ -303,9 +304,46 @@ final class WorkspaceModel: ObservableObject {
         await perform(.context(id)) { try await service.replaceContext(context, for: id) }
     }
 
-    func savePreference(_ preference: SavedPreference) async {
-        await perform(.preference(preference.id)) { try await service.savePreference(preference) }
+    /// The saved version, or nil when it was refused. A duplicate tap is not a save.
+    @discardableResult
+    func savePreference(_ preference: SavedPreference) async -> SavedPreference? {
+        var saved = false
+        await perform(.preference(preference.id)) {
+            try await service.savePreference(preference)
+            saved = true
+        }
+        return saved ? current(preference.id) : nil
     }
+
+    /// The new copy, which is saved but never the default.
+    func duplicatePreference(_ preference: SavedPreference, name: String) async -> SavedPreference? {
+        var copy: UUID?
+        await perform(.preference(preference.id)) {
+            copy = try await service.duplicateDefinition(preference.id, name: name)
+        }
+        return copy.flatMap(current)
+    }
+
+    /// `preference` is the version the editor has open; the core refuses if it is no longer current.
+    func restorePreference(_ preference: SavedPreference, version: UInt64) async -> SavedPreference? {
+        var restored = false
+        await perform(.preference(preference.id)) {
+            try await service.restoreDefinition(
+                preference.id, version: version, expectedVersion: preference.version
+            )
+            restored = true
+        }
+        return restored ? current(preference.id) : nil
+    }
+
+    /// Oldest first. Nil when they could not be read.
+    func preferenceVersions(for id: UUID) async -> [SavedPreference]? {
+        var versions: [SavedPreference]?
+        await perform(.preferenceVersions(id)) { versions = try await service.definitionVersions(for: id) }
+        return versions
+    }
+
+    private func current(_ id: UUID) -> SavedPreference? { snapshot.preferences.first { $0.id == id } }
 
     func noteText(for id: UUID) -> String {
         noteDrafts[id]

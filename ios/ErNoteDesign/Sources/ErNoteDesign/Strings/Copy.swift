@@ -97,6 +97,35 @@ public enum Copy {
         case definitionsKindCustom = "definitions.kind.custom"
         case definitionsVersion = "definitions.version"
         case definitionsDefault = "definitions.default"
+        case definitionsNewTemplate = "definitions.new.template"
+        case definitionsNewPrompt = "definitions.new.prompt"
+        case definitionsEditTemplate = "definitions.edit.template"
+        case definitionsEditPrompt = "definitions.edit.prompt"
+        case definitionsEffect = "definitions.effect"
+        case definitionsSection = "definitions.section"
+        case definitionsKind = "definitions.kind"
+        case definitionsKindFixed = "definitions.kind.fixed"
+        case definitionsName = "definitions.name"
+        case definitionsInstructions = "definitions.instructions"
+        case definitionsDefaultSection = "definitions.default.section"
+        case definitionsDefaultKind = "definitions.default.kind"
+        case definitionsDefaultReplaces = "definitions.default.replaces"
+        case definitionsSave = "definitions.save"
+        case definitionsSaveVersion = "definitions.save.version"
+        case definitionsSavedVersion = "definitions.save.done"
+        case definitionsDiscard = "definitions.discard"
+        case definitionsUnsaved = "definitions.unsaved"
+        case definitionsDuplicate = "definitions.duplicate"
+        case definitionsDuplicateName = "definitions.duplicate.name"
+        case definitionsDuplicated = "definitions.duplicate.done"
+        case definitionsVersions = "definitions.versions"
+        case definitionsVersionsReading = "definitions.versions.reading"
+        case definitionsVersionCurrent = "definitions.version.current"
+        case definitionsVersionDefaultOnly = "definitions.version.default_only"
+        case definitionsRestore = "definitions.restore"
+        case definitionsRestoreEffect = "definitions.restore.effect"
+        case definitionsRestoreSame = "definitions.restore.same"
+        case definitionsRestored = "definitions.restore.done"
 
         case heldTitle = "held.title"
         case heldEarlierShift = "held.earlier_shift"
@@ -850,6 +879,48 @@ public enum Copy {
         public static var custom: String { Copy.text(.definitionsKindCustom) }
         public static func version(_ number: UInt64) -> String { Copy.counted(.definitionsVersion, number) }
         public static var isDefault: String { Copy.text(.definitionsDefault) }
+
+        // The editor (5.8.3).
+        public static func editorTitle(isTemplate: Bool, isNew: Bool) -> String {
+            if isNew { return Copy.text(isTemplate ? .definitionsNewTemplate : .definitionsNewPrompt) }
+            return Copy.text(isTemplate ? .definitionsEditTemplate : .definitionsEditPrompt)
+        }
+        /// The fixed line: what saving does not do.
+        public static var effect: String { Copy.text(.definitionsEffect) }
+        public static var section: String { Copy.text(.definitionsSection) }
+        public static var kind: String { Copy.text(.definitionsKind) }
+        public static var kindFixed: String { Copy.text(.definitionsKindFixed) }
+        public static var name: String { Copy.text(.definitionsName) }
+        public static var instructions: String { Copy.text(.definitionsInstructions) }
+        /// What a default covers.
+        public static func defaultScope(isTemplate: Bool) -> String {
+            Copy.text(isTemplate ? .definitionsDefaultSection : .definitionsDefaultKind)
+        }
+        public static func replaces(_ name: String) -> String { formatted(.definitionsDefaultReplaces, name) }
+        /// "Save" the first time, then the version the save makes.
+        public static func save(version: UInt64) -> String {
+            version == 1 ? Copy.text(.definitionsSave) : Copy.counted(.definitionsSaveVersion, version)
+        }
+        public static func savedVersion(_ version: UInt64) -> String { Copy.counted(.definitionsSavedVersion, version) }
+        public static var discard: String { Copy.text(.definitionsDiscard) }
+        public static var unsaved: String { Copy.text(.definitionsUnsaved) }
+        public static var duplicate: String { Copy.text(.definitionsDuplicate) }
+        public static func copyName(_ name: String) -> String { formatted(.definitionsDuplicateName, name) }
+        public static func duplicated(_ name: String) -> String { formatted(.definitionsDuplicated, name) }
+        public static var versions: String { Copy.text(.definitionsVersions) }
+        public static var readingVersions: String { Copy.text(.definitionsVersionsReading) }
+        public static var current: String { Copy.text(.definitionsVersionCurrent) }
+        public static var defaultOnly: String { Copy.text(.definitionsVersionDefaultOnly) }
+        public static func restore(_ version: UInt64) -> String { Copy.counted(.definitionsRestore, version) }
+        public static func restoreEffect(_ version: UInt64) -> String { Copy.counted(.definitionsRestoreEffect, version) }
+        public static var restoreSame: String { Copy.text(.definitionsRestoreSame) }
+        public static func restored(_ old: UInt64, as new: UInt64) -> String {
+            String.localizedStringWithFormat(Copy.text(.definitionsRestored), Int(clamping: old), Int(clamping: new))
+        }
+
+        private static func formatted(_ key: Key, _ value: String) -> String {
+            String(format: Copy.text(key), locale: .current, value)
+        }
     }
 
     /// Changes the core holds because they no longer fit the server's copy of their visit.

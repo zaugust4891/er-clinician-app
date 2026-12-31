@@ -19,8 +19,8 @@ final class BridgeSmokeTests: XCTestCase {
         try await service.setCaptureMode(.soloDictation, for: first)
         try await service.recordObjective(.lab(name: "Synthetic potassium", value: 4.2, unit: "mmol/L", abnormal: false), for: first)
         try await service.replaceContext([ContextItem(category: .history, text: "Synthetic context", source: "Clinician supplied", observedAt: nil, needsReview: true)], for: first)
-        try await service.savePreference(SavedPreference(section: "HPI", instructions: "Brief prose"))
-        try await service.savePreference(SavedPreference(section: "Admission message", instructions: "Separate reviewable message", kind: .admissionMessage))
+        try await service.savePreference(SavedPreference(name: "HPI", section: .hpi, instructions: "Brief prose"))
+        try await service.savePreference(SavedPreference(name: "Admission message", instructions: "Separate reviewable message", kind: .admissionMessage))
         try await service.updateNote("Synthetic manual draft", for: first)
         let shift = service.snapshot.shiftID
         try await service.close()

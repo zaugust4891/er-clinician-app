@@ -14,8 +14,11 @@ final class ShellTests: XCTestCase {
         _ app: XCUIApplication, dock pinned: String = "Switch patient", beside row: [String] = [],
         wrapping title: XCUIElement? = nil,
         excluding skipped: XCUIAccessibilityAuditType = [], workspace: Bool = false,
-        clippingAccepted: Set<String> = []
+        clippingAccepted: Set<String> = [], contrastAccepted: Set<String> = []
     ) throws {
+        // `contrastAccepted`: rows partly behind a sheet's dock and its caption. Check them again
+        // scrolled clear, with `auditContrastBetweenBars`.
+        //
         // `clippingAccepted`: labels whose "Text clipped" finding is the audit's own. On the
         // consent card it predicts "may be clipped at larger Dynamic Type sizes" for three
         // uppercase labels with no size sweep run. A full-width frame or a vertical fixedSize
@@ -43,6 +46,10 @@ final class ShellTests: XCTestCase {
             let covered = frame.intersects(dockFrame) && !dockFrame.contains(frame)
             let belowButton = !dockFrame.isNull && frame.minY >= dockFrame.maxY
             if issue.auditType == .contrast, covered || belowButton { return true }
+            if issue.auditType == .contrast, contrastAccepted.contains(element.label) {
+                print("AUDIT accepted", element.label, frame)
+                return true
+            }
             // The system draws Cancel and Done: their titles stop growing with the text size like
             // every bar item, and the audit misreads their glass. Rendered, Cancel measures
             // 5.19:1, and the consent sheet's Done 6.12:1 in light and 8.71:1 in dark.
@@ -79,6 +86,20 @@ final class ShellTests: XCTestCase {
             try app.performAccessibilityAudit(for: textChecks, isMistaken)
         }
         try app.performAccessibilityAudit(for: .all.subtracting(textChecks).subtracting(skipped), isMistaken)
+    }
+
+    /// Contrast of everything wholly between the navigation bar and the dock, where the screen
+    /// stands. The full audit's text-size sweep moves a scrolled screen before it samples it.
+    @MainActor
+    private func auditContrastBetweenBars(_ app: XCUIApplication, title: String, dockCaption: String) throws {
+        let top = app.navigationBars[title].frame.maxY
+        let bottom = element(app, containing: dockCaption).frame.minY
+        XCTAssertLessThan(top, bottom)
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let frame = issue.element?.frame else { return false }
+            print("AUDIT", issue.compactDescription, issue.element?.label ?? "", frame)
+            return frame.minY < top || frame.maxY > bottom
+        }
     }
 
     /// A workspace tab or picker option, with an optional count or status after the title.
@@ -3173,7 +3194,7 @@ final class ShellTests: XCTestCase {
         captureBoard("Diagnostics, accessibility 5")
     }
 
-    // MARK: Templates and saved prompts (5.8.2)
+    // MARK: Templates and saved prompts (5.8.2, 5.8.3)
 
     @MainActor
     private func openDefinitions(_ app: XCUIApplication) {
@@ -3182,10 +3203,25 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Templates and saved prompts"].waitForExistence(timeout: 5))
     }
 
-    /// On the device core: each add action opens the editor on its own kind, the saved row lands
-    /// in its own group, and saving again shows the next version.
+    /// Types into one of the editor's fields and leaves the keyboard settled under the dock.
     @MainActor
-    func testTemplatesAndPromptsAreListedByGroupOnDeviceCore() {
+    private func type(_ text: String, into field: String, _ app: XCUIApplication, dock: String) {
+        let element = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", field,
+                        XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue)
+        ).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 5), field)
+        // The end of the field, so typing goes after what is there.
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.85)).tap()
+        element.typeText(text)
+        waitForKeyboardIfPresent(app, dockTitle: dock)
+    }
+
+    /// On the device core: each add action opens its own kind, a new row lands in its own group,
+    /// an edit saves the next version, a copy can be renamed and saved, and an old version is
+    /// read before it is restored.
+    @MainActor
+    func testTemplatesAndPromptsAreEditedCopiedAndRestoredOnDeviceCore() {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteTestCore", "-appearancePreference", "light"]
         app.launch()
@@ -3195,38 +3231,103 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(element(app, containing: "No saved prompts yet.").exists)
         captureBoard("Templates and prompts, none saved")
 
-        func save(_ text: String) {
-            let instructions = app.textViews["Preference instructions"]
-            XCTAssertTrue(instructions.waitForExistence(timeout: 5))
-            instructions.tap()
-            instructions.typeText(text)
-            app.navigationBars.buttons["Save"].tap()
-            XCTAssertTrue(app.navigationBars["Edit preference"].waitForNonExistence(timeout: 5))
-        }
         app.buttons["Add template"].tap()
-        save("Synthetic style")
-        let template = app.buttons["definition.templates"]
+        XCTAssertTrue(app.navigationBars["New template"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Saving does not run generation or change any note.").exists)
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        XCTAssertTrue(element(app, containing: "Missing: name and instructions.").exists)
+        type("Concise HPI", into: "Name", app, dock: "Save")
+        type("Synthetic style", into: "Instructions", app, dock: "Save")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.navigationBars["New template"].waitForNonExistence(timeout: 5))
+        let template = app.buttons["definition.templates"].firstMatch
         XCTAssertTrue(template.waitForExistence(timeout: 5))
-        XCTAssertEqual(template.label, "HPI, Version 1")
+        XCTAssertEqual(template.label, "Concise HPI, HPI · Version 1")
         XCTAssertTrue(element(app, containing: "No saved prompts yet.").exists)
 
         app.buttons["Add prompt"].tap()
-        let name = app.textFields["Prompt name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars.buttons["Save"].isEnabled, "an unnamed prompt")
-        name.tap()
-        name.typeText("Work note")
-        save("Synthetic prompt")
-        let prompt = app.buttons["definition.prompts"]
+        XCTAssertTrue(app.navigationBars["New prompt"].waitForExistence(timeout: 5))
+        type("Work note", into: "Name", app, dock: "Save")
+        type("Synthetic prompt", into: "Instructions", app, dock: "Save")
+        app.buttons["Save"].tap()
+        let prompt = app.buttons["definition.prompts"].firstMatch
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         XCTAssertEqual(prompt.label, "Work note, Custom prompt · Version 1")
 
+        // An edit is the next version. Unsaved typing asks before it is dropped.
         template.tap()
-        save(" again")
-        XCTAssertTrue(template.wait(for: \.label, toEqual: "HPI, Version 2", timeout: 5), template.label)
+        let save = app.buttons["Save as version 2"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled, "nothing changed")
+        type(" again", into: "Instructions", app, dock: "Save as version 2")
+        app.navigationBars.buttons["Cancel"].tap()
+        let discard = app.buttons["Discard"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        cancelDialog(app, confirm: discard)
+        save.tap()
+        XCTAssertTrue(template.wait(for: \.label, toEqual: "Concise HPI, HPI · Version 2", timeout: 5), template.label)
+
+        // The copy opens in place, under its own name.
+        template.tap()
+        let duplicate = app.buttons["Duplicate"]
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 5))
+        revealInSheet(duplicate, app)
+        duplicate.tap()
+        XCTAssertTrue(element(app, containing: "Copied from Concise HPI. Saved as version 1.").waitForExistence(timeout: 5))
+        captureBoard("Template editor, copy")
+        XCTAssertEqual(app.textFields["Name"].value as? String, "Concise HPI copy")
+        type(" for trauma", into: "Name", app, dock: "Save as version 2")
+        save.tap()
+        let copy = app.buttons.matching(identifier: "definition.templates").element(boundBy: 1)
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.wait(for: \.label, toEqual: "Concise HPI copy for trauma, HPI · Version 2", timeout: 5), copy.label)
+
+        // Version 1 is read, then restored as version 3.
+        template.tap()
+        let first = app.buttons["definitionVersion.1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        revealInSheet(first, app)
+        captureBoard("Template editor, versions")
+        first.tap()
+        XCTAssertTrue(app.navigationBars["Version 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Synthetic style"].waitForExistence(timeout: 5))
+        captureBoard("Template version 1")
+        app.buttons["Restore version 1"].tap()
+        XCTAssertTrue(element(app, containing: "Version 1 restored as version 3.").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save as version 4"].exists)
+        captureBoard("Template editor, restored")
+        XCTAssertFalse(app.navigationBars["Edit template"].buttons["Cancel"].exists, "a restore can't be cancelled")
+        app.navigationBars["Edit template"].buttons["Done"].tap()
+        XCTAssertTrue(template.wait(for: \.label, toEqual: "Concise HPI, HPI · Version 3", timeout: 5), template.label)
         captureBoard("Templates and prompts, saved")
         goBack(app)
-        XCTAssertTrue(app.buttons["settingsDefinitions"].label.contains("1 section template · 1 saved prompt"))
+        XCTAssertTrue(app.buttons["settingsDefinitions"].label.contains("2 section templates · 1 saved prompt"))
+    }
+
+    /// The strip sits under the sheet's bar, so Cancel stays in reach, and following it asks
+    /// before typing is dropped. The recording never stops.
+    @MainActor
+    func testTheTemplateEditorKeepsTheRecordingInView() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "fivePatients", "-appearancePreference", "light"]
+        app.launch()
+        openDefinitions(app)
+        app.buttons["Add template"].tap()
+        let bar = app.navigationBars["New template"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        // The list behind the sheet has a strip of its own.
+        let strips = app.buttons.matching(identifier: "liveRecording").allElementsBoundByIndex
+        guard let strip = strips.first(where: { $0.frame.minY >= bar.buttons["Cancel"].frame.maxY && $0.isHittable }) else {
+            return XCTFail("No strip under the sheet's bar")
+        }
+        type("Concise HPI", into: "Name", app, dock: "Save")
+        captureBoard("Template editor while RM 7 records")
+        strip.tap()
+        let discard = app.buttons["Discard"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5), "RM 7's record screen")
     }
 
     @MainActor
@@ -3246,6 +3347,36 @@ final class ShellTests: XCTestCase {
         }
     }
 
+    /// The editor over the fixture's MDM template, and one of its old versions.
+    @MainActor
+    private func auditEditor(_ appearance: String) throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", "savedDefinitions", "-appearancePreference", appearance]
+        app.launch()
+        openDefinitions(app)
+        element(app, containing: "Medical decision making, Version 4 · Default").tap()
+        XCTAssertTrue(app.navigationBars["Edit template"].waitForExistence(timeout: 5))
+        captureBoard("Template editor, \(appearance)")
+        try audit(app, dock: "Save as version 5", contrastAccepted: [
+            "Version 4", "Version 4, Current · Only the default changed", "Version 3"
+        ])
+        let old = app.buttons["definitionVersion.1"]
+        revealInSheet(old, app)
+        captureBoard("Template editor, end, \(appearance)")
+        XCTAssertLessThan(old.frame.maxY, element(app, containing: "No changes to save.").frame.minY)
+        try auditContrastBetweenBars(app, title: "Edit template", dockCaption: "No changes to save.")
+        old.tap()
+        XCTAssertTrue(app.navigationBars["Version 1"].waitForExistence(timeout: 5))
+        captureBoard("Template version, \(appearance)")
+        try audit(app, dock: "Restore version 1")
+    }
+
+    @MainActor
+    func testTemplateEditorAccessibilityInLight() throws { try auditEditor("light") }
+
+    @MainActor
+    func testTemplateEditorAccessibilityInDark() throws { try auditEditor("dark") }
+
     @MainActor
     func testTemplatesAndPromptsAtTheLargestTextSize() {
         let app = XCUIApplication()
@@ -3257,11 +3388,32 @@ final class ShellTests: XCTestCase {
         openDefinitions(app)
         captureBoard("Templates and prompts, accessibility 5")
         let add = app.buttons["Add prompt"]
-        for page in 1..<10 where !add.isHittable {
+        for page in 1..<12 where !add.isHittable {
             app.swipeUp()
             captureBoard("Templates and prompts, accessibility 5, page \(page + 1)")
         }
         add.tap()
-        XCTAssertTrue(app.navigationBars["Edit preference"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["New prompt"].waitForExistence(timeout: 5))
+        captureBoard("New prompt, accessibility 5")
+        let kind = app.buttons["Discharge instructions"]
+        for _ in 0..<4 where !(kind.exists && kind.frame.maxY < app.frame.maxY * 0.6) { app.swipeUp() }
+        kind.tap()
+        XCTAssertTrue(kind.isSelected)
+        captureBoard("New prompt, accessibility 5, kinds")
+        app.navigationBars.buttons["Cancel"].tap()
+
+        let prompt = app.buttons.matching(identifier: "definition.prompts").element(boundBy: 0)
+        for _ in 0..<6 where !prompt.isHittable { app.swipeDown() }
+        prompt.tap()
+        XCTAssertTrue(app.navigationBars["Edit prompt"].waitForExistence(timeout: 5))
+        captureBoard("Prompt editor, accessibility 5")
+        let old = app.buttons["definitionVersion.1"]
+        for page in 1..<10 where !(old.exists && old.isHittable) {
+            app.swipeUp()
+            captureBoard("Prompt editor, accessibility 5, page \(page + 1)")
+        }
+        old.tap()
+        XCTAssertTrue(app.navigationBars["Version 1"].waitForExistence(timeout: 5))
+        captureBoard("Prompt version, accessibility 5")
     }
 }

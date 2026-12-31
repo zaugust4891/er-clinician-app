@@ -79,7 +79,7 @@ final class ShellTests: XCTestCase {
         await model.setConsent(.granted, for: unknown)
         XCTAssertNotNil(model.errors[.consent(unknown)])
         XCTAssertNil(model.errors[.consent(UUID())])
-        let preference = SavedPreference(section: "Exam", instructions: "Synthetic")
+        let preference = SavedPreference(name: "Exam", section: .exam, instructions: "Synthetic")
         await model.savePreference(preference)
         XCTAssertNil(model.errors[.preference(preference.id)])
         XCTAssertNotNil(model.errors[.consent(unknown)])
