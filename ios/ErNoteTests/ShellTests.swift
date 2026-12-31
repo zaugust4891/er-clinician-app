@@ -16,7 +16,7 @@ final class ShellTests: XCTestCase {
         capabilities.reassignment = true
         XCTAssertEqual(FixtureDeviceService(scenario: .fivePatients, capabilities: capabilities).capabilities, capabilities)
         XCTAssertEqual(UnavailableDeviceService().capabilities, DeviceCapabilities())
-        XCTAssertTrue(FixtureDeviceService(scenario: .derivedDocumentReady).snapshot.patients.contains { $0.separateDraft != nil })
+        XCTAssertTrue(FixtureDeviceService(scenario: .derivedDocumentReady).snapshot.patients.contains { !$0.derivedDocuments.isEmpty })
     }
 
     @MainActor

@@ -2534,6 +2534,149 @@
         }
       }
     },
+    "document.job.arriving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generated. The document appears here when this phone next syncs."
+          }
+        }
+      }
+    },
+    "document.job.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The document wasn’t generated. The note is unchanged. Run the prompt again to send a new request."
+          }
+        }
+      }
+    },
+    "document.job.ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The document is ready."
+          }
+        }
+      }
+    },
+    "document.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "document.run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run prompt"
+          }
+        }
+      }
+    },
+    "document.run.choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a prompt."
+          }
+        }
+      }
+    },
+    "document.run.effect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The prompt makes a separate document from this note. The note stays as it is."
+          }
+        }
+      }
+    },
+    "document.run.requested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This prompt already has a request on this note."
+          }
+        }
+      }
+    },
+    "document.run.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Run a prompt"
+          }
+        }
+      }
+    },
+    "document.run.unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note isn’t signed, so a saved prompt can’t run on it."
+          }
+        }
+      }
+    },
+    "document.separate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Made by a saved prompt and not reviewed. They are not part of the note."
+          }
+        }
+      }
+    },
+    "document.source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt version %1$lld · note version %2$lld"
+          }
+        }
+      }
+    },
+    "document.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate documents"
+          }
+        }
+      }
+    },
     "encounter.detail.active" : {
       "extractionState" : "manual",
       "localizations" : {

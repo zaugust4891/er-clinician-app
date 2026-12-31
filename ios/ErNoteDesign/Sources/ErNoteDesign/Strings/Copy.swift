@@ -460,6 +460,19 @@ public enum Copy {
         case noteJobFailed = "note.job.failed"
         case noteJobDone = "note.job.done"
         case noteJobRequested = "note.job.requested"
+        case documentTitle = "document.title"
+        case documentSeparate = "document.separate"
+        case documentNote = "document.note"
+        case documentSource = "document.source"
+        case documentArriving = "document.job.arriving"
+        case documentFailed = "document.job.failed"
+        case documentReady = "document.job.ready"
+        case documentRunTitle = "document.run.title"
+        case documentRun = "document.run"
+        case documentRunEffect = "document.run.effect"
+        case documentRunChoose = "document.run.choose"
+        case documentRunRequested = "document.run.requested"
+        case documentRunUnavailable = "document.run.unavailable"
         case noteCompare = "note.compare"
         case noteCompareTitle = "note.compare_title"
         case noteCurrent = "note.current"
@@ -1430,6 +1443,33 @@ public enum Copy {
             String(format: Copy.text(.exportClipboard), locale: .current, time)
         }
         public static var notSent: String { Copy.text(.exportNotSent) }
+    }
+
+    /// Separate documents made by running a saved prompt on a signed note (5.8.4).
+    public enum Document {
+        public static var title: String { Copy.text(.documentTitle) }
+        /// The fixed line above the documents. None can be reviewed until 5.8.5.
+        public static var separate: String { Copy.text(.documentSeparate) }
+        /// Heads the note's own sections when documents are listed above them.
+        public static var note: String { Copy.text(.documentNote) }
+        public static func source(prompt: UInt64, note: UInt64) -> String {
+            String.localizedStringWithFormat(Copy.text(.documentSource), Int(clamping: prompt), Int(clamping: note))
+        }
+        /// Done on the server, with the document still to sync.
+        public static var arriving: String { Copy.text(.documentArriving) }
+        public static var failed: String { Copy.text(.documentFailed) }
+        /// Spoken when the document arrives.
+        public static var ready: String { Copy.text(.documentReady) }
+
+        // The sheet that runs a prompt.
+        public static func runTitle(_ patient: String) -> String {
+            String(format: Copy.text(.documentRunTitle), locale: .current, patient)
+        }
+        public static var run: String { Copy.text(.documentRun) }
+        public static var effect: String { Copy.text(.documentRunEffect) }
+        public static var choose: String { Copy.text(.documentRunChoose) }
+        public static var requested: String { Copy.text(.documentRunRequested) }
+        public static var unavailable: String { Copy.text(.documentRunUnavailable) }
     }
 
     public enum Note {

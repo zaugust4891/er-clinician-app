@@ -9,6 +9,7 @@ struct NoteTab: View {
     let setDisposition: () -> Void
     let compareMDM: (UUID) -> Void
     let reviewNote: () -> Void
+    let runPrompt: () -> Void
 
     var body: some View {
         let note = NotePresentation(patient)
@@ -49,6 +50,7 @@ struct NoteTab: View {
             if patient.phase == .pendingSignOff, model.capabilities.sectionEditing {
                 ActionButton(Copy.Note.review, kind: .secondary, action: reviewNote)
             }
+            documents(aboveNote: !note.sections.isEmpty)
             ForEach(note.sections) { section in
                 let card = NoteSectionCard(
                     section.title, text: section.text, source: section.source, placeholder: section.placeholder,
@@ -60,14 +62,10 @@ struct NoteTab: View {
                     card
                 }
             }
-            if let draft = patient.separateDraft {
-                DisclosureGroup("Separate synthetic draft") {
-                    VStack(alignment: .leading, spacing: Metrics.Space.sm) {
-                        Text(draft).typeRole(.prose)
-                        Text("This draft has not replaced the note.").typeRole(.meta)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        }
+        .onChange(of: patient.derivedDocuments.map(DocumentPresentation.init)) { old, new in
+            for words in DocumentPresentation.news(old, new) {
+                AccessibilityNotification.Announcement(words).post()
             }
         }
         .onChange(of: [
@@ -86,5 +84,40 @@ struct NoteTab: View {
             Text(Copy.Note.scratch).typeRole(.headline)
             Text(verbatim: patient.note).typeRole(.body)
         }
+    }
+
+    /// Run a saved prompt, then what saved prompts made. The note's own cards follow under a
+    /// heading of their own, so a document is never read as one of its sections.
+    @ViewBuilder private func documents(aboveNote: Bool) -> some View {
+        let actions = WorkspaceActions(patient, in: model.snapshot, capabilities: model.capabilities)
+        if let run = actions.others.first(where: { $0.action == .runPrompt }) {
+            VStack(alignment: .leading, spacing: Metrics.Space.sm) {
+                ActionButton(run.title, kind: .secondary, action: runPrompt).disabled(!run.isEnabled)
+                if let reason = run.disabledReason {
+                    Text(reason).typeRole(.meta).foregroundStyle(Palette.Ink.secondary)
+                }
+            }
+        }
+        if !patient.derivedDocuments.isEmpty {
+            VStack(alignment: .leading, spacing: Metrics.Space.xs) {
+                heading(Copy.Document.title)
+                Text(Copy.Document.separate).typeRole(.body).foregroundStyle(Palette.Ink.primary)
+            }
+            .padding(.top, Metrics.Space.sm)
+            .id(PatientWorkspace.Anchor.documents)
+            ForEach(patient.derivedDocuments.map(DocumentPresentation.init)) { document in
+                NoteSectionCard(
+                    document.title, text: document.text, source: document.source, progress: document.progress
+                )
+            }
+            if aboveNote { heading(Copy.Document.note).padding(.top, Metrics.Space.sm) }
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .typeRole(.sectionHeader)
+            .foregroundStyle(Palette.Ink.secondary)
+            .accessibilityAddTraits(.isHeader)
     }
 }

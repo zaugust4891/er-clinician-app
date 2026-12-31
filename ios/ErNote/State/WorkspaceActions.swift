@@ -87,7 +87,7 @@ struct WorkspaceActions: Equatable {
             others = [
                 Item(.share, Copy.Action.share),
                 Item(.runPrompt, Copy.Action.runPrompt,
-                     disabled: capabilities.derivedDocuments ? nil : Copy.Action.promptsNotInBuild)
+                     disabled: capabilities.derivedDocuments ? held : Copy.Action.promptsNotInBuild)
             ]
         }
     }

@@ -103,6 +103,15 @@ struct WorkspaceView: View {
                 SignNoteSheet(model: model, patientID: id, version: version)
             case .exportNote(let id):
                 ExportNoteSheet(model: model, patientID: id)
+            case .runPrompt(let id):
+                RunPromptSheet(
+                    model: model, patientID: id,
+                    addPrompt: { router.sheet = .preference(DefinitionsPresentation.Group.ID.prompts.blank) },
+                    showDocuments: {
+                        router.sheet = nil
+                        router.showingDocuments = id
+                    }
+                )
             case let .compareMDM(id, candidateID):
                 MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
@@ -129,6 +138,9 @@ struct WorkspaceView: View {
                 PatientWorkspace(
                     model: model, patient: patient, row: row,
                     tab: Binding { router.tab(for: id) } set: { router.setTab($0, for: id) },
+                    showingDocuments: Binding { router.showingDocuments == id } set: {
+                        router.showingDocuments = $0 ? id : nil
+                    },
                     openConsent: { router.sheet = .consent(id) },
                     addData: {
                         router.setTab(.chart, for: id)
@@ -146,6 +158,10 @@ struct WorkspaceView: View {
                     exportNote: {
                         model.clearError(.export(id))
                         router.sheet = .exportNote(id)
+                    },
+                    runPrompt: {
+                        model.clearError(.runPrompt(id))
+                        router.sheet = .runPrompt(id)
                     },
                     compareMDM: { candidateID in
                         model.clearError(.resolveMDM(id))

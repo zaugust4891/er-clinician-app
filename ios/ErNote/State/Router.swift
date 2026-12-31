@@ -24,6 +24,7 @@ final class Router: ObservableObject {
         case reviewNote(UUID)
         case signNote(UUID, version: UInt64)
         case exportNote(UUID)
+        case runPrompt(UUID)
         case compareMDM(UUID, candidateID: UUID)
         case preference(SavedPreference)
         var id: String {
@@ -36,6 +37,7 @@ final class Router: ObservableObject {
             case .reviewNote(let id): "review-" + id.uuidString
             case let .signNote(id, version): "sign-" + id.uuidString + "-\(version)"
             case .exportNote(let id): "export-" + id.uuidString
+            case .runPrompt(let id): "prompt-" + id.uuidString
             case let .compareMDM(id, candidate): "mdm-" + id.uuidString + candidate.uuidString
             case .preference(let item): item.id.uuidString
             }
@@ -60,6 +62,9 @@ final class Router: ObservableObject {
     @Published private var tabs: [UUID: WorkspaceTab] = [:]
     @Published var sheet: Sheet?
     @Published var cover: Cover?
+    /// The chart whose documents come into view, once a prompt was run from its sheet. A document
+    /// that arrives by sync never moves the screen.
+    @Published var showingDocuments: UUID?
 
     init(path: [Route] = []) { self.path = path }
 

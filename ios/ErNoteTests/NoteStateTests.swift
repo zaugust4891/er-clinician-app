@@ -40,6 +40,14 @@ final class NoteStateTests: XCTestCase {
         }
     }
 
+    /// Hall 2 is signed, with one document in the given state.
+    private static func document(_ name: String, _ status: DerivedDocument.Status, text: String? = nil, says: String) -> State {
+        State(name: name, scenario: .derivedDocumentReady, index: 4, says: says, change: { snapshot, index in
+            snapshot.patients[index].derivedDocuments[0].status = status
+            snapshot.patients[index].derivedDocuments[0].text = text
+        })
+    }
+
     private let states: [State] = [
         State(name: "Empty", scenario: .fivePatients, index: 1, says: Copy.Note.emptyMessage, change: cleared(.registered, encounters: false)),
         State(name: "Empty, recording", scenario: .fivePatients, index: 0, says: Copy.Note.emptyRecording),
@@ -66,7 +74,14 @@ final class NoteStateTests: XCTestCase {
         State(name: "Signed, queued", scenario: .signed, index: 2, says: Copy.Sign.queued, change: { snapshot, index in
             snapshot.patients[index].signatureConfirmed = false
         }),
-        State(name: "Signed, confirmed", scenario: .signed, index: 2, says: Copy.Sign.confirmed)
+        State(name: "Signed, confirmed", scenario: .signed, index: 2, says: Copy.Sign.confirmed),
+        State(name: "Signed, prompts not in this build", scenario: .signed, index: 2, says: Copy.Action.promptsNotInBuild, capabilities: DeviceCapabilities()),
+        document("Document waiting for a connection", .waitingForConnection, says: Copy.Note.Job.waiting),
+        document("Document queued", .queued, says: Copy.Note.Job.queued),
+        document("Document running", .running, says: Copy.Note.Job.running),
+        document("Document failed", .failed, says: Copy.Document.failed),
+        document("Document arriving", .done, says: Copy.Document.arriving),
+        document("Document ready", .done, text: "Synthetic discharge instructions.", says: "Synthetic discharge instructions.")
     ]
 
     /// Everything the screen's presenters put in front of the clinician for this visit.
@@ -75,6 +90,10 @@ final class NoteStateTests: XCTestCase {
         let dock = WorkspaceDock(patient, in: snapshot, capabilities: capabilities)
         var words = [note.emptyMessage, dock.caption, dock.primary.title, dock.secondary?.title].compactMap { $0 }
         words += note.sections.flatMap { [$0.text, $0.source, $0.progress?.message].compactMap { $0 } }
+        words += WorkspaceActions(patient, in: snapshot, capabilities: capabilities).others
+            .filter { $0.action == .runPrompt }.compactMap(\.disabledReason)
+        words += patient.derivedDocuments.map(DocumentPresentation.init)
+            .flatMap { [$0.text, $0.source, $0.progress?.message].compactMap { $0 } }
         if note.isDraft { words.append(Copy.Note.draft) }
         if note.offerDisposition { words.append(Copy.Note.missingMDM) }
         if patient.mdmIsStale { words.append(note.changeMessage) }
@@ -111,8 +130,9 @@ final class NoteStateTests: XCTestCase {
         let row = RosterRow.rows(model.snapshot).first { $0.id == patient.id }!
         let screen = NavigationStack {
             PatientWorkspace(
-                model: model, patient: patient, row: row, tab: .constant(.note), openConsent: {}, addData: {},
-                setDisposition: {}, reviewNote: {}, signNote: {}, exportNote: {}, compareMDM: { _ in },
+                model: model, patient: patient, row: row, tab: .constant(.note), showingDocuments: .constant(false),
+                openConsent: {}, addData: {},
+                setDisposition: {}, reviewNote: {}, signNote: {}, exportNote: {}, runPrompt: {}, compareMDM: { _ in },
                 editContext: { _ in }, switchPatient: {}, reviewHeld: {}, showRecorder: {}
             )
         }.designRoot()

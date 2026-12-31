@@ -3416,4 +3416,164 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Version 1"].waitForExistence(timeout: 5))
         captureBoard("Prompt version, accessibility 5")
     }
+
+    /// Drags the control to the middle of the screen. A full swipe can carry it past the header,
+    /// and a control behind the header or the dock still reports that it is hittable.
+    @MainActor
+    private func center(_ control: XCUIElement, _ app: XCUIApplication) {
+        XCTAssertTrue(control.waitForExistence(timeout: 5))
+        func point(_ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
+        for _ in 0..<30 {
+            let middle = control.frame.midY / app.frame.maxY
+            if (0.35...0.7).contains(middle) { return }
+            let (start, end) = middle > 0.7 ? (0.68, 0.4) : (0.4, 0.68)
+            point(start).press(forDuration: 0.05, thenDragTo: point(end), withVelocity: .default, thenHoldForDuration: 0.1)
+        }
+        XCTFail("\(control) did not reach the middle of the screen")
+    }
+
+    /// Hall 2's signed chart on its Note tab, then the sheet that runs a prompt.
+    /// - Parameter size: A fixed text size. Leave it out for an audit, which sweeps the sizes.
+    @MainActor
+    private func openPrompts(_ fixture: String, _ appearance: String, size: String? = nil) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ErNoteFixture", fixture, "-appearancePreference", appearance]
+        if let size {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size]
+        }
+        app.launch()
+        let visit = app.buttons.matching(identifier: "patientRow")
+            .matching(NSPredicate(format: "label BEGINSWITH 'Hall 2,'")).firstMatch
+        XCTAssertTrue(visit.waitForExistence(timeout: 10))
+        for _ in 0..<6 where visit.frame.maxY > app.frame.maxY * 0.8 { app.swipeUp() }
+        visit.tap()
+        let note = tab("Note", app)
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        if size != nil { center(note, app) }
+        note.tap()
+        let run = app.buttons["Run a saved prompt"]
+        center(run, app)
+        captureBoard("Run a saved prompt, \(fixture), \(appearance), \(size ?? "default")")
+        run.tap()
+        XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    @MainActor
+    private func promptChoice(_ name: String, _ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(identifier: "promptChoice")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
+    }
+
+    /// 5.8.4: the request lands on its own card and becomes a document beside the note, while the
+    /// other visit keeps recording.
+    @MainActor
+    func testRunningAPromptMakesASeparateDocumentAndKeepsTheRecording() {
+        let app = openPrompts("derivedDocumentReady", "light")
+        let run = app.buttons["Run prompt"]
+        XCTAssertFalse(run.isEnabled)
+        XCTAssertTrue(element(app, containing: "Choose a prompt.").exists)
+        let handoff = promptChoice("Hospitalist handoff", app)
+        handoff.tap()
+        XCTAssertTrue(handoff.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        captureBoard("Prompt chosen light")
+        run.tap()
+        XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForNonExistence(timeout: 5))
+        let finished = element(app, containing: "Synthetic document from the prompt “Hospitalist handoff”.")
+        XCTAssertTrue(finished.waitForExistence(timeout: 10))
+        captureBoard("Document ready light")
+        XCTAssertTrue(finished.isHittable)
+        XCTAssertLessThan(finished.frame.maxY, app.buttons["Copy note"].frame.minY, "the result is in view")
+        XCTAssertTrue(element(app, containing: "They are not part of the note.").exists)
+        XCTAssertTrue(element(app, containing: "Prompt version 3 · note version 4").exists)
+        XCTAssertTrue(element(app, containing: "from the prompt “Discharge instructions”").exists, "the earlier one stays")
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+
+        app.buttons["Copy note"].tap()
+        XCTAssertTrue(app.staticTexts["ED PROVIDER NOTE"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Note version 4").exists)
+    }
+
+    @MainActor
+    func testAFailedDocumentCanBeAskedForAgainAtLargeText() {
+        let app = openPrompts("derivedDocumentFailed", "dark", size: "AccessibilityXXXL")
+        captureBoard("Run prompt accessibility 5")
+        let discharge = promptChoice("Discharge instructions", app)
+        center(discharge, app)
+        discharge.tap()
+        XCTAssertTrue(discharge.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        captureBoard("Prompt chosen accessibility 5")
+        XCTAssertTrue(element(app, containing: "The document wasn’t generated.").exists)
+        app.buttons["Run prompt"].tap()
+        let queued = element(app, containing: "Generation starts shortly")
+        XCTAssertTrue(queued.waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "The document wasn’t generated.").exists)
+        captureBoard("Document queued accessibility 5")
+        center(queued, app)
+        captureBoard("Document queued accessibility 5, message")
+
+        // The same prompt can't be asked for twice while its request is open.
+        let again = app.buttons["Run a saved prompt"]
+        center(again, app)
+        again.tap()
+        let open = promptChoice("Discharge instructions", app)
+        center(open, app)
+        open.tap()
+        XCTAssertTrue(element(app, containing: "This prompt already has a request on this note.").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Run prompt"].isEnabled)
+        captureBoard("Prompt already requested accessibility 5")
+    }
+
+    @MainActor
+    func testRunningAPromptWithNoneSavedLeadsToANewPrompt() {
+        let app = openPrompts("signed", "light")
+        XCTAssertTrue(element(app, containing: "No saved prompts yet.").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Run prompt"].exists)
+        captureBoard("Run prompt, none saved")
+        app.buttons["Add prompt"].tap()
+        XCTAssertTrue(app.navigationBars["New prompt"].waitForExistence(timeout: 5))
+    }
+
+    /// The documents on the chart. Contrast is checked where the text is visible: the recording
+    /// strip, the tabs and the dock cover the rest of a scrolled chart.
+    @MainActor
+    private func auditDocuments(_ appearance: String) throws {
+        let app = openPrompts("derivedDocumentReady", appearance)
+        app.navigationBars["Hall 2 · Run a prompt"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForNonExistence(timeout: 5))
+        let document = element(app, containing: "from the prompt “Discharge instructions”")
+        center(document, app)
+        captureBoard("Documents audit, \(appearance)")
+        let top = tab("Note", app).frame.maxY
+        let bottom = app.buttons["Copy note"].frame.minY - 12 // The dock's own padding.
+        XCTAssertGreaterThan(document.frame.minY, top)
+        XCTAssertLessThan(document.frame.maxY, bottom)
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let frame = issue.element?.frame else { return false }
+            print("AUDIT", issue.compactDescription, issue.element?.label ?? "", frame)
+            return frame.minY < top || frame.maxY > bottom
+        }
+    }
+
+    /// Without a recording strip, whose own findings are open in 5.10.2.
+    @MainActor
+    private func auditPrompts(_ appearance: String) throws {
+        let app = openPrompts("closeoutComplete", appearance)
+        promptChoice("Work note", app).tap()
+        captureBoard("Run prompt audit, \(appearance)")
+        // Predicted clipping only: the largest-size capture shows this label whole.
+        try audit(app, dock: "Run prompt", clippingAccepted: ["Discharge instructions"])
+    }
+
+    @MainActor
+    func testDocumentsContrastInLight() throws { try auditDocuments("light") }
+
+    @MainActor
+    func testDocumentsContrastInDark() throws { try auditDocuments("dark") }
+
+    @MainActor
+    func testRunPromptAccessibilityInLight() throws { try auditPrompts("light") }
+
+    @MainActor
+    func testRunPromptAccessibilityInDark() throws { try auditPrompts("dark") }
 }

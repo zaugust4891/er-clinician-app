@@ -161,8 +161,10 @@ private func workspacePreview(
     return NavigationStack {
         PatientWorkspace(
             model: model, patient: model.snapshot.patients[index], row: RosterRow.rows(model.snapshot)[index],
-            tab: .constant(tab), openConsent: {}, addData: {}, setDisposition: {}, reviewNote: {}, signNote: {},
-            exportNote: {}, compareMDM: { _ in }, editContext: { _ in }, switchPatient: {}, reviewHeld: {}, showRecorder: {}
+            tab: .constant(tab), showingDocuments: .constant(false), openConsent: {}, addData: {}, setDisposition: {},
+            reviewNote: {}, signNote: {},
+            exportNote: {}, runPrompt: {}, compareMDM: { _ in }, editContext: { _ in }, switchPatient: {},
+            reviewHeld: {}, showRecorder: {}
         )
         .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
     }
@@ -178,6 +180,8 @@ private func workspacePreview(
 #Preview("Processing, no HPI") { workspacePreview(.processing, at: 1) }
 #Preview("MDM running") { workspacePreview(.mdmRunning, at: 1) }
 #Preview("Changes since the draft") { workspacePreview(.staleDraft, at: 2) }
+#Preview("Separate document") { workspacePreview(.derivedDocumentReady, at: 4, tab: .note) }
+#Preview("Document failed") { workspacePreview(.derivedDocumentFailed, at: 4, tab: .note) }
 #Preview("Stale, no list") {
     workspacePreview(at: 2) { try? $0.preview(.staleMdm, for: $0.snapshot.patients[2].id) }
 }

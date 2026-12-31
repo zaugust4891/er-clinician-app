@@ -10,6 +10,9 @@ public final class FixtureDeviceService: DeviceService {
     private let scenario: Scenario?
     /// Every saved version of each template and prompt, oldest first.
     private var definitionHistory: [UUID: [SavedPreference]] = [:]
+    public var onChange: (() -> Void)?
+    /// How long `derivedDocumentReady` shows each job state.
+    private let documentStep: Duration
     public private(set) var snapshot = DeviceSnapshot() {
         didSet {
             let idle = !snapshot.patients.contains { $0.recorder == .recording }
@@ -55,13 +58,19 @@ public final class FixtureDeviceService: DeviceService {
         case syncAttention
         /// No patients. Templates and prompts of every kind, saved out of the order they are shown in.
         case savedDefinitions
+        /// Hall 2 is signed, with the `savedDefinitions` prompts. `derivedDocumentReady` has one
+        /// finished document, and is the only scenario where running a prompt finishes.
+        /// `derivedDocumentFailed` has a failed request, and a new one stays queued.
+        /// `closeoutComplete` has the prompts too, with no document and no recording strip.
+        case derivedDocumentFailed
         // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
     }
 
     public init(
         scenario: Scenario? = nil, capabilities: DeviceCapabilities? = nil,
-        referenceDate: Date = Date(timeIntervalSince1970: 1_790_000_252)
+        referenceDate: Date = Date(timeIntervalSince1970: 1_790_000_252), documentStep: Duration = .seconds(1)
     ) {
+        self.documentStep = documentStep
         var defaults = DeviceCapabilities()
         if scenario != nil {
             defaults.recording = true
@@ -77,7 +86,9 @@ public final class FixtureDeviceService: DeviceService {
         guard let scenario else { return }
         snapshot.shiftID = Self.seedID(100)
         snapshot.sync = SyncPresentation(status: "up_to_date")
-        if scenario == .savedDefinitions { addDefinitions() }
+        if [.savedDefinitions, .derivedDocumentReady, .derivedDocumentFailed, .closeoutComplete].contains(scenario) {
+            addDefinitions()
+        }
         guard ![.emptyShift, .savedDefinitions].contains(scenario) else { return }
 
         let roster: [(String, String, ClinicalPhaseDto)] = [
@@ -197,7 +208,8 @@ public final class FixtureDeviceService: DeviceService {
                             source: "Outside record", observedAt: nil, enteredAt: referenceDate)
             ]
         case .chartData: addChart(to: 1, referenceDate: referenceDate)
-        case .derivedDocumentReady: snapshot.patients[4].separateDraft = "Synthetic discharge instructions for review."
+        // Hall 2 gets its document once its note version is set, below.
+        case .derivedDocumentReady, .derivedDocumentFailed: break
         }
         for index in snapshot.patients.indices where snapshot.patients[index].phase != .idle && index >= 2 {
             let encounter = snapshot.patients[index].encounters[0]
@@ -212,6 +224,61 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.patients[index].signatureConfirmed = phase == .signed
             snapshot.patients[index].noteVersion = phase == .signed ? 4 : phase == .pendingSignOff ? 3 : 2
         }
+        if [.derivedDocumentReady, .derivedDocumentFailed].contains(scenario),
+           let prompt = snapshot.preferences.first(where: { $0.kind == .dischargeInstructions }) {
+            let ready = scenario == .derivedDocumentReady
+            snapshot.patients[4].derivedDocuments = [DerivedDocument(
+                id: Self.seedID(300), prompt: prompt, noteVersion: snapshot.patients[4].noteVersion,
+                requestedAt: referenceDate.addingTimeInterval(-95), status: ready ? .done : .failed,
+                text: ready ? Self.documentText(prompt) : nil
+            )]
+        }
+    }
+
+    private static func documentText(_ prompt: SavedPreference) -> String {
+        "Synthetic document from the prompt \u{201C}\(prompt.name)\u{201D}. It was not generated.\n\n"
+            + "Rest today. Return for a severe or sudden headache, a fever or new weakness."
+    }
+
+    /// Records the request beside the note, never in it: queued, or waiting while sync is
+    /// offline. Only `derivedDocumentReady` goes on to finish it, with text that says it is synthetic.
+    public func runPrompt(_ promptID: UUID, version: UInt64, noteVersion: UInt64, for id: UUID) async throws {
+        guard capabilities.derivedDocuments else { throw DeviceServiceError.unavailable }
+        let i = try index(of: id)
+        try refuseHeld(id)
+        let patient = snapshot.patients[i]
+        guard patient.phase == .signed else { throw FfiError.InvalidState }
+        guard let prompt = snapshot.preferences.first(where: { $0.id == promptID }), prompt.kind != .template else {
+            throw FfiError.NotFound
+        }
+        guard prompt.version == version, patient.noteVersion == noteVersion else { throw FfiError.Conflict }
+        let earlier = patient.derivedDocuments.filter { $0.promptID == promptID }
+        guard earlier.allSatisfy(\.status.isTerminal) else { throw FfiError.InvalidState }
+
+        let offline = ["offline", "network_blocked", "authentication"].contains(snapshot.sync.status)
+        let document = DerivedDocument(
+            prompt: prompt, noteVersion: noteVersion, requestedAt: .now, status: offline ? .waitingForConnection : .queued
+        )
+        // A new request takes the place of the same prompt's failed one. Finished documents stay.
+        snapshot.patients[i].derivedDocuments.removeAll { $0.promptID == promptID && $0.status == .failed }
+        snapshot.patients[i].derivedDocuments.insert(document, at: 0)
+        guard scenario == .derivedDocumentReady else { return }
+        Task { [weak self, documentStep] in
+            for status in [DerivedDocument.Status.running, .done] {
+                try? await Task.sleep(for: documentStep)
+                self?.advance(document.id, of: id, to: status, text: status == .done ? Self.documentText(prompt) : nil)
+            }
+        }
+    }
+
+    private func advance(_ document: UUID, of patient: UUID, to status: DerivedDocument.Status, text: String?) {
+        guard let i = snapshot.patients.firstIndex(where: { $0.id == patient }),
+              let position = snapshot.patients[i].derivedDocuments.firstIndex(where: { $0.id == document }) else { return }
+        var next = snapshot.patients[i].derivedDocuments[position]
+        next.status = status
+        next.text = text
+        snapshot.patients[i].derivedDocuments[position] = next
+        onChange?()
     }
 
     /// RM 12's MDM draft was generated from encounter 1. A re-evaluation, a lab, a medication
@@ -813,8 +880,13 @@ public final class FixtureDeviceService: DeviceService {
         case .staleMdm:
             snapshot.patients[index].mdmIsStale = true
         case .dischargeDraft:
-            snapshot.patients[index].separateDraft =
-                "Synthetic discharge draft — not generated or signed."
+            let prompt = SavedPreference(
+                name: "Discharge instructions", instructions: "Synthetic", version: 1, kind: .dischargeInstructions
+            )
+            snapshot.patients[index].derivedDocuments = [DerivedDocument(
+                prompt: prompt, noteVersion: snapshot.patients[index].noteVersion, requestedAt: .now,
+                status: .done, text: Self.documentText(prompt)
+            )]
         }
     }
 

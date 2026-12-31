@@ -11,7 +11,7 @@ final class WorkspaceModel: ObservableObject {
         case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
         case context(UUID), objective(UUID), preference(UUID), preferenceVersions(UUID), preview(UUID)
         case mdm(UUID), resolveMDM(UUID), review(UUID), editSection(UUID), sign(UUID), export(UUID)
-        case discardHeld(UUID)
+        case runPrompt(UUID), discardHeld(UUID)
 
         /// The visit it acts on. Nil for the shift, a preference or the phone.
         var patientID: UUID? {
@@ -20,7 +20,8 @@ final class WorkspaceModel: ObservableObject {
                  .preferenceVersions: nil
             case .select(let id), .consent(let id), .mode(let id), .recording(let id), .recover(let id),
                  .context(let id), .objective(let id), .preview(let id), .mdm(let id), .resolveMDM(let id),
-                 .review(let id), .editSection(let id), .sign(let id), .export(let id), .discardHeld(let id): id
+                 .review(let id), .editSection(let id), .sign(let id), .export(let id), .runPrompt(let id),
+                 .discardHeld(let id): id
             }
         }
     }
@@ -255,6 +256,17 @@ final class WorkspaceModel: ObservableObject {
 
     func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async {
         await perform(.resolveMDM(id)) { try await service.resolveMDM(decision, candidateID: candidateID, for: id) }
+    }
+
+    /// Asks for a separate document from the version of the note on screen. True once the request
+    /// is recorded. The note, the selection and any recording stay as they are.
+    func runPrompt(_ prompt: SavedPreference, noteVersion: UInt64, for id: UUID) async -> Bool {
+        var requested = false
+        await perform(.runPrompt(id)) {
+            try await service.runPrompt(prompt.id, version: prompt.version, noteVersion: noteVersion, for: id)
+            requested = true
+        }
+        return requested
     }
 
     func saveSection(_ text: String, replacing original: NoteSectionRevision) async {

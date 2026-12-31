@@ -70,7 +70,7 @@ final class FixtureDeviceServiceTests: XCTestCase {
         try service.preview(.staleMdm, for: patient)
         try service.preview(.dischargeDraft, for: patient)
         XCTAssertEqual(service.snapshot.patients[0].note, "Clinician's manual note")
-        XCTAssertNotNil(service.snapshot.patients[0].separateDraft)
+        XCTAssertEqual(service.snapshot.patients[0].derivedDocuments.count, 1)
     }
 }
 #endif

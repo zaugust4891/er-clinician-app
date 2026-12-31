@@ -78,9 +78,8 @@ struct WorkspaceDock: Equatable {
     /// A dock of two chosen actions, with the workspace's caption rules. The record screen
     /// picks its own pair.
     init(primary: WorkspaceActions.Item, secondary: WorkspaceActions.Item?, for patient: PatientView, in snapshot: DeviceSnapshot) {
-        self.primary = Self.withScreen(primary)
-        self.secondary = secondary.map(Self.withScreen)
-        let primary = self.primary, secondary = self.secondary
+        self.primary = primary
+        self.secondary = secondary
 
         // "Switch and record" stops someone else's recording, so the caption names them.
         let live = RecorderPresentation.current(snapshot).flatMap { $0.id == patient.id ? nil : $0.label }
@@ -100,16 +99,6 @@ struct WorkspaceDock: Equatable {
         } else {
             pinnedCaption = notice(primary) == nil ? nil : live.map(Copy.Action.pinnedStops)
         }
-    }
-
-    /// The rules name the right action before its screen exists. Until it does, the action says
-    /// so instead of doing nothing: 5.8 runs prompts.
-    /// Generate MDM (5.7.2) has its screen; the MDM capability alone gates it.
-    private static func withScreen(_ item: WorkspaceActions.Item) -> WorkspaceActions.Item {
-        guard item.action == .runPrompt else { return item }
-        return WorkspaceActions.Item(
-            item.action, item.title, disabled: item.disabledReason ?? Copy.Action.promptsNotInBuild
-        )
     }
 
     /// The disabled reason in a few words, for the pinned caption. The consent sheet shares it.

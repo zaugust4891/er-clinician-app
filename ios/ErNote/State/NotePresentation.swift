@@ -81,27 +81,38 @@ struct NotePresentation {
     static func progress(_ patient: PatientView) -> NoteSectionCard.Progress? {
         let status: MdmJob.Status? = patient.mdmJob?.status ?? (patient.mdmRunning ? .running : nil)
         guard let status else { return nil }
-        let steps: (sent: PipelineStage.State, generating: PipelineStage.State, ready: PipelineStage.State, message: String)
+        let message: String
         switch status {
-        case .waitingForConnection: steps = (.blocked, .waiting, .waiting, Copy.Note.Job.waiting)
-        case .queued: steps = (.done, .waiting, .waiting, Copy.Note.Job.queued)
-        case .running: steps = (.done, .active, .waiting, Copy.Note.Job.running)
-        case .failed: steps = (.done, .failed, .waiting, Copy.Note.Job.failed)
+        case .waitingForConnection: message = Copy.Note.Job.waiting
+        case .queued: message = Copy.Note.Job.queued
+        case .running: message = Copy.Note.Job.running
+        case .failed: message = Copy.Note.Job.failed
         case .done:
             // The server's result arrives as events, so "done" can come before the draft does.
             if hasDraft(patient) { return nil }
-            steps = (.done, .done, .active, Copy.Note.Job.arriving)
+            message = Copy.Note.Job.arriving
         }
         return NoteSectionCard.Progress(
-            [
-                // Nothing has left the phone yet: the first step says where the request is.
-                PipelineStage(status == .waitingForConnection ? Copy.Note.Job.onPhone : Copy.Note.Job.sent, steps.sent),
-                PipelineStage(Copy.Note.Job.generating, steps.generating),
-                PipelineStage(Copy.Note.Job.ready, steps.ready)
-            ],
-            message: steps.message,
+            stages(status), message: message,
             detail: patient.mdmJob.map { Copy.Note.Job.requested($0.requestedAt.formatted(date: .omitted, time: .shortened)) }
         )
+    }
+
+    /// The three steps of an MDM or document request. Done here means its text hasn't synced yet.
+    static func stages(_ status: MdmJob.Status) -> [PipelineStage] {
+        let steps: (sent: PipelineStage.State, generating: PipelineStage.State, ready: PipelineStage.State) = switch status {
+        case .waitingForConnection: (.blocked, .waiting, .waiting)
+        case .queued: (.done, .waiting, .waiting)
+        case .running: (.done, .active, .waiting)
+        case .failed: (.done, .failed, .waiting)
+        case .done: (.done, .done, .active)
+        }
+        return [
+            // Nothing has left the phone yet: the first step says where the request is.
+            PipelineStage(status == .waitingForConnection ? Copy.Note.Job.onPhone : Copy.Note.Job.sent, steps.sent),
+            PipelineStage(Copy.Note.Job.generating, steps.generating),
+            PipelineStage(Copy.Note.Job.ready, steps.ready)
+        ]
     }
 
     static func source(for revision: NoteSectionRevision, in patient: PatientView) -> String? {

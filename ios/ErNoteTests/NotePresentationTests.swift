@@ -164,7 +164,9 @@ final class NotePresentationTests: XCTestCase {
 
     func testNoContentExplainsTheNextStepWithoutIncludingScratchOrSeparateText() {
         var patient = PatientView(id: UUID(), displayLabel: "", chiefComplaint: "Synthetic",
-                                  note: "Scratch", separateDraft: "Separate")
+                                  note: "Scratch")
+        let prompt = SavedPreference(name: "Work note", instructions: "Synthetic", version: 1, kind: .custom)
+        patient.derivedDocuments = [DerivedDocument(prompt: prompt, noteVersion: 1, requestedAt: .now, status: .done, text: "Separate")]
         patient.sections = [section("hpi", "\n")]
         let empty = NotePresentation(patient)
         XCTAssertTrue(empty.sections.isEmpty)

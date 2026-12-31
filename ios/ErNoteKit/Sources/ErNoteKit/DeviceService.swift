@@ -139,6 +139,41 @@ public struct MdmJob: Equatable, Sendable {
     }
 }
 
+/// A document made by running a saved prompt on a signed note (5.8.4). It is never part of the
+/// note: it has its own text, and nothing here can change a section or the export.
+///
+/// The prompt's name and version and the note's version are the ones the request was made with,
+/// so a later edit to the prompt never changes what this document says it came from. Only the
+/// Debug fixture supplies documents until Step 7B, and the Rust adapter leaves the list empty.
+public struct DerivedDocument: Identifiable, Equatable, Sendable {
+    /// The same server job states as an MDM request.
+    public typealias Status = MdmJob.Status
+
+    public let id: UUID
+    public let promptID: UUID
+    public let promptName: String
+    public let promptVersion: UInt64
+    public let noteVersion: UInt64
+    public let requestedAt: Date
+    public var status: Status
+    /// Nil until the finished document reaches this phone, which can be after `done`.
+    public var text: String?
+
+    public init(
+        id: UUID = UUID(), prompt: SavedPreference, noteVersion: UInt64, requestedAt: Date,
+        status: Status, text: String? = nil
+    ) {
+        self.id = id
+        promptID = prompt.id
+        promptName = prompt.name
+        promptVersion = prompt.version
+        self.noteVersion = noteVersion
+        self.requestedAt = requestedAt
+        self.status = status
+        self.text = text
+    }
+}
+
 /// A proposed revision, separate from the note until the clinician accepts it.
 /// Only the Debug fixture supplies candidates until Step 7B.
 public struct MdmCandidate: Identifiable, Equatable, Sendable {
@@ -169,7 +204,8 @@ public struct PatientView: Identifiable, Equatable, Sendable {
     /// When a clinician corrects the MDM, the change list still refers to the generated draft.
     public internal(set) var mdmBeforeEdits: NoteSectionDto?
     public var mdmCandidate: MdmCandidate?
-    public var separateDraft: String?
+    /// Documents made from this note by saved prompts, newest first.
+    public var derivedDocuments: [DerivedDocument] = []
     public var phase: ClinicalPhaseDto = .registered
     /// The clinical projection, independent of device, section and scratch revisions.
     public var noteVersion: UInt64 = 0
@@ -203,7 +239,7 @@ public struct PatientView: Identifiable, Equatable, Sendable {
         captureMode: CaptureMode = .ambient,
         recorder: RecorderStatus = .unavailable,
         context: [ContextItem] = [], note: String = "",
-        mdmIsStale: Bool = false, separateDraft: String? = nil,
+        mdmIsStale: Bool = false,
         canRecord: Bool = false, pauseReason: String? = nil
     ) {
         self.id = id
@@ -215,7 +251,6 @@ public struct PatientView: Identifiable, Equatable, Sendable {
         self.context = context
         self.note = note
         self.mdmIsStale = mdmIsStale
-        self.separateDraft = separateDraft
         self.canRecord = canRecord
         self.pauseReason = pauseReason
     }
@@ -375,6 +410,9 @@ public protocol DeviceService: AnyObject {
     func requestMDM(for id: UUID) async throws
     func resolveMDM(_ decision: MdmCandidate.Decision, candidateID: UUID, for id: UUID) async throws
     func saveSection(_ text: String, replacing original: NoteSectionRevision) async throws
+    /// Asks for a separate document from a signed note. The versions are the ones the clinician
+    /// saw; a prompt or note that has changed since is refused. It never selects the visit.
+    func runPrompt(_ promptID: UUID, version: UInt64, noteVersion: UInt64, for id: UUID) async throws
     func reviewReady(for id: UUID) async throws
     func sign(for id: UUID, expectedVersion: UInt64) async throws
     func exportNote(for id: UUID) async throws -> String
@@ -434,6 +472,10 @@ public extension DeviceService {
     }
     /// Step 7B supplies the durable event, replay and export contract.
     func saveSection(_ text: String, replacing original: NoteSectionRevision) async throws {
+        throw DeviceServiceError.unavailable
+    }
+    /// Step 7B supplies the document job and its storage.
+    func runPrompt(_ promptID: UUID, version: UInt64, noteVersion: UInt64, for id: UUID) async throws {
         throw DeviceServiceError.unavailable
     }
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }

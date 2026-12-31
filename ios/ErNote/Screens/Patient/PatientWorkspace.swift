@@ -5,12 +5,14 @@ import ErNoteKit
 /// One patient's chart: who they are, three tabs, and the one right action in the dock.
 @MainActor
 struct PatientWorkspace: View {
-    enum Anchor { case top, notices, draft, changes }
+    enum Anchor { case top, notices, draft, changes, documents }
 
     @ObservedObject var model: WorkspaceModel
     let patient: PatientView
     let row: RosterRow
     @Binding var tab: WorkspaceTab
+    /// True when a prompt was just run here. The chart moves to its documents and clears it.
+    @Binding var showingDocuments: Bool
     /// This visit's consent and mode, in a sheet over the chart.
     let openConsent: () -> Void
     let addData: () -> Void
@@ -19,6 +21,8 @@ struct PatientWorkspace: View {
     let signNote: () -> Void
     /// The signed note's exact text, with Copy and Share.
     let exportNote: () -> Void
+    /// Choose a saved prompt to run on the signed note.
+    let runPrompt: () -> Void
     let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
@@ -58,13 +62,18 @@ struct PatientWorkspace: View {
                 case .note:
                     NoteTab(
                         model: model, patient: patient, setDisposition: setDisposition,
-                        compareMDM: compareMDM, reviewNote: reviewNote
+                        compareMDM: compareMDM, reviewNote: reviewNote, runPrompt: runPrompt
                     )
                 }
             }
             .onChange(of: tab) {
                 if let destination { scroll.scrollTo(destination, anchor: noticeAnchor) }
                 destination = nil
+            }
+            .onChange(of: showingDocuments) {
+                guard showingDocuments else { return }
+                showingDocuments = false
+                open(.note, at: .documents, scroll)
             }
             .onChange(of: mismatch, initial: true) { previous, current in
                 if let current {
@@ -198,8 +207,7 @@ struct PatientWorkspace: View {
         case .sign: signNote()
         // Both show the text first. The sheet's dock copies or shares it.
         case .copyNote, .share: exportNote()
-        // `WorkspaceDock` keeps this disabled until its screen exists.
-        case .runPrompt: break
+        case .runPrompt: runPrompt()
         }
     }
 

@@ -1481,8 +1481,23 @@ the document reader from 5.7. Almost nothing new is built.
     passed. 6 targeted UI tests passed across iPhone 17 and 18 Pro Simulators, including the audit in
     both appearances and the largest text size. The Release build passed. Full regression deferred to
     the 5.8 gate.
-- [ ] **5.8.4 — Run a saved prompt** (Claude). From the note: pick a prompt → job states with
-  PipelineMeter → a derived document. Fixture-driven until Step 7B.
+- [x] **5.8.4 — Run a saved prompt.** On a signed note, **Run a saved prompt** opens a sheet of
+  saved prompts with none chosen. The request gets its own card on Note, under **Separate
+  documents**: Sent, Generating, Ready, then the text with its prompt and note versions. The note's
+  sections follow under their own heading, and the text for **Copy note** is unchanged.
+  - Running a prompt never selects the visit, so another patient's recording continues.
+  - A prompt with an open request can't be run again. Running a failed one replaces its card;
+    finished documents stay.
+  - With no saved prompts, the sheet leads to the prompt editor.
+  - **Fixture-driven until Step 7B.** `runPrompt` and `derivedDocuments` are Swift only. On the real
+    core the button is disabled and says "Saved prompts can't run in this build."
+  - The card shows the whole text until 5.8.5 adds the reader.
+  - New fixture: `derivedDocumentFailed`. `derivedDocumentReady` now runs a prompt to the end.
+  - **Tests.** 106 app unit (1 skipped), 4 fixture and 14 design tests passed. 17 targeted UI
+    tests passed across iPhone 17 and 18 Pro Simulators, including the largest text size. The sheet's
+    audit passed in both appearances without a recording strip, whose text size and clipping are the
+    open 5.10.2 item. The document cards were audited for contrast only. The Release build passed.
+    Full regression deferred to the 5.8 gate.
 - [ ] **5.8.5 — Derived document** (Claude). DocumentReader with a header naming the prompt, its
   version and the note version it was made from; its own reviewed and exported state; **Copy**
   and **Share**. A fixed line: "This is a separate document. The note is unchanged."
