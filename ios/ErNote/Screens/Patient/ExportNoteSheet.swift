@@ -46,7 +46,12 @@ struct ExportNoteSheet: View {
                     .id(Anchor.top)
                 }
                 if let patient, signed {
-                    if let clipboardExpiry { copied(until: clipboardExpiry) }
+                    if let clipboardExpiry {
+                        CopyReceipt(
+                            title: Copy.Export.copied,
+                            clipboard: Copy.Export.clipboard(until: clipboardExpiry.formatted(date: .omitted, time: .shortened))
+                        )
+                    }
                     if !patient.signatureConfirmed { SignatureReceipt(confirmed: false) }
                     document
                 } else {
@@ -89,19 +94,6 @@ struct ExportNoteSheet: View {
         }
     }
 
-    private func copied(until expiry: Date) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.Space.md) {
-            StatusBanner(.success, title: Copy.Export.copied)
-            FactList([
-                Fact(
-                    Copy.Export.clipboardTag, symbol: .success, tone: .ok,
-                    text: Copy.Export.clipboard(until: expiry.formatted(date: .omitted, time: .shortened))
-                ),
-                Fact(Copy.Export.notSentTag, symbol: .caution, tone: .caution, text: Copy.Export.notSent)
-            ])
-        }
-    }
-
     private func dock(_ scroll: ScrollViewProxy) -> ActionDock {
         var text: String?
         if case .ready(let ready) = export { text = ready }
@@ -120,20 +112,6 @@ struct ExportNoteSheet: View {
             caption: block, pinnedCaption: block
         )
     }
-}
-
-/// The system share sheet, without its own Copy: that one would put the note on the shared
-/// clipboard with no expiry. `ShareLink` can't leave an activity out.
-private struct ShareSheet: UIViewControllerRepresentable {
-    let text: String
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
-        sheet.excludedActivityTypes = [.copyToPasteboard]
-        return sheet
-    }
-
-    func updateUIViewController(_ sheet: UIActivityViewController, context: Context) {}
 }
 
 #if DEBUG

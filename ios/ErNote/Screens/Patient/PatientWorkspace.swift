@@ -23,6 +23,8 @@ struct PatientWorkspace: View {
     let exportNote: () -> Void
     /// Choose a saved prompt to run on the signed note.
     let runPrompt: () -> Void
+    /// Read, review, copy or share one separate document.
+    let openDocument: (UUID) -> Void
     let compareMDM: (UUID) -> Void
     let editContext: (ContextItem) -> Void
     let switchPatient: () -> Void
@@ -62,7 +64,8 @@ struct PatientWorkspace: View {
                 case .note:
                     NoteTab(
                         model: model, patient: patient, setDisposition: setDisposition,
-                        compareMDM: compareMDM, reviewNote: reviewNote, runPrompt: runPrompt
+                        compareMDM: compareMDM, reviewNote: reviewNote, runPrompt: runPrompt,
+                        openDocument: openDocument
                     )
                 }
             }

@@ -25,6 +25,7 @@ final class Router: ObservableObject {
         case signNote(UUID, version: UInt64)
         case exportNote(UUID)
         case runPrompt(UUID)
+        case document(UUID, documentID: UUID)
         case compareMDM(UUID, candidateID: UUID)
         case preference(SavedPreference)
         var id: String {
@@ -38,6 +39,7 @@ final class Router: ObservableObject {
             case let .signNote(id, version): "sign-" + id.uuidString + "-\(version)"
             case .exportNote(let id): "export-" + id.uuidString
             case .runPrompt(let id): "prompt-" + id.uuidString
+            case let .document(id, document): "document-" + id.uuidString + document.uuidString
             case let .compareMDM(id, candidate): "mdm-" + id.uuidString + candidate.uuidString
             case .preference(let item): item.id.uuidString
             }

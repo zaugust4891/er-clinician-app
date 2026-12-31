@@ -11,7 +11,7 @@ final class WorkspaceModel: ObservableObject {
         case select(UUID), consent(UUID), mode(UUID), recording(UUID), recover(UUID)
         case context(UUID), objective(UUID), preference(UUID), preferenceVersions(UUID), preview(UUID)
         case mdm(UUID), resolveMDM(UUID), review(UUID), editSection(UUID), sign(UUID), export(UUID)
-        case runPrompt(UUID), discardHeld(UUID)
+        case runPrompt(UUID), reviewDocument(UUID), exportDocument(UUID), discardHeld(UUID)
 
         /// The visit it acts on. Nil for the shift, a preference or the phone.
         var patientID: UUID? {
@@ -21,7 +21,7 @@ final class WorkspaceModel: ObservableObject {
             case .select(let id), .consent(let id), .mode(let id), .recording(let id), .recover(let id),
                  .context(let id), .objective(let id), .preview(let id), .mdm(let id), .resolveMDM(let id),
                  .review(let id), .editSection(let id), .sign(let id), .export(let id), .runPrompt(let id),
-                 .discardHeld(let id): id
+                 .reviewDocument(let id), .exportDocument(let id), .discardHeld(let id): id
             }
         }
     }
@@ -267,6 +267,16 @@ final class WorkspaceModel: ObservableObject {
             requested = true
         }
         return requested
+    }
+
+    /// Marks one separate document as reviewed. Nothing else about the visit changes.
+    func reviewDocument(_ documentID: UUID, for id: UUID) async {
+        await perform(.reviewDocument(id)) { try await service.reviewDocument(documentID, for: id) }
+    }
+
+    /// Records a copy or share that already happened.
+    func recordExport(_ kind: DerivedDocument.Export.Kind, of documentID: UUID, for id: UUID) async {
+        await perform(.exportDocument(id)) { try await service.recordExport(kind, of: documentID, for: id) }
     }
 
     func saveSection(_ text: String, replacing original: NoteSectionRevision) async {

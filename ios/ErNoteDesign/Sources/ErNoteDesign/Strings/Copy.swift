@@ -467,6 +467,20 @@ public enum Copy {
         case documentArriving = "document.job.arriving"
         case documentFailed = "document.job.failed"
         case documentReady = "document.job.ready"
+        case documentReaderTitle = "document.reader.title"
+        case documentUnchanged = "document.reader.unchanged"
+        case documentUnreviewed = "document.state.unreviewed"
+        case documentReviewed = "document.state.reviewed"
+        case documentCopied = "document.state.copied"
+        case documentShared = "document.state.shared"
+        case documentReview = "document.review"
+        case documentReviewFirst = "document.review.first"
+        case documentReviewDone = "document.review.done"
+        case documentCopy = "document.copy"
+        case documentCopyDone = "document.copy.done"
+        case documentClipboard = "document.copy.clipboard"
+        case documentOutdated = "document.outdated"
+        case documentMissing = "document.missing"
         case documentRunTitle = "document.run.title"
         case documentRun = "document.run"
         case documentRunEffect = "document.run.effect"
@@ -1448,7 +1462,7 @@ public enum Copy {
     /// Separate documents made by running a saved prompt on a signed note (5.8.4).
     public enum Document {
         public static var title: String { Copy.text(.documentTitle) }
-        /// The fixed line above the documents. None can be reviewed until 5.8.5.
+        /// The fixed line above the documents. Each one shows its own review.
         public static var separate: String { Copy.text(.documentSeparate) }
         /// Heads the note's own sections when documents are listed above them.
         public static var note: String { Copy.text(.documentNote) }
@@ -1460,6 +1474,33 @@ public enum Copy {
         public static var failed: String { Copy.text(.documentFailed) }
         /// Spoken when the document arrives.
         public static var ready: String { Copy.text(.documentReady) }
+
+        // Reading one document (5.8.5).
+        public static func readerTitle(_ patient: String) -> String {
+            String(format: Copy.text(.documentReaderTitle), locale: .current, patient)
+        }
+        public static var unchanged: String { Copy.text(.documentUnchanged) }
+        public static var unreviewed: String { Copy.text(.documentUnreviewed) }
+        public static func reviewed(_ time: String) -> String {
+            String(format: Copy.text(.documentReviewed), locale: .current, time)
+        }
+        public static func copied(_ time: String) -> String {
+            String(format: Copy.text(.documentCopied), locale: .current, time)
+        }
+        public static func shared(_ time: String) -> String {
+            String(format: Copy.text(.documentShared), locale: .current, time)
+        }
+        public static var review: String { Copy.text(.documentReview) }
+        /// Why Copy and Share are off.
+        public static var reviewFirst: String { Copy.text(.documentReviewFirst) }
+        public static var reviewDone: String { Copy.text(.documentReviewDone) }
+        public static var copy: String { Copy.text(.documentCopy) }
+        public static var copyDone: String { Copy.text(.documentCopyDone) }
+        public static func clipboard(until time: String) -> String {
+            String(format: Copy.text(.documentClipboard), locale: .current, time)
+        }
+        public static var outdated: String { Copy.text(.documentOutdated) }
+        public static var missing: String { Copy.text(.documentMissing) }
 
         // The sheet that runs a prompt.
         public static func runTitle(_ patient: String) -> String {

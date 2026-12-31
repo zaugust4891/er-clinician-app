@@ -1498,9 +1498,23 @@ the document reader from 5.7. Almost nothing new is built.
     audit passed in both appearances without a recording strip, whose text size and clipping are the
     open 5.10.2 item. The document cards were audited for contrast only. The Release build passed.
     Full regression deferred to the 5.8 gate.
-- [ ] **5.8.5 — Derived document** (Claude). DocumentReader with a header naming the prompt, its
-  version and the note version it was made from; its own reviewed and exported state; **Copy**
-  and **Share**. A fixed line: "This is a separate document. The note is unchanged."
+- [ ] **5.8.5 — Derived document.** *Built; final Simulator checks open, see Tests.* A finished
+  document on Note is a row: **Not reviewed**, **Reviewed**, **Copied** or **Shared** with the time,
+  then its versions. It opens DocumentReader in a sheet headed by the prompt, its version and the
+  note version, with the fixed line "This is a separate document. The note is unchanged."
+  - **Decided: review comes first.** **Mark as reviewed** follows the text. **Copy** and **Share** are
+    off until then, with the reason beside them.
+  - Copy has the note's limits: this phone only, 10 minutes, nothing sent to the EMR. A share counts
+    only when it finishes.
+  - If the note is reopened or changes, the document can be read but not reviewed, copied or shared.
+  - **Fixture-driven until Step 7B**, which must store the review and export with the document.
+    `closeoutComplete` now has a finished document.
+  - **Tests.** 99 app unit tests (1 skipped) passed on iPhone 17 Simulator before the last layout
+    fixes, and so did 5 of 8 targeted UI tests. The two reader audits and the largest-size test
+    failed. The fixes for them compile, as does the Release build, but have not been run: the App
+    Store updated Xcode to 27.3 mid-run, and its Simulator components are not installed. **Open:**
+    rerun the unit tests, the reader audits, the largest size and the other affected UI tests; run
+    the design and fixture tests. Full regression deferred to the 5.8 gate.
 - [ ] **5.8.6 — Tests** (Claude). UI tests for **path F** (template persists across a relaunch,
   on the real core) and **path G** (separate artifact export, on fixtures, asserting the note
   text is identical before and after).

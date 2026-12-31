@@ -61,7 +61,7 @@ public final class FixtureDeviceService: DeviceService {
         /// Hall 2 is signed, with the `savedDefinitions` prompts. `derivedDocumentReady` has one
         /// finished document, and is the only scenario where running a prompt finishes.
         /// `derivedDocumentFailed` has a failed request, and a new one stays queued.
-        /// `closeoutComplete` has the prompts too, with no document and no recording strip.
+        /// `closeoutComplete` has the prompts and the finished document too, with no recording strip.
         case derivedDocumentFailed
         // `staleDraft`: RM 12 has four changes since its MDM draft (`addChangesSinceDraft`).
     }
@@ -224,9 +224,9 @@ public final class FixtureDeviceService: DeviceService {
             snapshot.patients[index].signatureConfirmed = phase == .signed
             snapshot.patients[index].noteVersion = phase == .signed ? 4 : phase == .pendingSignOff ? 3 : 2
         }
-        if [.derivedDocumentReady, .derivedDocumentFailed].contains(scenario),
+        if [.derivedDocumentReady, .derivedDocumentFailed, .closeoutComplete].contains(scenario),
            let prompt = snapshot.preferences.first(where: { $0.kind == .dischargeInstructions }) {
-            let ready = scenario == .derivedDocumentReady
+            let ready = scenario != .derivedDocumentFailed
             snapshot.patients[4].derivedDocuments = [DerivedDocument(
                 id: Self.seedID(300), prompt: prompt, noteVersion: snapshot.patients[4].noteVersion,
                 requestedAt: referenceDate.addingTimeInterval(-95), status: ready ? .done : .failed,
@@ -269,6 +269,31 @@ public final class FixtureDeviceService: DeviceService {
                 self?.advance(document.id, of: id, to: status, text: status == .done ? Self.documentText(prompt) : nil)
             }
         }
+    }
+
+    /// A held change never blocks these two, as it never blocks copying the note.
+    public func reviewDocument(_ documentID: UUID, for id: UUID) async throws {
+        let (i, position) = try finishedDocument(documentID, of: id)
+        guard snapshot.patients[i].derivedDocuments[position].reviewedAt == nil else { return }
+        snapshot.patients[i].derivedDocuments[position].reviewedAt = .now
+    }
+
+    public func recordExport(_ kind: DerivedDocument.Export.Kind, of documentID: UUID, for id: UUID) async throws {
+        let (i, position) = try finishedDocument(documentID, of: id)
+        guard snapshot.patients[i].derivedDocuments[position].reviewedAt != nil else { throw FfiError.InvalidState }
+        snapshot.patients[i].derivedDocuments[position].lastExport = .init(kind, at: .now)
+    }
+
+    /// Where a document is, if its text is here and the note is still the one it was made from.
+    private func finishedDocument(_ documentID: UUID, of id: UUID) throws -> (patient: Int, document: Int) {
+        guard capabilities.derivedDocuments else { throw DeviceServiceError.unavailable }
+        let i = try index(of: id)
+        guard let position = snapshot.patients[i].derivedDocuments.firstIndex(where: { $0.id == documentID }) else {
+            throw FfiError.NotFound
+        }
+        let document = snapshot.patients[i].derivedDocuments[position]
+        guard document.finishedText != nil, document.matches(snapshot.patients[i]) else { throw FfiError.InvalidState }
+        return (i, position)
     }
 
     private func advance(_ document: UUID, of patient: UUID, to status: DerivedDocument.Status, text: String?) {

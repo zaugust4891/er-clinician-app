@@ -10,6 +10,7 @@ struct NoteTab: View {
     let compareMDM: (UUID) -> Void
     let reviewNote: () -> Void
     let runPrompt: () -> Void
+    let openDocument: (UUID) -> Void
 
     var body: some View {
         let note = NotePresentation(patient)
@@ -106,9 +107,14 @@ struct NoteTab: View {
             .padding(.top, Metrics.Space.sm)
             .id(PatientWorkspace.Anchor.documents)
             ForEach(patient.derivedDocuments.map(DocumentPresentation.init)) { document in
-                NoteSectionCard(
-                    document.title, text: document.text, source: document.source, progress: document.progress
-                )
+                if let progress = document.progress {
+                    NoteSectionCard(document.title, text: nil, progress: progress)
+                } else {
+                    ChoiceRow(title: document.title, detail: document.detail) {
+                        openDocument(document.id)
+                    }
+                    .accessibilityIdentifier("derivedDocument")
+                }
             }
             if aboveNote { heading(Copy.Document.note).padding(.top, Metrics.Space.sm) }
         }

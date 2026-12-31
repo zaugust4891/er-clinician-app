@@ -27,7 +27,7 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | `-ErNoteFixture chartData` | RM 4 has three encounters, an HPI, flagged results, medications and a diagnosis, with no disposition. Open it for a full Overview. |
 | `-ErNoteFixture staleDraft` | RM 12's MDM draft is stale. Its Overview leads with four changes since the draft, then the encounters before it. |
 | `-ErNoteFixture savedDefinitions` | No patients. Settings → **Templates and saved prompts** lists six section templates and three prompts. Two templates are for HPI, and MDM has four versions to read and restore. |
-| `-ErNoteFixture derivedDocumentReady` | Hall 2 is signed, with saved prompts and one separate document. Note → **Run a saved prompt** goes through every step to synthetic text. In `derivedDocumentFailed` the earlier request failed, and a new one stays queued. |
+| `-ErNoteFixture derivedDocumentReady` | Hall 2 is signed, with saved prompts and one separate document. Note → **Run a saved prompt** goes through every step to synthetic text. Open a document to review it, then copy or share it. In `derivedDocumentFailed` the earlier request failed, and a new one stays queued. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteTestCore -ErNoteTestCoreStore <UUID>` | The same test core on a named temporary database. Launch again with the same UUID to check that a shift survives a relaunch. Any other name opens nothing. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |

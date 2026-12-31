@@ -149,6 +149,18 @@ public struct DerivedDocument: Identifiable, Equatable, Sendable {
     /// The same server job states as an MDM request.
     public typealias Status = MdmJob.Status
 
+    /// The last time the text left the app. It says what was done here, never that it was received.
+    public struct Export: Equatable, Sendable {
+        public enum Kind: Sendable { case copied, shared }
+        public let kind: Kind
+        public let at: Date
+
+        public init(_ kind: Kind, at: Date) {
+            self.kind = kind
+            self.at = at
+        }
+    }
+
     public let id: UUID
     public let promptID: UUID
     public let promptName: String
@@ -158,6 +170,9 @@ public struct DerivedDocument: Identifiable, Equatable, Sendable {
     public var status: Status
     /// Nil until the finished document reaches this phone, which can be after `done`.
     public var text: String?
+    /// The document's own review (5.8.5). Signing the note never reviews a document.
+    public var reviewedAt: Date?
+    public var lastExport: Export?
 
     public init(
         id: UUID = UUID(), prompt: SavedPreference, noteVersion: UInt64, requestedAt: Date,
@@ -171,6 +186,17 @@ public struct DerivedDocument: Identifiable, Equatable, Sendable {
         self.requestedAt = requestedAt
         self.status = status
         self.text = text
+    }
+
+    /// The text to read, once the job is done and it has arrived.
+    public var finishedText: String? {
+        guard status == .done, let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
+    }
+
+    /// False once the note it was made from was reopened or has another version.
+    public func matches(_ patient: PatientView) -> Bool {
+        patient.phase == .signed && patient.noteVersion == noteVersion
     }
 }
 
@@ -413,6 +439,10 @@ public protocol DeviceService: AnyObject {
     /// Asks for a separate document from a signed note. The versions are the ones the clinician
     /// saw; a prompt or note that has changed since is refused. It never selects the visit.
     func runPrompt(_ promptID: UUID, version: UInt64, noteVersion: UInt64, for id: UUID) async throws
+    /// Marks one finished document as reviewed. The note and its signature are not touched.
+    func reviewDocument(_ documentID: UUID, for id: UUID) async throws
+    /// Records that a reviewed document's text was copied or shared.
+    func recordExport(_ kind: DerivedDocument.Export.Kind, of documentID: UUID, for id: UUID) async throws
     func reviewReady(for id: UUID) async throws
     func sign(for id: UUID, expectedVersion: UInt64) async throws
     func exportNote(for id: UUID) async throws -> String
@@ -476,6 +506,11 @@ public extension DeviceService {
     }
     /// Step 7B supplies the document job and its storage.
     func runPrompt(_ promptID: UUID, version: UInt64, noteVersion: UInt64, for id: UUID) async throws {
+        throw DeviceServiceError.unavailable
+    }
+    /// Step 7B stores both states with the document.
+    func reviewDocument(_ documentID: UUID, for id: UUID) async throws { throw DeviceServiceError.unavailable }
+    func recordExport(_ kind: DerivedDocument.Export.Kind, of documentID: UUID, for id: UUID) async throws {
         throw DeviceServiceError.unavailable
     }
     func reviewReady(for id: UUID) async throws { throw DeviceServiceError.unavailable }

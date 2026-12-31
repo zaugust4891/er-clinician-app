@@ -41,10 +41,11 @@ final class NoteStateTests: XCTestCase {
     }
 
     /// Hall 2 is signed, with one document in the given state.
-    private static func document(_ name: String, _ status: DerivedDocument.Status, text: String? = nil, says: String) -> State {
+    private static func document(_ name: String, _ status: DerivedDocument.Status, text: String? = nil, says: String, change: @escaping (inout DerivedDocument) -> Void = { _ in }) -> State {
         State(name: name, scenario: .derivedDocumentReady, index: 4, says: says, change: { snapshot, index in
             snapshot.patients[index].derivedDocuments[0].status = status
             snapshot.patients[index].derivedDocuments[0].text = text
+            change(&snapshot.patients[index].derivedDocuments[0])
         })
     }
 
@@ -81,7 +82,12 @@ final class NoteStateTests: XCTestCase {
         document("Document running", .running, says: Copy.Note.Job.running),
         document("Document failed", .failed, says: Copy.Document.failed),
         document("Document arriving", .done, says: Copy.Document.arriving),
-        document("Document ready", .done, text: "Synthetic discharge instructions.", says: "Synthetic discharge instructions.")
+        document("Document not reviewed", .done, text: "Synthetic", says: Copy.Document.unreviewed),
+        document("Document reviewed", .done, text: "Synthetic", says: "Reviewed ", change: { $0.reviewedAt = $0.requestedAt }),
+        document("Document copied", .done, text: "Synthetic", says: "Copied ", change: {
+            $0.reviewedAt = $0.requestedAt
+            $0.lastExport = .init(.copied, at: $0.requestedAt)
+        })
     ]
 
     /// Everything the screen's presenters put in front of the clinician for this visit.
@@ -93,7 +99,7 @@ final class NoteStateTests: XCTestCase {
         words += WorkspaceActions(patient, in: snapshot, capabilities: capabilities).others
             .filter { $0.action == .runPrompt }.compactMap(\.disabledReason)
         words += patient.derivedDocuments.map(DocumentPresentation.init)
-            .flatMap { [$0.text, $0.source, $0.progress?.message].compactMap { $0 } }
+            .map { $0.progress?.message ?? $0.detail }
         if note.isDraft { words.append(Copy.Note.draft) }
         if note.offerDisposition { words.append(Copy.Note.missingMDM) }
         if patient.mdmIsStale { words.append(note.changeMessage) }
@@ -132,7 +138,7 @@ final class NoteStateTests: XCTestCase {
             PatientWorkspace(
                 model: model, patient: patient, row: row, tab: .constant(.note), showingDocuments: .constant(false),
                 openConsent: {}, addData: {},
-                setDisposition: {}, reviewNote: {}, signNote: {}, exportNote: {}, runPrompt: {}, compareMDM: { _ in },
+                setDisposition: {}, reviewNote: {}, signNote: {}, exportNote: {}, runPrompt: {}, openDocument: { _ in }, compareMDM: { _ in },
                 editContext: { _ in }, switchPatient: {}, reviewHeld: {}, showRecorder: {}
             )
         }.designRoot()

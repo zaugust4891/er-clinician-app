@@ -319,6 +319,8 @@ Functional design began in Part 0. Finish the shared screens while replacing ada
 
 ### Step 6 — Watch and lock-screen interactions
 
+Use the [Step 6 implementation guide](../phase5-step6-implementation-steps.md) for agent tasks, test commands and separate 6A and 6B acceptance records.
+
 **6A required, and part of the shift build:** patient list and explicit phone-recorder controls, visible mode/consent eligibility, pending vs acknowledged state, command deduplication/stale-command handling, Live Activity and limited lock-screen patient information. Honor consent and app-lock boundaries on every surface.
 
 **6A gate:** physical paired-device tests show reachable control p95 tap→acknowledged haptic <1s over at least 30 trials; disconnected/duplicate/delayed commands cannot silently change attribution or start recording. Live Activity works while the phone records locked, and stale liveness is visibly indicated.

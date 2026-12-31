@@ -3436,6 +3436,17 @@ final class ShellTests: XCTestCase {
     /// - Parameter size: A fixed text size. Leave it out for an audit, which sweeps the sizes.
     @MainActor
     private func openPrompts(_ fixture: String, _ appearance: String, size: String? = nil) -> XCUIApplication {
+        let app = openHallTwoNote(fixture, appearance, size: size)
+        let run = app.buttons["Run a saved prompt"]
+        center(run, app)
+        captureBoard("Run a saved prompt, \(fixture), \(appearance), \(size ?? "default")")
+        run.tap()
+        XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForExistence(timeout: 5))
+        return app
+    }
+
+    @MainActor
+    private func openHallTwoNote(_ fixture: String, _ appearance: String, size: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ErNoteFixture", fixture, "-appearancePreference", appearance]
         if let size {
@@ -3451,12 +3462,14 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         if size != nil { center(note, app) }
         note.tap()
-        let run = app.buttons["Run a saved prompt"]
-        center(run, app)
-        captureBoard("Run a saved prompt, \(fixture), \(appearance), \(size ?? "default")")
-        run.tap()
-        XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForExistence(timeout: 5))
         return app
+    }
+
+    /// A finished document's row on the Note tab.
+    @MainActor
+    private func documentRow(_ name: String, _ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(identifier: "derivedDocument")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
     }
 
     @MainActor
@@ -3479,14 +3492,14 @@ final class ShellTests: XCTestCase {
         captureBoard("Prompt chosen light")
         run.tap()
         XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForNonExistence(timeout: 5))
-        let finished = element(app, containing: "Synthetic document from the prompt “Hospitalist handoff”.")
+        let finished = documentRow("Hospitalist handoff", app)
         XCTAssertTrue(finished.waitForExistence(timeout: 10))
         captureBoard("Document ready light")
         XCTAssertTrue(finished.isHittable)
         XCTAssertLessThan(finished.frame.maxY, app.buttons["Copy note"].frame.minY, "the result is in view")
         XCTAssertTrue(element(app, containing: "They are not part of the note.").exists)
-        XCTAssertTrue(element(app, containing: "Prompt version 3 · note version 4").exists)
-        XCTAssertTrue(element(app, containing: "from the prompt “Discharge instructions”").exists, "the earlier one stays")
+        XCTAssertTrue(finished.label.contains("Not reviewed\nPrompt version 3 · note version 4"), finished.label)
+        XCTAssertTrue(documentRow("Discharge instructions", app).exists, "the earlier one stays")
         XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
 
         app.buttons["Copy note"].tap()
@@ -3538,10 +3551,8 @@ final class ShellTests: XCTestCase {
     /// strip, the tabs and the dock cover the rest of a scrolled chart.
     @MainActor
     private func auditDocuments(_ appearance: String) throws {
-        let app = openPrompts("derivedDocumentReady", appearance)
-        app.navigationBars["Hall 2 · Run a prompt"].buttons["Cancel"].tap()
-        XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForNonExistence(timeout: 5))
-        let document = element(app, containing: "from the prompt “Discharge instructions”")
+        let app = openHallTwoNote("derivedDocumentReady", appearance)
+        let document = documentRow("Discharge instructions", app)
         center(document, app)
         captureBoard("Documents audit, \(appearance)")
         let top = tab("Note", app).frame.maxY
@@ -3564,6 +3575,113 @@ final class ShellTests: XCTestCase {
         // Predicted clipping only: the largest-size capture shows this label whole.
         try audit(app, dock: "Run prompt", clippingAccepted: ["Discharge instructions"])
     }
+
+    /// 5.8.5: a document is read, reviewed, then copied. Its row on the chart keeps up.
+    @MainActor
+    func testADocumentIsReviewedBeforeItCanBeCopied() {
+        let app = openHallTwoNote("derivedDocumentReady", "light")
+        let row = documentRow("Discharge instructions", app)
+        center(row, app)
+        row.tap()
+        let sheet = app.navigationBars["Hall 2 · Document"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Discharge instructions"].exists)
+        XCTAssertTrue(element(app, containing: "Prompt version 2 · note version 4").exists)
+        XCTAssertTrue(app.staticTexts["This is a separate document. The note is unchanged."].exists)
+        XCTAssertTrue(element(app, containing: "Rest today.").exists)
+        let copy = sheetDockButton("Copy", app)
+        XCTAssertFalse(copy.isEnabled)
+        XCTAssertFalse(sheetDockButton("Share", app).isEnabled)
+        XCTAssertTrue(element(app, containing: "mark it as reviewed first").exists)
+        captureBoard("Document not reviewed light")
+
+        app.buttons["Mark as reviewed"].tap()
+        XCTAssertTrue(copy.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse(app.buttons["Mark as reviewed"].exists)
+        XCTAssertFalse(element(app, containing: "mark it as reviewed first").exists)
+        XCTAssertFalse(element(app, containing: "Document copied").exists)
+        captureBoard("Document reviewed light")
+        copy.tap()
+        XCTAssertTrue(element(app, containing: "Document copied").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Nothing was sent to the EMR.").exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        captureBoard("Document copied light")
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Copied "), row.label)
+        captureBoard("Document row copied light")
+
+        // The review and the copy belong to the document, so they are still there.
+        row.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.isEnabled)
+        XCTAssertFalse(element(app, containing: "Document copied").exists, "an earlier copy is not reported as this one")
+    }
+
+    /// Closing the share sheet without sharing is not an export.
+    @MainActor
+    func testAClosedShareSheetIsNotAShare() {
+        let app = openHallTwoNote("closeoutComplete", "light")
+        let row = documentRow("Discharge instructions", app)
+        center(row, app)
+        row.tap()
+        let review = app.buttons["Mark as reviewed"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        review.tap()
+        let share = sheetDockButton("Share", app)
+        XCTAssertTrue(share.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        share.tap()
+        let activities = app.otherElements["ActivityListView"]
+        XCTAssertTrue(activities.waitForExistence(timeout: 15))
+        XCTAssertTrue(activities.cells.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(activities.cells.allElementsBoundByIndex.map(\.label).contains("Copy"))
+        captureBoard("Document share light")
+        app.buttons["header.closeButton"].firstMatch.tap()
+        XCTAssertTrue(activities.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Shared ").exists)
+        XCTAssertTrue(element(app, containing: "Reviewed ").exists)
+    }
+
+    @MainActor
+    func testDocumentReaderAtTheLargestTextSize() {
+        let app = openHallTwoNote("derivedDocumentReady", "dark", size: "AccessibilityXXXL")
+        let row = documentRow("Discharge instructions", app)
+        center(row, app)
+        captureBoard("Document row accessibility 5")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Hall 2 · Document"].waitForExistence(timeout: 5))
+        captureBoard("Document accessibility 5")
+        let review = app.buttons["Mark as reviewed"]
+        let copy = sheetDockButton("Copy", app)
+        XCTAssertGreaterThan(copy.frame.minY, app.frame.maxY * 0.7, "the dock leaves room to read")
+        center(element(app, containing: "Rest today."), app)
+        captureBoard("Document accessibility 5, text")
+        center(review, app)
+        captureBoard("Document accessibility 5, review")
+        review.tap()
+        XCTAssertTrue(copy.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        copy.tap()
+        XCTAssertTrue(element(app, containing: "Document copied").waitForExistence(timeout: 5))
+        captureBoard("Document copied accessibility 5")
+    }
+
+    /// Without a recording strip, whose own findings are open in 5.10.2.
+    @MainActor
+    private func auditReader(_ appearance: String) throws {
+        let app = openHallTwoNote("closeoutComplete", appearance)
+        let row = documentRow("Discharge instructions", app)
+        center(row, app)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Hall 2 · Document"].waitForExistence(timeout: 5))
+        captureBoard("Document audit, \(appearance)")
+        try audit(app, dock: "Copy", beside: ["Share"], wrapping: app.buttons["Mark as reviewed"])
+    }
+
+    @MainActor
+    func testDocumentReaderAccessibilityInLight() throws { try auditReader("light") }
+
+    @MainActor
+    func testDocumentReaderAccessibilityInDark() throws { try auditReader("dark") }
 
     @MainActor
     func testDocumentsContrastInLight() throws { try auditDocuments("light") }

@@ -112,6 +112,8 @@ struct WorkspaceView: View {
                         router.showingDocuments = id
                     }
                 )
+            case let .document(id, documentID):
+                DocumentSheet(model: model, patientID: id, documentID: documentID)
             case let .compareMDM(id, candidateID):
                 MdmComparisonSheet(model: model, patientID: id, candidateID: candidateID)
             case .preference(let item):
@@ -162,6 +164,11 @@ struct WorkspaceView: View {
                     runPrompt: {
                         model.clearError(.runPrompt(id))
                         router.sheet = .runPrompt(id)
+                    },
+                    openDocument: { documentID in
+                        model.clearError(.reviewDocument(id))
+                        model.clearError(.exportDocument(id))
+                        router.sheet = .document(id, documentID: documentID)
                     },
                     compareMDM: { candidateID in
                         model.clearError(.resolveMDM(id))

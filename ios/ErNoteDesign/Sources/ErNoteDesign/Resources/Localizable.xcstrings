@@ -2534,6 +2534,39 @@
         }
       }
     },
+    "document.copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "document.copy.clipboard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The full document text is on this phone’s clipboard until %@. It can’t be pasted on another device."
+          }
+        }
+      }
+    },
+    "document.copy.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document copied"
+          }
+        }
+      }
+    },
     "document.job.arriving" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2567,6 +2600,17 @@
         }
       }
     },
+    "document.missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This document is no longer on this phone."
+          }
+        }
+      }
+    },
     "document.note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2574,6 +2618,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note"
+          }
+        }
+      }
+    },
+    "document.outdated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note changed after this document was made, so it can’t be copied or shared."
+          }
+        }
+      }
+    },
+    "document.reader.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Document"
+          }
+        }
+      }
+    },
+    "document.reader.unchanged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a separate document. The note is unchanged."
+          }
+        }
+      }
+    },
+    "document.review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as reviewed"
+          }
+        }
+      }
+    },
+    "document.review.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document reviewed. It can be copied or shared."
+          }
+        }
+      }
+    },
+    "document.review.first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the document and mark it as reviewed first."
           }
         }
       }
@@ -2650,7 +2760,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Made by a saved prompt and not reviewed. They are not part of the note."
+            "value" : "Made by saved prompts. They are not part of the note."
           }
         }
       }
@@ -2662,6 +2772,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prompt version %1$lld · note version %2$lld"
+          }
+        }
+      }
+    },
+    "document.state.copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied %@"
+          }
+        }
+      }
+    },
+    "document.state.reviewed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviewed %@"
+          }
+        }
+      }
+    },
+    "document.state.shared" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared %@"
+          }
+        }
+      }
+    },
+    "document.state.unreviewed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not reviewed"
           }
         }
       }
