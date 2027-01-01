@@ -3203,13 +3203,18 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Templates and saved prompts"].waitForExistence(timeout: 5))
     }
 
-    /// Types into one of the editor's fields and leaves the keyboard settled under the dock.
     @MainActor
-    private func type(_ text: String, into field: String, _ app: XCUIApplication, dock: String) {
-        let element = app.descendants(matching: .any).matching(
+    private func editorField(_ field: String, _ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", field,
                         XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue)
         ).firstMatch
+    }
+
+    /// Types into one of the editor's fields and leaves the keyboard settled under the dock.
+    @MainActor
+    private func type(_ text: String, into field: String, _ app: XCUIApplication, dock: String) {
+        let element = editorField(field, app)
         XCTAssertTrue(element.waitForExistence(timeout: 5), field)
         // The end of the field, so typing goes after what is there.
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.85)).tap()
@@ -3302,6 +3307,50 @@ final class ShellTests: XCTestCase {
         captureBoard("Templates and prompts, saved")
         goBack(app)
         XCTAssertTrue(app.buttons["settingsDefinitions"].label.contains("2 section templates · 1 saved prompt"))
+    }
+
+    /// Path F: reopen the same isolated Rust store and read both versions of the default.
+    @MainActor
+    func testPathFDefaultTemplateAndHistorySurviveRelaunch() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteTestCore", "-ErNoteTestCoreStore", UUID().uuidString, "-appearancePreference", "light"
+        ]
+        app.launch()
+        openDefinitions(app)
+        app.buttons["Add template"].tap()
+        let makeDefault = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Default'")).firstMatch
+        XCTAssertTrue(makeDefault.waitForExistence(timeout: 5))
+        revealInSheet(makeDefault, app)
+        makeDefault.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertEqual(makeDefault.value as? String, "1")
+        type("Concise HPI", into: "Name", app, dock: "Save")
+        type("Use short sentences", into: "Instructions", app, dock: "Save")
+        app.buttons["Save"].tap()
+
+        let template = app.buttons["definition.templates"].firstMatch
+        XCTAssertTrue(template.waitForExistence(timeout: 5))
+        XCTAssertEqual(template.label, "Concise HPI, HPI · Version 1 · Default")
+        template.tap()
+        type(" throughout", into: "Instructions", app, dock: "Save as version 2")
+        app.buttons["Save as version 2"].tap()
+        let saved = "Concise HPI, HPI · Version 2 · Default"
+        XCTAssertTrue(template.wait(for: \.label, toEqual: saved, timeout: 5), template.label)
+
+        app.terminate()
+        app.launch()
+        openDefinitions(app)
+        XCTAssertTrue(template.wait(for: \.label, toEqual: saved, timeout: 5), template.label)
+        template.tap()
+        let first = app.buttons["definitionVersion.1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(editorField("Instructions", app).value as? String, "Use short sentences throughout")
+        XCTAssertTrue(app.buttons["definitionVersion.2"].label.contains("Current"))
+        revealInSheet(first, app)
+        captureBoard("Path F versions after relaunch")
+        first.tap()
+        XCTAssertTrue(app.navigationBars["Version 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Use short sentences"].exists)
     }
 
     /// The strip sits under the sheet's bar, so Cancel stays in reach, and following it asks
@@ -3437,12 +3486,17 @@ final class ShellTests: XCTestCase {
     @MainActor
     private func openPrompts(_ fixture: String, _ appearance: String, size: String? = nil) -> XCUIApplication {
         let app = openHallTwoNote(fixture, appearance, size: size)
+        showPrompts(app, capture: "Run a saved prompt, \(fixture), \(appearance), \(size ?? "default")")
+        return app
+    }
+
+    @MainActor
+    private func showPrompts(_ app: XCUIApplication, capture: String) {
         let run = app.buttons["Run a saved prompt"]
         center(run, app)
-        captureBoard("Run a saved prompt, \(fixture), \(appearance), \(size ?? "default")")
+        captureBoard(capture)
         run.tap()
         XCTAssertTrue(app.navigationBars["Hall 2 · Run a prompt"].waitForExistence(timeout: 5))
-        return app
     }
 
     @MainActor
@@ -3618,6 +3672,60 @@ final class ShellTests: XCTestCase {
         XCTAssertFalse(element(app, containing: "Document copied").exists, "an earlier copy is not reported as this one")
     }
 
+    /// Read every paragraph in export order, excluding the sheet's header and recording clock.
+    @MainActor
+    private func signedNoteText(_ app: XCUIApplication) -> String {
+        app.buttons["Copy note"].tap()
+        let sheet = app.navigationBars["Hall 2 · Signed note"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        let paragraphs = app.staticTexts.matching(identifier: "documentParagraph")
+        XCTAssertTrue(paragraphs.firstMatch.waitForExistence(timeout: 5))
+        let text = paragraphs.allElementsBoundByIndex.map(\.label).joined(separator: "\n\n")
+        XCTAssertTrue(text.hasPrefix("ED PROVIDER NOTE\n\n"))
+        XCTAssertTrue(text.contains("Medical Decision Making:\nSynthetic decision making draft."))
+        XCTAssertTrue(text.contains("All content reviewed and approved by signing provider."))
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        return text
+    }
+
+    /// Path G: run Discharge instructions again and export the new document, leaving the
+    /// earlier document unreviewed and the complete signed note unchanged.
+    @MainActor
+    func testPathGExportingDischargeInstructionsLeavesTheSignedNoteUnchanged() {
+        let app = openHallTwoNote("derivedDocumentReady", "light")
+        let before = signedNoteText(app)
+        showPrompts(app, capture: "Path G before running Discharge instructions")
+        let discharge = promptChoice("Discharge instructions", app)
+        discharge.tap()
+        XCTAssertTrue(discharge.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        app.buttons["Run prompt"].tap()
+
+        // The fixture already has one finished run. The newest row comes first.
+        let documents = app.buttons.matching(identifier: "derivedDocument")
+        let earlier = documents.element(boundBy: 1)
+        XCTAssertTrue(earlier.waitForExistence(timeout: 10))
+        let latest = documents.firstMatch
+        XCTAssertTrue(latest.label.hasPrefix("Discharge instructions, Not reviewed"))
+        center(latest, app)
+        latest.tap()
+        let sheet = app.navigationBars["Hall 2 · Document"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Rest today.").exists)
+        let copy = sheetDockButton("Copy", app)
+        XCTAssertFalse(copy.isEnabled)
+        app.buttons["Mark as reviewed"].tap()
+        XCTAssertTrue(copy.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        copy.tap()
+        XCTAssertTrue(element(app, containing: "Document copied").waitForExistence(timeout: 5))
+        sheet.buttons["Done"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(latest.label.hasPrefix("Discharge instructions, Copied "))
+        XCTAssertTrue(earlier.label.hasPrefix("Discharge instructions, Not reviewed"))
+        captureBoard("Path G new document copied")
+        XCTAssertEqual(signedNoteText(app), before)
+    }
+
     /// Closing the share sheet without sharing is not an export.
     @MainActor
     func testAClosedShareSheetIsNotAShare() {
@@ -3661,7 +3769,10 @@ final class ShellTests: XCTestCase {
         review.tap()
         XCTAssertTrue(copy.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         copy.tap()
-        XCTAssertTrue(element(app, containing: "Document copied").waitForExistence(timeout: 5))
+        let receipt = element(app, containing: "Document copied")
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        XCTAssertTrue(receipt.isHittable)
+        XCTAssertLessThanOrEqual(receipt.frame.maxY, copy.frame.minY)
         captureBoard("Document copied accessibility 5")
     }
 

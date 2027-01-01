@@ -320,6 +320,7 @@ Functional design began in Part 0. Finish the shared screens while replacing ada
 ### Step 6 — Watch and lock-screen interactions
 
 Use the [Step 6 implementation guide](../phase5-step6-implementation-steps.md) for agent tasks, test commands and separate 6A and 6B acceptance records.
+Complete the [Step 7 phone generation loop](../phase5-step7-implementation-steps.md) before integrating the watch controls.
 
 **6A required, and part of the shift build:** patient list and explicit phone-recorder controls, visible mode/consent eligibility, pending vs acknowledged state, command deduplication/stale-command handling, Live Activity and limited lock-screen patient information. Honor consent and app-lock boundaries on every surface.
 
@@ -328,6 +329,9 @@ Use the [Step 6 implementation guide](../phase5-step6-implementation-steps.md) f
 **6B feasibility required; shipping conditional:** implement the bounded watch-mic spike described in D7. Record device/OS, battery, quality, wrist-down/interruption and transfer evidence plus a ship/defer decision. If shipped, require durable deduplicated phone import, source handoff, consent enforcement and full retention tests. Phone/watch remote-control acceptance does not imply watch-mic acceptance.
 
 ### Step 7 — Generation, customization and reviewed result updates
+
+Start with the [Step 7 implementation guide](../phase5-step7-implementation-steps.md).
+It splits the existing MDM hookup from the new generation contracts and defines the local phone gate before Step 6.
 
 **7A existing contract:** wire asynchronous MDM and event down-sync. Test two ambient/solo segments separated by pause/wait, objective data and disposition → merged HPI → MDM → review/sign/export. Require generated content to be durable before phase advancement; job completion alone is insufficient.
 

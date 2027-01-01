@@ -26,6 +26,7 @@ public struct DocumentReader: View {
                         .typeRole(.prose)
                         .foregroundStyle(Palette.Ink.primary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("documentParagraph")
                 }
             }
         }

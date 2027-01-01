@@ -1491,15 +1491,14 @@ the document reader from 5.7. Almost nothing new is built.
   - With no saved prompts, the sheet leads to the prompt editor.
   - **Fixture-driven until Step 7B.** `runPrompt` and `derivedDocuments` are Swift only. On the real
     core the button is disabled and says "Saved prompts can't run in this build."
-  - The card shows the whole text until 5.8.5 adds the reader.
   - New fixture: `derivedDocumentFailed`. `derivedDocumentReady` now runs a prompt to the end.
   - **Tests.** 106 app unit (1 skipped), 4 fixture and 14 design tests passed. 17 targeted UI
     tests passed across iPhone 17 and 18 Pro Simulators, including the largest text size. The sheet's
     audit passed in both appearances without a recording strip, whose text size and clipping are the
     open 5.10.2 item. The document cards were audited for contrast only. The Release build passed.
     Full regression deferred to the 5.8 gate.
-- [ ] **5.8.5 — Derived document.** *Built; final Simulator checks open, see Tests.* A finished
-  document on Note is a row: **Not reviewed**, **Reviewed**, **Copied** or **Shared** with the time,
+- [x] **5.8.5 — Derived document.** Each finished document on Note shows its status
+  (**Not reviewed**, **Reviewed**, **Copied** or **Shared**) with the time when available,
   then its versions. It opens DocumentReader in a sheet headed by the prompt, its version and the
   note version, with the fixed line "This is a separate document. The note is unchanged."
   - **Decided: review comes first.** **Mark as reviewed** follows the text. **Copy** and **Share** are
@@ -1509,17 +1508,17 @@ the document reader from 5.7. Almost nothing new is built.
   - If the note is reopened or changes, the document can be read but not reviewed, copied or shared.
   - **Fixture-driven until Step 7B**, which must store the review and export with the document.
     `closeoutComplete` now has a finished document.
-  - **Tests.** 99 app unit tests (1 skipped) passed on iPhone 17 Simulator before the last layout
-    fixes, and so did 5 of 8 targeted UI tests. The two reader audits and the largest-size test
-    failed. The fixes for them compile, as does the Release build, but have not been run: the App
-    Store updated Xcode to 27.3 mid-run, and its Simulator components are not installed. **Open:**
-    rerun the unit tests, the reader audits, the largest size and the other affected UI tests; run
-    the design and fixture tests. Full regression deferred to the 5.8 gate.
-- [ ] **5.8.6 — Tests** (Claude). UI tests for **path F** (template persists across a relaunch,
-  on the real core) and **path G** (separate artifact export, on fixtures, asserting the note
-  text is identical before and after).
+  - Review and export labels wrap. At accessibility sizes, copying scrolls to the receipt
+    so the confirmation stays visible above the dock.
+- [x] **5.8.6 — Tests.** Path F relaunches the real core and checks the default HPI template,
+  its edited instructions and the original version. Path G runs **Discharge instructions** on
+  fixtures, reviews and copies the new document, then compares the full signed note before
+  and after. The earlier document stays unreviewed.
 
-**Gate.** Paths F and G pass. A saved template keeps its version history across relaunch.
+**Gate passed (2026-12-31).** Paths F and G passed on iPhone 17 Simulator, iOS 27.2, with
+synthetic data. All 16 affected UI tests passed including reruns, both reader audits and the
+largest text size. Unit tests passed across Rust (46), the app including fixtures (268, 8 skipped)
+and design (54, 2 skipped). The 40 focused tests passed again after the reader changes.
 
 ### Substep 5.9 — Sign-in and account scope
 

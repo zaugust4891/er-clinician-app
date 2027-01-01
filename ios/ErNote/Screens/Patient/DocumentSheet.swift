@@ -5,12 +5,13 @@ import SwiftUI
 /// One separate document made by a saved prompt (5.8.5): what it came from, its exact text, then
 /// its own review. Copy and Share wait for that review, as the note's wait for a signature.
 struct DocumentSheet: View {
-    private enum Anchor { case top }
+    private enum Anchor { case top, receipt }
 
     @ObservedObject var model: WorkspaceModel
     let patientID: UUID
     let documentID: UUID
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// When iOS clears the copy made here. Nil until one is made.
     @State private var clipboardExpiry: Date?
     @State private var sharing = false
@@ -21,7 +22,7 @@ struct DocumentSheet: View {
         ScrollViewReader { scroll in
             SheetScaffold(
                 title: row.map { Copy.Document.readerTitle($0.label) } ?? Copy.Document.title,
-                dock: reader.notice == nil ? dock(reader, scroll) : nil,
+                dock: reader.notice == nil ? dock(reader) : nil,
                 close: .done,
                 onCancel: { dismiss() }, banner: { LiveStrip(model: model) }
             ) {
@@ -39,6 +40,7 @@ struct DocumentSheet: View {
                         title: Copy.Document.copyDone,
                         clipboard: Copy.Document.clipboard(until: clipboardExpiry.formatted(date: .omitted, time: .shortened))
                     )
+                    .id(Anchor.receipt)
                 }
                 ActionErrors(model: model, actions: [.exportDocument(patientID)])
                 if let text = reader.document?.text { DocumentReader(text) }
@@ -49,6 +51,10 @@ struct DocumentSheet: View {
                         Task { await model.reviewDocument(documentID, for: patientID) }
                     }
                 }
+            }
+            .onChange(of: clipboardExpiry) {
+                // At accessibility sizes the header alone can fill the visible sheet.
+                scroll.scrollTo(typeSize.isAccessibilitySize ? Anchor.receipt : Anchor.top, anchor: .top)
             }
         }
         .onChange(of: reader.isReviewed) { _, reviewed in
@@ -94,12 +100,15 @@ struct DocumentSheet: View {
     private func states(_ document: DocumentPresentation) -> some View {
         VStack(alignment: .leading, spacing: Metrics.Space.sm) {
             ForEach([document.review, document.export].compactMap { $0 }, id: \.title) { state in
-                Badge(state.title, symbol: state.symbol, tone: state.tone)
+                Label { Text(state.title) } icon: { state.symbol.image }
+                    .typeRole(.headline)
+                    .foregroundStyle(state.tone.text)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func dock(_ reader: DocumentReaderPresentation, _ scroll: ScrollViewProxy) -> ActionDock {
+    private func dock(_ reader: DocumentReaderPresentation) -> ActionDock {
         let text = reader.exportText
         let block = text == nil ? Copy.Document.reviewFirst : nil
         return ActionDock(
@@ -107,7 +116,6 @@ struct DocumentSheet: View {
                 guard let text else { return }
                 // The receipt is about the clipboard, so it stays even if recording the copy fails.
                 clipboardExpiry = NoteClipboard.copy(text)
-                scroll.scrollTo(Anchor.top, anchor: .top)
                 AccessibilityNotification.Announcement(Copy.Document.copyDone + ". " + Copy.Export.notSent).post()
                 Task { await model.recordExport(.copied, of: documentID, for: patientID) }
             },

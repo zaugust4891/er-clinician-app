@@ -10,7 +10,7 @@ haptic. A locked iPhone shows limited, fresh recorder status.
 **6B must be evaluated.** Prove or defer recording on the watch itself. Keep this work out of
 the 6A release path. A documented deferral with hardware evidence is a valid outcome.
 
-## How to run one task
+## Working in a Claude or Codex thread
 
 Start at **S0**. For a later task, read the [shared contract](#shared-contract), the selected section and
 its prerequisite records. Follow [Phase 5 D7](phase5/phase5.md#d7--watch-controls-first-microphone-capture-gets-a-separate-gate)
@@ -38,30 +38,17 @@ and previews can use the existing Step 5 phone workflows. No AWS deployment, new
 polling, EMR integration or real provider key is needed. Keep progressing on phone work
 when paired devices are unavailable.
 
-**Agent handoff.** Take one task at a time. Check `git status --short` and re-read the
-named files at the current HEAD. Preserve unrelated edits. New names below are proposals.
-Run the relevant [checks](#verification-commands) and report changed paths, test results,
-skips, limitations and the next runnable ID. For partial work record the blocker and next
-test under a progress note. Only after the task passes, append a heading of the form
-`## Implementation record — S0` with the actual ID and evidence. The runner counts that
-heading as complete.
+From the repository, paste this prompt into a Claude or Codex thread. Replace S0 with
+the task you want to run or resume.
 
-For a fresh agent session, replace the ID in this prompt.
+> Implement S0 in `docs/planning/phase5-step6-implementation-steps.md`. Read the shared
+> contract and prerequisite records first. Inspect the current working tree and build on
+> any work already there. Use synthetic data. Run the relevant verification commands.
+> Record what passed, what is still open and the next task ID.
 
-> Implement only S2 in `docs/planning/phase5-step6-implementation-steps.md`. Read the
-> shared contract and prerequisite records first. Use synthetic data. Run the relevant
-> verification commands. Report evidence, remaining blockers and the next runnable task.
-
-This file lives directly under `docs/planning/` for [guide discovery](../../scripts/substep_crew_lib/guides.py).
-Preview a single task from the repo root without starting an implementation run.
-
-```bash
-python3 scripts/substep_crew.py --phase 5 --step 6 --substep S0 --dry-run
-```
-
-The [runner](../substep-crew-code-tour.md) passes one numbered section to the agent.
-Its automatic checks omit Xcode. Use a Mac with command access for bindings, Swift builds
-and tests. A dry run, a clean diff or a Simulator build cannot close a physical gate.
+At the end of the task, update the [implementation records](#implementation-records)
+with changed paths, test commands and results. If a check needs Xcode or paired hardware,
+record the missing evidence and the next test so another thread can resume.
 
 ## Shared contract
 
@@ -505,5 +492,6 @@ observed effect | reply outcome | haptic observed | elapsed ms | pass/fail | evi
 
 ## Implementation records
 
-Append completed task records below. Keep physical results in the operations record and
-link to them here. Code completion alone leaves both hardware gates pending.
+For each task, record its ID and status here. Include any remaining checks if the task
+is in progress. Keep physical results in the operations record and link to them here.
+Both hardware gates stay pending until the paired-device checks pass.
