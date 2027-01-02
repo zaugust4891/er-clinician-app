@@ -8,6 +8,7 @@ struct SettingsPresentation {
     struct Account: Equatable {
         let title: String
         let message: String
+        var needsSignIn = false
     }
 
     let account: Account
@@ -24,9 +25,9 @@ struct SettingsPresentation {
     ///   - mode: The Debug build's mode. Nil in a Release build.
     init(
         _ snapshot: DeviceSnapshot, availability: ServiceAvailability, capabilities: DeviceCapabilities,
-        version: String, mode: String? = nil, now: Date = .now
+        session: AccountSession.State = .unavailable, version: String, mode: String? = nil, now: Date = .now
     ) {
-        account = Self.account(availability, capabilities)
+        account = Self.account(session) ?? Self.accountWithoutSignIn(availability, capabilities)
         let sync = SyncSummary(snapshot, now: now)
         syncSymbol = sync.symbol
         syncDetail = sync.banner?.title ?? sync.statement
@@ -48,9 +49,22 @@ struct SettingsPresentation {
         return "\(version) (\(build))"
     }
 
-    /// Sign-in arrives in 5.9. Until then only a Debug build can reach a server, and a preview
-    /// reports every capability, so neither may read as a signed-in account.
-    private static func account(_ availability: ServiceAvailability, _ capabilities: DeviceCapabilities) -> Account {
+    /// Nil when nobody is known.
+    private static func account(_ session: AccountSession.State) -> Account? {
+        switch session {
+        case .unavailable, .signedOut: nil
+        case .signedIn(let name): Account(title: name, message: Copy.Settings.signedIn)
+        case .expired(let name): Account(title: name, message: Copy.Settings.expired, needsSignIn: true)
+        case .disabled(let name):
+            Account(title: name, message: Copy.SignIn.disabledTitle + ". " + Copy.SignIn.disabledMessage, needsSignIn: true)
+        }
+    }
+
+    /// Without sign-in only a Debug build can reach a server, and a preview reports every
+    /// capability, so neither may read as a signed-in account.
+    private static func accountWithoutSignIn(
+        _ availability: ServiceAvailability, _ capabilities: DeviceCapabilities
+    ) -> Account {
         #if DEBUG
         if availability == .syntheticPreview {
             return Account(title: "Synthetic preview", message: "No account. Changes are lost when the app closes.")

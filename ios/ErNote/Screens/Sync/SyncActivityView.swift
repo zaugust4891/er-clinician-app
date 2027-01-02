@@ -6,6 +6,8 @@ import SwiftUI
 /// Anything that needs the clinician comes first and links to where it is resolved.
 struct SyncActivityView: View {
     @ObservedObject var model: WorkspaceModel
+    /// Only while signing in would help and this build can.
+    var signIn: (() -> Void)?
     let open: (Router.Route) -> Void
 
     var body: some View {
@@ -14,7 +16,8 @@ struct SyncActivityView: View {
         )
         ScreenScaffold(title: Copy.Sync.Activity.title, dock: sync.offersSync ? dock(sync) : nil) {
             ActionErrors(model: model, actions: [.sync])
-            StatusBanner(sync.notice.kind, title: sync.notice.title, message: sync.notice.message)
+            StatusBanner(sync.notice.kind, title: sync.notice.title, message: sync.notice.message,
+                         primaryAction: signIn.map { .init(Copy.SignIn.action, action: $0) })
                 .accessibilityIdentifier("syncNotice")
             if !sync.held.isEmpty {
                 section(Copy.Sync.Activity.held) {

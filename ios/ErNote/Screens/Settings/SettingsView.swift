@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: WorkspaceModel
     let router: Router
+    var session = AccountSession.State.unavailable
 
     private struct Link: Identifiable {
         /// Also the row's accessibility identifier.
@@ -27,7 +28,7 @@ struct SettingsView: View {
     var body: some View {
         let settings = SettingsPresentation(
             model.snapshot, availability: model.availability, capabilities: model.capabilities,
-            version: SettingsPresentation.version(Bundle.main.infoDictionary), mode: mode
+            session: session, version: SettingsPresentation.version(Bundle.main.infoDictionary), mode: mode
         )
         ScreenScaffold(title: Copy.Settings.title) {
             section(Copy.Settings.account) {
@@ -38,6 +39,9 @@ struct SettingsView: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("settingsAccount")
+                }
+                if settings.account.needsSignIn {
+                    ActionButton(Copy.SignIn.action, kind: .secondary) { router.sheet = .signIn }
                 }
             }
             links([

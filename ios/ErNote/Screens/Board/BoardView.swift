@@ -5,6 +5,7 @@ import ErNoteDesign
 struct BoardView: View {
     @ObservedObject var model: WorkspaceModel
     @ObservedObject var router: Router
+    var needsSignIn = false
     @Environment(\.dynamicTypeSize) private var size
 
     private func dock(_ board: BoardPresentation) -> ActionDock {
@@ -102,8 +103,11 @@ struct BoardView: View {
 
     private func action(for banner: SyncSummary.Banner, _ sync: SyncSummary) -> StatusBanner.Action? {
         if banner.canRetry { return .init(Copy.Common.tryAgain) { Task { await model.synchronize() } } }
-        guard sync.pill == .conflict else { return nil }
-        return .init(Copy.Sync.review) { router.path.append(.sync) }
+        switch sync.pill {
+        case .conflict: return .init(Copy.Sync.review) { router.path.append(.sync) }
+        case .signIn where needsSignIn: return .init(Copy.SignIn.action) { router.sheet = .signIn }
+        default: return nil
+        }
     }
 
     private func syncSlot(_ sync: SyncSummary) -> some View {

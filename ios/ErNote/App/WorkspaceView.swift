@@ -4,13 +4,15 @@ import ErNoteKit
 
 struct WorkspaceView: View {
     @ObservedObject var model: WorkspaceModel
+    @ObservedObject var session: AccountSession
     @StateObject private var router: Router
     #if DEBUG
     @StateObject private var connection = DevelopmentConnection()
     #endif
 
-    init(model: WorkspaceModel) {
+    init(model: WorkspaceModel, session: AccountSession? = nil) {
         self.model = model
+        self.session = session ?? AccountSession()
         #if DEBUG
         if model.availability == .syntheticPreview, model.snapshot.shiftID != nil,
            ProcessInfo.processInfo.arguments.contains("-ErNoteOpenCloseout") {
@@ -29,7 +31,7 @@ struct WorkspaceView: View {
                         .padding(Metrics.gutter)
                         .accessibilityIdentifier("storageBootstrapError")
                 } else if model.loaded {
-                    BoardView(model: model, router: router)
+                    BoardView(model: model, router: router, needsSignIn: session.state.needsSignIn)
                 } else if let error = model.errors[.load] {
                     StatusBanner(.critical, title: error, primaryAction: .init(Copy.Common.tryAgain) {
                         Task { await model.load() }
@@ -58,9 +60,15 @@ struct WorkspaceView: View {
                let interrupted = model.snapshot.patients.first(where: { $0.recorder == .interrupted }) {
                 router.showRecorder(interrupted.id)
             }
+            observeSync()
+            remindToSignIn()
         }
-        .sheet(item: $router.sheet) { sheet in
+        .onChange(of: session.state.needsSignIn) { remindToSignIn() }
+        .onChange(of: model.snapshot.sync) { observeSync() }
+        .sheet(item: $router.sheet, onDismiss: remindToSignIn) { sheet in
             switch sheet {
+            case .signIn:
+                SignInSheet(session: session, model: model) { router.sheet = nil }
             case .addPatient:
                 AddPatientSheet(
                     liveStrip: LiveStrip(model: model),
@@ -121,13 +129,25 @@ struct WorkspaceView: View {
             }
         }
         #if DEBUG
-        .fullScreenCover(item: $router.cover) { _ in
+        .fullScreenCover(item: $router.cover, onDismiss: remindToSignIn) { _ in
             ComponentGallery(onClose: { router.cover = nil })
                 .safeAreaInset(edge: .top, spacing: 0) { LiveStrip(model: model) }
         }
         #endif
         .overlay { privacyCover }
         .environment(\.recorderRouter, router)
+    }
+
+    /// Only what the opened store says. Before that the snapshot is a placeholder.
+    private func observeSync() {
+        if model.loaded { session.observe(model.snapshot.sync) }
+    }
+
+    /// Once per expiry, and never in place of a sheet that may hold typed text.
+    private func remindToSignIn() {
+        guard session.state.needsSignIn, !session.reminded, model.loaded,
+              router.sheet == nil, router.cover == nil else { return }
+        router.sheet = .signIn
     }
 
     // Step 9 owns the scene privacy cover.
@@ -194,13 +214,17 @@ struct WorkspaceView: View {
                 showRecorder: { router.showRecorder(id) }
             )
         case .settings:
-            SettingsView(model: model, router: router)
+            SettingsView(model: model, router: router, session: session.state)
         case .preferences:
             PreferencesView(model: model, router: router)
         case .closeout:
             CloseoutView(model: model)
         case .sync:
-            SyncActivityView(model: model) { router.path.append($0) }
+            SyncActivityView(
+                model: model,
+                signIn: session.state.needsSignIn && model.snapshot.sync.status == "authentication"
+                    ? { router.sheet = .signIn } : nil
+            ) { router.path.append($0) }
         case .heldChanges(let id):
             HeldChangesView(model: model, patientID: id)
         #if DEBUG

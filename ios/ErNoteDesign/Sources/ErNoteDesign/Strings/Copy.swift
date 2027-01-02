@@ -72,10 +72,24 @@ public enum Copy {
         case syncActivityWaitRecording = "sync.activity.wait_recording"
         case syncActivityWaitUntil = "sync.activity.wait_until"
 
+        case signInAction = "sign_in.action"
+        case signInHelp = "sign_in.help"
+        case signInUsername = "sign_in.username"
+        case signInPassword = "sign_in.password"
+        case signInExpiredTitle = "sign_in.expired.title"
+        case signInDisabledTitle = "sign_in.disabled.title"
+        case signInDisabledMessage = "sign_in.disabled.message"
+        case signInFactWorks = "sign_in.fact.works"
+        case signInTagWaits = "sign_in.tag.waits"
+        case signInFactWaiting = "sign_in.fact.waiting"
+        case signInKeepOffline = "sign_in.keep_offline"
+
         case settingsTitle = "settings.title"
         case settingsAccount = "settings.account"
         case settingsAccountSignedOut = "settings.account.signed_out"
         case settingsAccountSignedOutMessage = "settings.account.signed_out.message"
+        case settingsAccountSignedIn = "settings.account.signed_in"
+        case settingsAccountExpired = "settings.account.expired"
         case settingsDefinitions = "settings.definitions"
         case settingsDefinitionsTemplates = "settings.definitions.templates"
         case settingsDefinitionsPrompts = "settings.definitions.prompts"
@@ -174,6 +188,8 @@ public enum Copy {
         case failureProtectedStorage = "failure.protected_storage"
         case failureHeldChange = "failure.held_change"
         case failureChangeNotHeld = "failure.change_not_held"
+        case failureSignInRejected = "failure.sign_in_rejected"
+        case failureSignInUnreachable = "failure.sign_in_unreachable"
 
         case recorderMicrophoneUnavailable = "recorder.microphone_unavailable"
         case recorderNotInBuild = "recorder.not_in_build"
@@ -870,12 +886,31 @@ public enum Copy {
         }
     }
 
+    /// The sign-in screen and the sheet over an open workspace (5.9.1).
+    public enum SignIn {
+        /// The title and the action.
+        public static var action: String { Copy.text(.signInAction) }
+        public static var help: String { Copy.text(.signInHelp) }
+        public static var username: String { Copy.text(.signInUsername) }
+        public static var password: String { Copy.text(.signInPassword) }
+        public static var expiredTitle: String { Copy.text(.signInExpiredTitle) }
+        public static var disabledTitle: String { Copy.text(.signInDisabledTitle) }
+        public static var disabledMessage: String { Copy.text(.signInDisabledMessage) }
+        public static var works: String { Copy.text(.signInFactWorks) }
+        /// The tag beside `waiting`.
+        public static var waits: String { Copy.text(.signInTagWaits) }
+        public static var waiting: String { Copy.text(.signInFactWaiting) }
+        public static var keepOffline: String { Copy.text(.signInKeepOffline) }
+    }
+
     /// The Settings screen (5.8.1).
     public enum Settings {
         public static var title: String { Copy.text(.settingsTitle) }
         public static var account: String { Copy.text(.settingsAccount) }
         public static var signedOut: String { Copy.text(.settingsAccountSignedOut) }
         public static var signedOutMessage: String { Copy.text(.settingsAccountSignedOutMessage) }
+        public static var signedIn: String { Copy.text(.settingsAccountSignedIn) }
+        public static var expired: String { Copy.text(.settingsAccountExpired) }
         /// The row and the title of the screen it opens.
         public static var definitions: String { Copy.text(.settingsDefinitions) }
         /// "2 section templates · 1 saved prompt", without the kind that has none.
@@ -1014,7 +1049,7 @@ public enum Copy {
     /// What went wrong and what to do next. Never a raw backend error.
     public enum Failure: CaseIterable, Sendable {
         case microphoneOff, storageLow, conflict, recovery, scope, busy, invalidInput, storage
-        case generic, noteSave, protectedStorage, heldChange, changeNotHeld
+        case generic, noteSave, protectedStorage, heldChange, changeNotHeld, signInRejected, signInUnreachable
 
         public var message: String {
             switch self {
@@ -1031,6 +1066,8 @@ public enum Copy {
             case .protectedStorage: Copy.text(.failureProtectedStorage)
             case .heldChange: Copy.text(.failureHeldChange)
             case .changeNotHeld: Copy.text(.failureChangeNotHeld)
+            case .signInRejected: Copy.text(.failureSignInRejected)
+            case .signInUnreachable: Copy.text(.failureSignInUnreachable)
             }
         }
     }

@@ -18,6 +18,8 @@ final class Router: ObservableObject {
     }
     enum Sheet: Identifiable, Equatable {
         case addPatient, switchPatient
+        /// Over whatever is open, when the session expired or the account was turned off.
+        case signIn
         /// That visit's consent and mode, over their chart.
         case consent(UUID), clinicalEntry(UUID, editing: ContextItem? = nil)
         case disposition(UUID)
@@ -32,6 +34,7 @@ final class Router: ObservableObject {
             switch self {
             case .addPatient: "add"
             case .switchPatient: "switch"
+            case .signIn: "sign-in"
             case .consent(let id): "consent-" + id.uuidString
             case let .clinicalEntry(id, item): "clinical-" + id.uuidString + (item?.id.uuidString ?? "")
             case .disposition(let id): "disposition-" + id.uuidString

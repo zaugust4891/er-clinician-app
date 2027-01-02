@@ -11,12 +11,13 @@ final class SettingsPresentationTests: XCTestCase {
 
     private func settings(
         _ snapshot: DeviceSnapshot = DeviceSnapshot(), _ availability: ServiceAvailability = .localCore,
-        sync: Bool = false, mode: String? = nil
+        sync: Bool = false, session: AccountSession.State = .unavailable, mode: String? = nil
     ) -> SettingsPresentation {
         var capabilities = DeviceCapabilities()
         capabilities.sync = sync
         return SettingsPresentation(
-            snapshot, availability: availability, capabilities: capabilities, version: "0.1.0 (1)", mode: mode, now: now
+            snapshot, availability: availability, capabilities: capabilities, session: session,
+            version: "0.1.0 (1)", mode: mode, now: now
         )
     }
 
@@ -28,6 +29,16 @@ final class SettingsPresentationTests: XCTestCase {
         XCTAssertEqual(settings(DeviceSnapshot(), .coreUnavailable, sync: true).account.title, Copy.Settings.signedOut)
         XCTAssertTrue(settings().canConfigureConnection)
         XCTAssertFalse(settings(DeviceSnapshot(), .syntheticPreview).canConfigureConnection)
+    }
+
+    func testAKnownAccountIsNamedAndOffersSignInOnlyWhenItWouldHelp() {
+        let signedIn = settings(session: .signedIn(username: "synthetic-a")).account
+        XCTAssertEqual(signedIn, .init(title: "synthetic-a", message: Copy.Settings.signedIn))
+        for state in [AccountSession.State.expired(username: "synthetic-a"), .disabled(username: "synthetic-a")] {
+            XCTAssertEqual(settings(session: state).account.title, "synthetic-a")
+            XCTAssertTrue(settings(session: state).account.needsSignIn)
+        }
+        XCTAssertFalse(settings().account.needsSignIn, "a build without sign-in can't offer it")
     }
 
     func testSyncSaysWhatTheBoardAndSyncScreenSay() {

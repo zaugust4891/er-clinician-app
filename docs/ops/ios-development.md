@@ -28,6 +28,7 @@ scheme or pass the arguments to `xcrun simctl launch` after the bundle ID.
 | `-ErNoteFixture staleDraft` | RM 12's MDM draft is stale. Its Overview leads with four changes since the draft, then the encounters before it. |
 | `-ErNoteFixture savedDefinitions` | No patients. Settings → **Templates and saved prompts** lists six section templates and three prompts. Two templates are for HPI, and MDM has four versions to read and restore. |
 | `-ErNoteFixture derivedDocumentReady` | Hall 2 is signed, with saved prompts and one separate document. Note → **Run a saved prompt** goes through every step to synthetic text. Open a document to review it, then copy or share it. In `derivedDocumentFailed` the earlier request failed, and a new one stays queued. |
+| `-ErNoteSession expired` | With any row above or below: the sign-in sheet over the workspace. `signInNeeded` gives it a queue. `signedOut` and `disabled` show the sign-in screen instead, and `signedIn` names an account in Settings. `expiring` is signed in until the fixture refuses the account after 20 seconds. Password `wrong`, `offline` or `disabled` fails that way; anything else signs in. An unknown state opens nothing. |
 | `-ErNoteTestCore` | A new temporary SQLite database per launch and a synthetic tone through the real recorder. |
 | `-ErNoteTestCore -ErNoteTestCoreStore <UUID>` | The same test core on a named temporary database. Launch again with the same UUID to check that a shift survives a relaunch. Any other name opens nothing. |
 | `-ErNoteDesignGallery index` | The shared component gallery. |

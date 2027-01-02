@@ -200,6 +200,8 @@ struct SyncSummary {
     /// The line under the pill. Nil while the banner carries the same counts.
     let detail: String?
     let audio: String?
+    /// Queued counts and the last successful sync, as the banner gives them.
+    let facts: String
     let banner: Banner?
     /// The state in one sentence, for the Sync and activity screen. Only the pill's words for a
     /// code this build doesn't know.
@@ -214,7 +216,7 @@ struct SyncSummary {
         if sync.queued > 0 { counts.append(Copy.Sync.queued(sync.queued)) }
         if sync.awaitingConfirmation > 0 { counts.append(Copy.Sync.awaitingConfirmation(sync.awaitingConfirmation)) }
         let lastSync = Copy.Sync.lastSuccess(sync.lastSuccessAt, now: now)
-        let facts = (counts + [lastSync]).joined(separator: " · ")
+        facts = (counts + [lastSync]).joined(separator: " · ")
         var note: String?
         var known = true
         switch sync.status {
@@ -234,7 +236,7 @@ struct SyncSummary {
             banner = Banner(title: Copy.Sync.Banner.networkBlockedTitle, message: Copy.Sync.Banner.networkBlockedMessage,
                             detail: facts, canRetry: canSynchronize)
         case "authentication":
-            // Sign-in arrives in 5.9; until then the banner names the step in words.
+            // Another attempt can't help. The board offers Sign in where this build has it.
             (pill, symbol, tone) = (.signIn, .syncNeedsAttention, .caution)
             banner = Banner(title: Copy.Sync.Banner.signInTitle, message: Copy.Sync.Banner.signInMessage,
                             detail: facts, canRetry: false)

@@ -3458,6 +3458,28 @@
         }
       }
     },
+    "failure.sign_in_rejected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The username or password is not correct. Try again, or ask your administrator to reset the password."
+          }
+        }
+      }
+    },
+    "failure.sign_in_unreachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in service can't be reached. Check the connection and try again."
+          }
+        }
+      }
+    },
     "failure.storage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5321,6 +5343,28 @@
         }
       }
     },
+    "settings.account.expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session expired. Sign in to resume syncing."
+          }
+        }
+      }
+    },
+    "settings.account.signed_in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in on this phone."
+          }
+        }
+      }
+    },
     "settings.account.signed_out" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5660,6 +5704,127 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "What works now"
+          }
+        }
+      }
+    },
+    "sign_in.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        }
+      }
+    },
+    "sign_in.disabled.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask your administrator to turn it back on, then sign in again."
+          }
+        }
+      }
+    },
+    "sign_in.disabled.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account is turned off"
+          }
+        }
+      }
+    },
+    "sign_in.expired.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your session expired"
+          }
+        }
+      }
+    },
+    "sign_in.fact.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcripts, MDM drafts and sync, until you sign in."
+          }
+        }
+      }
+    },
+    "sign_in.fact.works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording, charting, reading and signing notes."
+          }
+        }
+      }
+    },
+    "sign_in.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your administrator creates accounts and resets passwords."
+          }
+        }
+      }
+    },
+    "sign_in.keep_offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep working offline"
+          }
+        }
+      }
+    },
+    "sign_in.password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        }
+      }
+    },
+    "sign_in.tag.waits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waits"
+          }
+        }
+      }
+    },
+    "sign_in.username" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username"
           }
         }
       }

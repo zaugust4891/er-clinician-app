@@ -429,6 +429,16 @@ public final class FixtureDeviceService: DeviceService {
         snapshot.selectedPatientID = nil
     }
 
+    /// What the core reports when the server refuses the account, and once it accepts a new token:
+    /// then the queue waits for the next round.
+    public func answerAccount(accepted: Bool) {
+        if !accepted {
+            snapshot.sync.status = "authentication"
+        } else if snapshot.sync.status == "authentication" {
+            snapshot.sync.status = "pending"
+        }
+    }
+
     private func pauseCurrent(reason: String? = nil, at: Int64? = nil) {
         // Like the core, pausing again finishes a stop that did not complete.
         guard let i = snapshot.patients.firstIndex(where: { $0.recorder == .recording || $0.recorder == .pendingStop })

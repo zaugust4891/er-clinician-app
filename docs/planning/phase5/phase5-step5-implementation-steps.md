@@ -1446,7 +1446,7 @@ the document reader from 5.7. Almost nothing new is built.
   switches. **Shift options** now holds only shift actions and shows only while a shift is open.
   - Debug builds add **Development connection**, **Component gallery** and a new **Diagnostics**
     screen: codes, counts and shortened IDs, never clinical text or a token.
-  - The account reads **Not signed in** until 5.9.
+  - The account reads **Not signed in** in a build without sign-in (5.9.1).
   - **Open: the appearance override.** 5.1 left it to 5.9, but no 5.9 task lists it. Release
     builds can't change it yet.
   - **Tests.** 57 app unit tests and 28 design tests passed across iPhone 17 and 18 Pro Simulators.
@@ -1529,10 +1529,33 @@ working when the session expires mid-shift.
 earlier substep waits on this. It also depends on Cognito values that come from Zach's AWS
 track; the screens and the token plumbing can be finished before those exist.
 
-- [ ] **5.9.1 — Sign-in screen and session states** (Claude). Signed out, signing in, signed in,
-  session expired, account disabled. The expired state is the sheet in mockup 2h: reading the
-  local note continues; transcription, MDM and sync wait; **Sign in** and **Keep working
-  offline**; queued counts are shown.
+- [x] **5.9.1 — Sign-in screen and session states** (Claude). What the clinician sees depends on
+  the session:
+  - **Signed out.** The app shows only a sign-in screen: username and password. No patient
+    information is visible until they sign in.
+  - **Signed in.** The app works as normal.
+  - **Session expired.** The clinician can keep working on what is saved on the phone. A sign-in
+    sheet (mockup 2h) slides up over the screen they were on. It lists what still works, what waits
+    until they sign in, and how much is queued to send. They choose **Sign in** or **Keep working
+    offline**.
+  - **When the sheet appears.** It opens by itself once each time the session expires. If another
+    sheet is open, it waits for that one to close, so typed text isn't lost. After **Keep working
+    offline**, the clinician can still sign in from the sync banner, Sync and activity, or Settings.
+  - **Account turned off.** The same form, with a notice to contact the administrator.
+  - `AccountSession` holds the state. The app owns it, because 5.9.3 picks the store from the account.
+  - **Stub only until 5.9.2.** `-ErNoteSession <state>` draws each state in Debug. Release has no
+    sign-in yet: it opens as before, and Settings says so.
+  - **Mockup 2h is stale on signing.** Signing works offline, so the sheet lists it under what works.
+  - **Decided for now: a disabled account.** An open workspace stays open, so a live recording is never
+    hidden. At launch nothing opens. Access to local notes after that is a Step 9 policy.
+  - **Owed to 5.9.2:** report an expired login and a disabled account to `AccountSession` (the core
+    gives both, and a token timeout, the same status), and clear the core's old refusal after sign-in.
+  - **Open for 5.9.5: MFA.** The pool requires a TOTP code outside the staging exception, and new users
+    may have to change a temporary password. Neither step has a screen. `SignInResult` has room for them.
+  - **Tests.** 41 app unit and 56 design tests (2 skipped) passed. 14 targeted UI tests passed on iPhone 17
+    Simulator, including expiry behind an open sheet, the sign-in audit in both appearances and the
+    largest text size. The Release build passed and contains no stub. Full regression deferred to the
+    5.9 gate.
 - [ ] **5.9.2 — Token source** (Claude). An Amplify-backed fetch inside the existing
   `BoundedTokenSource` (bounded wait, never on the main thread, typed timeout). Access tokens,
   not ID tokens. Keychain items readable after first unlock so sync can run while the phone is

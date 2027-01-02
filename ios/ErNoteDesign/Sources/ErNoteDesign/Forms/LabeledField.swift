@@ -13,6 +13,7 @@ public struct LabeledField: View {
     private let error: String?
     private let isMultiline: Bool
     private let wraps: Bool
+    private let isSecure: Bool
     private let isMeasured: Bool
     private let keyboard: UIKeyboardType
     private let focusOnAppear: Bool
@@ -23,6 +24,7 @@ public struct LabeledField: View {
     ///   - error: Replaces `helper` and marks the field when set.
     ///   - wraps: One line of text, such as a name, that takes more lines when it doesn't fit
     ///     instead of being cut. Return ends editing.
+    ///   - isSecure: A password. What is typed is never shown or spoken.
     ///   - isMeasured: True for values and units; drawn with monospaced digits.
     public init(
         _ label: String,
@@ -32,6 +34,7 @@ public struct LabeledField: View {
         error: String? = nil,
         isMultiline: Bool = false,
         wraps: Bool = false,
+        isSecure: Bool = false,
         isMeasured: Bool = false,
         keyboard: UIKeyboardType = .default,
         focusOnAppear: Bool = false
@@ -43,6 +46,7 @@ public struct LabeledField: View {
         self.error = error
         self.isMultiline = isMultiline
         self.wraps = wraps
+        self.isSecure = isSecure
         self.isMeasured = isMeasured
         self.keyboard = keyboard
         self.focusOnAppear = focusOnAppear
@@ -96,7 +100,9 @@ public struct LabeledField: View {
     private var field: some View {
         // `String()`, not "": Xcode adds a literal title to the strings catalog.
         let placeholder = Text(prompt).foregroundStyle(Palette.Ink.disabled)
-        if isMultiline {
+        if isSecure {
+            SecureField(String(), text: $text, prompt: placeholder)
+        } else if isMultiline {
             TextField(String(), text: $text, prompt: placeholder, axis: .vertical)
                 .lineLimit(3...8)
         } else if wraps {

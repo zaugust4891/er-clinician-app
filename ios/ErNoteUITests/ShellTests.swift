@@ -3194,6 +3194,179 @@ final class ShellTests: XCTestCase {
         captureBoard("Diagnostics, accessibility 5")
     }
 
+    // MARK: Sign-in (5.9.1)
+
+    @MainActor
+    private func openSession(
+        _ session: String, fixture: String = "signInNeeded", appearance: String = "light", size: String = "L"
+    ) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ErNoteFixture", fixture, "-ErNoteSession", session, "-appearancePreference", appearance,
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size,
+        ]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func signIn(_ app: XCUIApplication, password: String) {
+        let field = app.secureTextFields["Password"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        // The field exists while its sheet is still rising, and a tap then misses it.
+        var frame = CGRect.null
+        for _ in 0..<10 where field.frame != frame {
+            frame = field.frame
+            _ = field.waitForNonExistence(timeout: 0.5)
+        }
+        field.tap()
+        field.typeText(password + "\n")
+    }
+
+    @MainActor
+    func testSignedOutShowsNoPatientsUntilSignIn() {
+        let app = openSession("signedOut", fixture: "fivePatients")
+        let username = app.textFields["Username"]
+        XCTAssertTrue(username.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["patientRow"].exists)
+        XCTAssertFalse(liveStrip(app, recording: "RM 7").exists)
+        XCTAssertFalse(app.buttons["Sign in"].isEnabled)
+        captureBoard("Signed out")
+        username.tap()
+        username.typeText("synthetic-physician")
+
+        signIn(app, password: "wrong")
+        XCTAssertTrue(element(app, containing: "The username or password is not correct").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Sign in"].isEnabled, "the password is cleared after an attempt")
+        captureBoard("Sign-in refused")
+
+        signIn(app, password: "synthetic")
+        XCTAssertTrue(app.buttons["patientRow"].firstMatch.waitForExistence(timeout: 10))
+        openSettings(app)
+        XCTAssertTrue(element(app, containing: "synthetic-physician").exists)
+    }
+
+    /// The reminder comes once, over a running recording, and working offline keeps everything.
+    @MainActor
+    func testExpiredSessionKeepsWorkingOfflineThenSignsIn() {
+        let app = openSession("expired", appearance: "dark")
+        let offline = app.buttons["Keep working offline"]
+        XCTAssertTrue(offline.waitForExistence(timeout: 10))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        XCTAssertTrue(element(app, containing: "1 change queued").exists)
+        captureBoard("Session expired")
+        offline.tap()
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 5))
+
+        app.buttons.matching(identifier: "patientRow").element(boundBy: 1).tap()
+        XCTAssertTrue(app.navigationBars["RM 4"].waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        XCTAssertFalse(offline.exists, "the reminder comes once")
+        goBack(app)
+
+        app.buttons["Sign in"].tap()
+        signIn(app, password: "synthetic")
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["patientRow"].firstMatch.exists)
+        XCTAssertFalse(element(app, containing: "Sign in to resume syncing").exists)
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+    }
+
+    @MainActor
+    func testAnExpiredSessionCanBeSignedInFromSettingsAndSync() {
+        let app = openSession("expired")
+        let offline = app.buttons["Keep working offline"]
+        XCTAssertTrue(offline.waitForExistence(timeout: 10))
+        offline.tap()
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 5))
+        openSettings(app)
+        captureBoard("Settings, session expired")
+        app.buttons["Sign in"].tap()
+        XCTAssertTrue(offline.waitForExistence(timeout: 5))
+        offline.tap()
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 5))
+        app.buttons["settingsSync"].tap()
+        XCTAssertTrue(app.navigationBars["Sync and activity"].waitForExistence(timeout: 5))
+        app.buttons["Sign in"].tap()
+        XCTAssertTrue(offline.waitForExistence(timeout: 5))
+    }
+
+    /// An expiry waits for the sheet that is open, and what was typed there stays.
+    @MainActor
+    func testExpiryMidShiftWaitsForTheOpenSheet() {
+        let app = openSession("expiring", fixture: "fivePatients")
+        XCTAssertTrue(app.buttons["Add patient"].waitForExistence(timeout: 10))
+        app.buttons["Add patient"].tap()
+        let complaint = app.textFields["Chief complaint"]
+        XCTAssertTrue(complaint.waitForExistence(timeout: 5))
+        complaint.tap()
+        complaint.typeText("Synthetic cough")
+        let offline = app.buttons["Keep working offline"]
+        XCTAssertFalse(offline.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["syncBanner"].waitForExistence(timeout: 40))
+        XCTAssertFalse(offline.exists)
+        XCTAssertEqual(complaint.value as? String, "Synthetic cough")
+        captureBoard("Expired behind Add patient")
+
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(offline.waitForExistence(timeout: 10))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        offline.tap()
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(offline.waitForExistence(timeout: 3), "the reminder comes once")
+    }
+
+    /// Turned off mid-shift, the open workspace and its recording stay. At launch nothing opens.
+    @MainActor
+    func testDisabledAccountKeepsAnOpenWorkspaceButOpensNone() {
+        var app = openSession("expired")
+        signIn(app, password: "disabled")
+        XCTAssertTrue(element(app, containing: "This account is turned off").waitForExistence(timeout: 5))
+        XCTAssertTrue(liveStrip(app, recording: "RM 7").exists)
+        captureBoard("Account turned off, mid-shift")
+        app.terminate()
+
+        app = openSession("disabled")
+        XCTAssertTrue(element(app, containing: "This account is turned off").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Keep working offline"].exists)
+        XCTAssertFalse(app.buttons["patientRow"].exists)
+        captureBoard("Account turned off, at launch")
+    }
+
+    @MainActor
+    func testSignInAtTheLargestTextSize() {
+        var app = openSession("signedOut", size: "AccessibilityXXXL")
+        XCTAssertTrue(app.textFields["Username"].waitForExistence(timeout: 10))
+        captureBoard("Signed out, accessibility 5")
+        app.terminate()
+
+        app = openSession("expired", size: "AccessibilityXXXL")
+        let offline = app.buttons["Keep working offline"]
+        XCTAssertTrue(app.secureTextFields["Password"].waitForExistence(timeout: 10))
+        captureBoard("Session expired, accessibility 5")
+        revealInSheet(offline, app)
+        captureBoard("Session expired, accessibility 5, last page")
+        offline.tap()
+        XCTAssertTrue(offline.waitForNonExistence(timeout: 5))
+    }
+
+    /// Without a recording strip, whose own findings are open in 5.10.2.
+    @MainActor
+    private func auditSignIn(_ appearance: String) throws {
+        for session in ["signedOut", "expired"] {
+            let app = openSession(session, fixture: "emptyShift", appearance: appearance)
+            XCTAssertTrue(app.secureTextFields["Password"].waitForExistence(timeout: 10))
+            try audit(app, dock: "Sign in")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testSignInAccessibilityInLight() throws { try auditSignIn("light") }
+
+    @MainActor
+    func testSignInAccessibilityInDark() throws { try auditSignIn("dark") }
+
     // MARK: Templates and saved prompts (5.8.2, 5.8.3)
 
     @MainActor

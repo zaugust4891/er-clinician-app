@@ -437,6 +437,12 @@ final class WorkspaceModel: ObservableObject {
     }
 
     #if DEBUG
+    /// Stands in for the server's answer to the account in a sync round (5.9.2).
+    func previewAccount(accepted: Bool) {
+        (service as? FixtureDeviceService)?.answerAccount(accepted: accepted)
+        snapshot = service.snapshot
+    }
+
     func preview(
         _ scenario: FixtureDeviceService.PreviewScenario, for id: UUID
     ) {

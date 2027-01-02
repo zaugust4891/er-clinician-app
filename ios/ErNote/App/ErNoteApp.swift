@@ -6,16 +6,36 @@ import ErNoteKit
 @MainActor
 struct ErNoteApp: App {
     @StateObject private var model: WorkspaceModel
+    @StateObject private var session: AccountSession
     @AppStorage(AppearancePreference.storageKey) private var appearance = AppearancePreference.system.rawValue
 
     init() {
-        _model = StateObject(wrappedValue: Self.makeModel())
+        let model = Self.makeModel()
+        _model = StateObject(wrappedValue: model)
+        _session = StateObject(wrappedValue: Self.makeSession(model))
+    }
+
+    /// Cognito arrives in 5.9.2. Until then a Release build has no sign-in and opens without one.
+    private static func makeSession(_ model: WorkspaceModel) -> AccountSession {
+        #if DEBUG
+        if let start = try? StubSignIn.start(in: ProcessInfo.processInfo.arguments) {
+            if start == .expiring {
+                Task {
+                    try? await Task.sleep(for: StubSignIn.expiresAfter)
+                    model.previewAccount(accepted: false)
+                }
+            }
+            return AccountSession(provider: StubSignIn(start: start) { model.previewAccount(accepted: true) })
+        }
+        #endif
+        return AccountSession()
     }
 
     private static func makeModel() -> WorkspaceModel {
         do {
             #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
+            _ = try StubSignIn.start(in: arguments)
             if let index = arguments.firstIndex(of: "-ErNoteFixture") {
                 guard let name = arguments.dropFirst(index + 1).first,
                       let scenario = FixtureDeviceService.Scenario(rawValue: name) else {
@@ -69,10 +89,20 @@ struct ErNoteApp: App {
         } else if let page = UserDefaults.standard.string(forKey: ComponentGallery.launchArgument) {
             ComponentGallery(initialPage: page)
         } else {
-            WorkspaceView(model: model)
+            workspace
         }
         #else
-        WorkspaceView(model: model)
+        workspace
         #endif
+    }
+
+    /// A storage failure is shown first: no account can open a store that isn't there.
+    @ViewBuilder
+    private var workspace: some View {
+        if session.blocksWorkspace, model.availability != .coreUnavailable {
+            SignInScreen(session: session)
+        } else {
+            WorkspaceView(model: model, session: session)
+        }
     }
 }
